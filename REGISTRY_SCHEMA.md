@@ -300,9 +300,24 @@ POST https://<registro>/v1/proveedor
 {
   "appVersion": "0.1.0-rc.1",
   "installId": "…",
-  "codigo": "REDTV-4821"
+  "codigo": "517039"
 }
 ```
+
+**Formato: seis dígitos, desde el 18-nov.** Antes era `PREFIJO-1234` con el
+nombre del site delante —`REDTV-4821`—, y se cambió por dos motivos a la vez:
+
+- **dónde se teclea.** El abonado lo escribe con el mando de una caja o con el
+  pulgar en un teléfono. Cada letra y el guion obligan a cambiar de teclado;
+  con sólo dígitos sale el numérico y ya;
+- **el prefijo era media puerta abierta.** Quien quisiera la lista de ISPs sólo
+  tenía que probar nombres —son públicos y pocos— y rematar cuatro dígitos. Sin
+  prefijo el espacio entero es el millón, y los seis dígitos son la defensa, no
+  el adorno.
+
+**El registro sigue aceptando los códigos del formato viejo** mientras queden
+sites que los usen, porque cambiar un código rompe a quien ya lo tenga
+apuntado. El generador ya no los produce.
 
 | Campo | Obligatorio | Para qué |
 |---|---|---|

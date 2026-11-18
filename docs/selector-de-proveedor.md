@@ -69,7 +69,7 @@ POST https://<registro>/v1/proveedor
 {
   "appVersion": "0.1.0-rc.1",
   "installId": "…",
-  "codigo": "REDTV-4821"        // opcional
+  "codigo": "517039"            // opcional
 }
 ```
 
@@ -102,7 +102,8 @@ Sin coincidencia:
    como si lo fuera: con códigos cortos se puede probar a lo bruto, y eso
    recupera parte de lo que la decisión de no listar evitaba. Las defensas son
    **límite de peticiones por IP** y **códigos no correlativos**
-   (`REDTV-4821`, no `001`). Es un tope de velocidad, igual que el registro
+   (seis dígitos de `secrets`, no `001`). Es un tope de velocidad, igual que
+   el registro
    entero es «un interruptor operativo sobre gente que coopera» (§6) y no un
    candado.
 3. **`serverUrl` lleva esquema y puerto.** Es lo que la app le pasa tal cual a
