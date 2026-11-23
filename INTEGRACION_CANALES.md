@@ -224,6 +224,55 @@ abonado no tiene salida.
 por defecto y el abonado puede cambiarlo; su elección manda para el resto de la
 sintonía.
 
+### Baja latencia: un par de campos aparte, y nunca en lugar de `url`
+
+**Nuevo el 2026-11-22.** Si un canal puede servirse también por LL-HLS
+—segmentos partidos en trozos de ~0,44 s, el `index.ll.m3u8` de Flussonic—,
+emítelo **además** de `url`:
+
+```json
+"url": "http://10.0.0.5:8181/tudn/index.m3u8?separate_audio=true",
+"targetOffsetMs": 10080,
+"lowLatencyUrl": "http://10.0.0.5:8181/tudn/index.ll.m3u8",
+"lowLatencyTargetOffsetMs": 3000
+```
+
+**No lo pongas en `url`.** Hoy hay tres clientes leyendo el mismo
+`config.json` y **uno no puede con ese transporte**: medido el 22-nov sobre el
+mismo canal, Android lo reproduce, Roku lo abre y una Samsung Tizen muestra
+«sin señal». LL-HLS empaqueta en CMAF, y copiar H.264 en fMP4 falla en varios
+firmwares de Tizen. Sustituir la `url` le quita el canal a ese cliente; añadir
+el par no le quita nada, porque sigue leyendo `url` como siempre.
+
+Por eso mismo **puedes desplegarlo cuando quieras**: un cliente que no conozca
+los campos los ignora. No hay que coordinar nada con nosotros.
+
+**Los dos campos van juntos.** Si emites la URL sin su offset, la app pide el
+transporte rápido con el objetivo de latencia del lento y **la mejora no
+aparece** — el `targetOffsetMs` que la app manda al reproductor tiene
+precedencia sobre el `PART-HOLD-BACK` del playlist. No da ningún otro síntoma,
+así que es un error que se descubre tarde.
+
+**El valor: el doble del `PART-HOLD-BACK` que declare ese playlist.** Con el
+1,5 s habitual de Flussonic, 3000. Menos es operar en el borde de lo que el
+servidor garantiza.
+
+**No lo emitas en un canal MPEG-2**, y no te fíes del master para decidirlo:
+CMAF no transporta MPEG-2, y Flussonic responde `200` al `index.ll.m3u8` con su
+`EXT-X-STREAM-INF` mientras el playlist de la pista de vídeo va vacío. Pide la
+**pista**, comprueba que trae `EXT-X-PART`, y solo entonces emite el par. Si
+no, el canal se vería negro y los demás perfectos — el fallo más caro de
+diagnosticar que hay.
+
+**El `?separate_audio=true` no va en la URL de baja latencia.** Medido el
+22-nov: `index.ll.m3u8` ya apunta la variante a `tracks-v1`, que es vídeo puro
+con los audios como `EXT-X-MEDIA`, así que hace de fábrica lo que el parámetro
+conseguía en el normal. Los dos declaran las mismas pistas.
+
+**Y conserva el ABR:** medido sobre un stream de dos calidades, el master de
+baja latencia trae las dos (1024×576 y 1280×720). No hay que elegir entre
+baja latencia y calidad adaptativa.
+
 ### Lo que la app mide y prefiere sobre lo que digas
 
 - **La insignia HD** es `hd || alturaMedida >= 720`. Tu campo ayuda antes de

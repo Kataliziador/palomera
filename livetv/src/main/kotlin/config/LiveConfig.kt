@@ -348,10 +348,30 @@ object LiveConfigParser {
 				}
 			}
 
+			// **El par de baja latencia, o nada.** Una URL sin su offset pediría
+			// el transporte rápido con el objetivo del lento —el del
+			// `MediaItem` pisa el `PART-HOLD-BACK` del playlist— y la mejora no
+			// aparecería, sin ningún otro síntoma. Y una URL mal escrita
+			// **no tira el canal**: su fuente normal sigue sirviendo, así que
+			// se descarta solo la mejora y se avisa. Misma regla que para un
+			// grupo desconocido.
+			val urlBaja = o.str("lowLatencyUrl")?.trim()?.takeIf { it.isNotEmpty() }
+			val offsetBaja = o.long("lowLatencyTargetOffsetMs")
+			val bajaLatencia = when {
+				urlBaja == null -> null
+				!urlBaja.startsWith("http://") && !urlBaja.startsWith("https://") ->
+					null.also { descartarMejora(id, "«lowLatencyUrl» no es http ni https") }
+				offsetBaja == null ->
+					null.also { descartarMejora(id, "«lowLatencyUrl» sin «lowLatencyTargetOffsetMs»") }
+				else -> urlBaja to offsetBaja
+			}
+
 			ChannelProfile(
 				id = id,
 				name = name,
 				url = url,
+				lowLatencyUrl = bajaLatencia?.first,
+				lowLatencyTargetOffsetMs = bajaLatencia?.second,
 				number = o.int("number"),
 				order = o.int("order"),
 				group = grupo,
@@ -403,6 +423,18 @@ object LiveConfigParser {
 	private fun descartar(indice: Int, motivo: String, id: String? = null): ChannelProfile? {
 		LiveLog.warn("config.canalDescartado", "indice" to indice, "id" to id, "motivo" to motivo)
 		return null
+	}
+
+	/**
+	 * Una mejora opcional mal declarada: **se pierde ella, no el canal**.
+	 *
+	 * Se registra aparte de `config.canalDescartado` porque no es lo mismo y
+	 * no se arregla igual: el canal sigue viéndose, y lo que hay que corregir
+	 * es el generador del `config.json` del site. Sin esta línea el fallo no
+	 * tendría ningún síntoma — la baja latencia simplemente no aparecería.
+	 */
+	private fun descartarMejora(id: String, motivo: String) {
+		LiveLog.warn("config.mejoraDescartada", "id" to id, "motivo" to motivo)
 	}
 
 	private fun parseOverrides(array: JsonArray?): List<DeviceOverride> {

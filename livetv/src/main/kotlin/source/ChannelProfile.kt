@@ -49,6 +49,29 @@ data class ChannelProfile(
 	val audioCodec: String? = null,
 
 	val targetOffsetMs: Long? = null,
+
+	/**
+	 * La misma señal servida por LL-HLS, con su propio objetivo de latencia.
+	 *
+	 * **Es una segunda dirección, no un reemplazo.** Un motor que sepa
+	 * reproducir partes CMAF puede usar este par; el que no, usa `url` y
+	 * `targetOffsetMs` y no se entera. Hace falta porque el mismo
+	 * `config.json` lo leen varios clientes y no todos pueden: medido el
+	 * 2026-11-22 sobre el mismo canal, Media3 lo reproduce y una Samsung
+	 * Tizen da «sin señal», porque copiar H.264 en fMP4 falla en varios
+	 * firmwares suyos.
+	 *
+	 * **Los dos van juntos.** El objetivo que el motor manda al reproductor
+	 * pisa el `PART-HOLD-BACK` del playlist, así que la URL sin su offset
+	 * pediría el transporte rápido con el objetivo del lento y no ganaría
+	 * nada. El parser descarta el par incompleto.
+	 *
+	 * Nadie lo consume todavía: usarlo es Modo A y va detrás de un
+	 * interruptor (CONFIG_SCHEMA, estado «interpretado»).
+	 */
+	val lowLatencyUrl: String? = null,
+	val lowLatencyTargetOffsetMs: Long? = null,
+
 	val audioDefault: String? = null,
 	val interlaced: Boolean = false,
 	val hd: Boolean = false,

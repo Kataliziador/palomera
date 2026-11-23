@@ -21,6 +21,65 @@ class LiveConfigParserTest : StringSpec({
 
 	val unCanal = """{"id":"c1","name":"Canal 1","url":"http://ejemplo/1.m3u8"}"""
 
+	// --- baja latencia: el par de campos del 22-nov ---------------------
+
+	"lee el par de baja latencia" {
+		val c = LiveConfigParser.parse(
+			config(
+				""""channels":[{
+					"id":"tudn","name":"TUDN","url":"http://ejemplo/t.m3u8",
+					"targetOffsetMs":10080,
+					"lowLatencyUrl":"http://ejemplo/t/index.ll.m3u8",
+					"lowLatencyTargetOffsetMs":3000
+				}]"""
+			)
+		)
+
+		val canal = c.channels.single()
+		canal.lowLatencyUrl shouldBe "http://ejemplo/t/index.ll.m3u8"
+		canal.lowLatencyTargetOffsetMs shouldBe 3000L
+	}
+
+	"sin el par, los campos son nulos y la url normal manda" {
+		val canal = LiveConfigParser.parse(config(""""channels":[$unCanal]""")).channels.single()
+		canal.lowLatencyUrl.shouldBeNull()
+		canal.lowLatencyTargetOffsetMs.shouldBeNull()
+		canal.url shouldBe "http://ejemplo/1.m3u8"
+	}
+
+	"una url de baja latencia que no es http se descarta sin tirar el canal" {
+		// Misma regla que para `url`, pero el canal **no** se pierde: su fuente
+		// normal sigue sirviendo. Descartar el canal entero por una errata en
+		// la mejora sería desproporcionado.
+		val canal = LiveConfigParser.parse(
+			config(
+				""""channels":[{
+					"id":"c1","name":"Canal 1","url":"http://ejemplo/1.m3u8",
+					"lowLatencyUrl":"ftp://ejemplo/mal.m3u8","lowLatencyTargetOffsetMs":3000
+				}]"""
+			)
+		).channels.single()
+
+		canal.lowLatencyUrl.shouldBeNull()
+		canal.url shouldBe "http://ejemplo/1.m3u8"
+	}
+
+	"la url de baja latencia sin su offset no se usa" {
+		// Los dos campos van juntos o no van (CONFIG_SCHEMA). Con la URL sola,
+		// un cliente pediría el transporte rápido con el objetivo del lento y
+		// la mejora no aparecería: es mejor ignorarla y que se vea en el aviso.
+		val canal = LiveConfigParser.parse(
+			config(
+				""""channels":[{
+					"id":"c1","name":"Canal 1","url":"http://ejemplo/1.m3u8",
+					"lowLatencyUrl":"http://ejemplo/1/index.ll.m3u8"
+				}]"""
+			)
+		).channels.single()
+
+		canal.lowLatencyUrl.shouldBeNull()
+	}
+
 	"interpreta un canal completo" {
 		val c = LiveConfigParser.parse(
 			config(

@@ -191,6 +191,8 @@ un canal por una errata en la guía sería desproporcionado.
   "audioDefault": "spa",
   "targetOffsetMs": 8000,
   "enginesAllowed": ["media3"],
+  "lowLatencyUrl": "http://192.168.1.10:8097/tudn/index.ll.m3u8",
+  "lowLatencyTargetOffsetMs": 3000,
   "extras": [ { "label": "Región", "value": "Norte" } ]
 }
 ```
@@ -366,11 +368,70 @@ por todos los sites.
 | `audioDefault` | texto | **implementado** | la pista que elija Media3 |
 | `targetOffsetMs` | entero | implementado | 8000 |
 | `enginesAllowed` | lista de texto | implementado | sin filtro |
+| `lowLatencyUrl` | texto | **interpretado** | se usa `url` |
+| `lowLatencyTargetOffsetMs` | entero | **interpretado** | se usa `targetOffsetMs` |
 
 **Los códecs son una pista, no la verdad.** Si el stream los desmiente, manda
 el stream: la app rehace el plan de reproducción y registra
 `plan.codecDiscrepante`. Emítelos igual — la cascada los necesita **antes** de
 abrir el stream, cuando aún no hay pistas que inspeccionar.
+
+### `lowLatencyUrl` — la misma señal, con un transporte que no todos aguantan
+
+El par de baja latencia es **una segunda dirección del mismo canal**, servida
+por LL-HLS: partes de ~0,44 s con recarga bloqueante en vez de segmentos
+completos. Se emite **además** de `url`, nunca en su lugar.
+
+```json
+"url": "http://192.168.1.10:8097/tudn/index.m3u8?separate_audio=true",
+"targetOffsetMs": 10080,
+"lowLatencyUrl": "http://192.168.1.10:8097/tudn/index.ll.m3u8",
+"lowLatencyTargetOffsetMs": 3000
+```
+
+**Un cliente lo usa solo si sabe reproducirlo, y si no lo ignora.** Eso es lo
+que hace el campo seguro de desplegar: un site que lo emita sigue funcionando
+con cualquier cliente que no lo conozca, porque todos siguen leyendo `url`. No
+hay que coordinar el despliegue de un servidor con el de las apps.
+
+**Y hace falta precisamente porque no todos pueden.** Medido el 2026-11-22
+sobre el mismo canal y el mismo stream:
+
+| cliente | reproductor | LL-HLS |
+|---|---|---|
+| Android | Media3 | **sí**, y entra igual de rápido |
+| Roku | nativo | abre; si aprovecha las partes o las ignora, sin medir |
+| Samsung Tizen | AVPlay | **no**: «sin señal» |
+
+Lo de Samsung no es un fallo que se arregle: LL-HLS empaqueta en **CMAF**, y
+copiar H.264 en fMP4 **falla en varios firmwares de Tizen** — está escrito en
+el `deviceProfile` de esa app, que pide TS para H.264 a propósito.
+
+**Los dos campos van juntos o no van.** Emitir `lowLatencyUrl` sin su offset
+deja al cliente pidiendo el transporte rápido con el objetivo de latencia del
+lento, y entonces no gana nada: el `targetOffsetMs` que la app manda al
+reproductor **pisa** el `PART-HOLD-BACK` del playlist. Es un error que no da
+ningún síntoma salvo que la mejora no aparece.
+
+**Qué valor darle al offset:** el doble del `PART-HOLD-BACK` que declare el
+playlist. No menos: ese mínimo es el borde de lo que el servidor garantiza, no
+un sitio donde operar.
+
+**Un canal MPEG-2 no puede llevar este par.** CMAF no transporta MPEG-2, y la
+forma en que falla es la peor: el master responde `200` con su
+`EXT-X-STREAM-INF` y lo que está muerto es el playlist de la pista de vídeo.
+Un lineup servido así se vería perfecto en los canales H.264 y dejaría sin
+imagen justo a los MPEG-2. Quien genere el `config.json` lo comprueba pidiendo
+la pista, no el master.
+
+**El día que un canal tenga de verdad dos códecs, esto crece a una lista.**
+Queda escrito para que nadie lo rediseñe desde cero: la forma sería un
+`sources` ordenado por prioridad —cada elemento con su `url`, su `videoCodec`,
+su transporte y su offset—, con `url` quedándose como la fuente que cualquier
+cliente puede. `lowLatencyUrl` es exactamente un `sources` de dos elementos con
+los nombres puestos a mano, así que los dos conviven y el viejo se muere solo.
+**No se ha hecho así ahora porque no hay ningún canal en dos códecs**, y un
+mecanismo general para un caso que no existe se diseña a ciegas.
 
 **`interlaced` quiere decir «este canal necesita desentrelazado»**, no el
 `field_order` del flujo; son cosas distintas y está medido que discrepan en tres
