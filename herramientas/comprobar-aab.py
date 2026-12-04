@@ -15,11 +15,12 @@ optimización de código DEX está por debajo de nuestro umbral», ofuscación
 2. **R8 ofuscó código nuestro**: el mapeo renombra al menos una clase de
    `org.jellyfin.androidtv`. Un mapeo que no cambia nada es R8 con la
    ofuscación apagada, y el aviso volvería.
-3. **Lo que la app lee por nombre sigue con su nombre**: `LibVLC`, que
+3. **Lo que se busca por nombre sigue con su nombre**: `LibVLC`, que
    `DeviceCapabilities` busca con `Class.forName` —renombrado, la app cree
    que no hay reproductor de respaldo y no lo dice—, y una excepción de
    Media3 como muestra de que las excepciones conservan el nombre que
-   escribe el diagnóstico.
+   escribe el diagnóstico; y lo que `libvlcjni.so` busca por nombre al
+   cargarse (`NOMBRES_JNI`), que es lo que la revisión final encontró roto.
 """
 
 import sys
@@ -30,6 +31,17 @@ MAPEO = "BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map"
 CLASES_CON_NOMBRE = (
 	"Lorg/videolan/libvlc/LibVLC;",
 	"Landroidx/media3/datasource/HttpDataSource$HttpDataSourceException;",
+)
+# Lo que `libvlcjni.so` busca por nombre al cargarse (FindClass/GetMethodID,
+# leído con `strings` en libvlc-all 3.6.5). Si R8 lo quita o renombra, la
+# carga falla y `LibVLC.loadLibraries()` hace `System.exit(1)`: la app se
+# cierra sin excepción al primer canal que vaya por libVLC. Es una muestra,
+# no la lista entera: la regla que lo protege es
+# `-keep class org.videolan.libvlc.** { *; }`.
+NOMBRES_JNI = (
+	"dispatchEventFromNative",
+	"Lorg/videolan/libvlc/MediaPlayer$Title;",
+	"Lorg/videolan/libvlc/interfaces/IMedia$Track;",
 )
 NUESTRO = "org.jellyfin.androidtv."
 
@@ -64,6 +76,11 @@ def comprobar(aab: Path) -> list[str]:
 				clase = descriptor[1:-1].replace("/", ".")
 				fallos.append(f"{clase} no está con su nombre en el DEX: R8 la renombró o la quitó "
 				              "y falta una regla en app/proguard-rules.pro")
+		for nombre in NOMBRES_JNI:
+			if nombre.encode() not in dex:
+				fallos.append(f"{nombre} no está en el DEX: el código nativo de libVLC lo busca por nombre "
+				              "y sin él la app se cierra al reproducir con libVLC "
+				              "(falta -keep class org.videolan.libvlc.** { *; })")
 	return fallos
 
 
@@ -82,6 +99,7 @@ def main(argv: list[str]) -> int:
 	print(f"✓ mapeo de R8 dentro\n✓ código nuestro ofuscado")
 	for descriptor in CLASES_CON_NOMBRE:
 		print(f"✓ {descriptor[1:-1].replace('/', '.')} con su nombre")
+	print(f"✓ lo que el código nativo de libVLC busca por nombre ({len(NOMBRES_JNI)} muestras)")
 	print(f"\n{aab.name}: cumple")
 	return 0
 

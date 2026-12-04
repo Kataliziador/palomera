@@ -20,7 +20,8 @@ _spec.loader.exec_module(comprobar_aab)
 
 RC6 = AQUI.parent / "app/build/outputs/bundle/release/palomera-v0.1.0-rc.6-release.aab"
 
-DEX_BUENO = b"dex\n035\0" + b"\0".join(d.encode() for d in comprobar_aab.CLASES_CON_NOMBRE)
+DEX_BUENO = b"dex\n035\0" + b"\0".join(
+    d.encode() for d in comprobar_aab.CLASES_CON_NOMBRE + comprobar_aab.NOMBRES_JNI)
 MAPEO_BUENO = "org.jellyfin.androidtv.Foo -> a.b:\n    void bar() -> c\n"
 
 
@@ -53,6 +54,15 @@ class ComprobarAab(unittest.TestCase):
         dex = DEX_BUENO.replace(b"HttpDataSourceException", b"c")
         fallos = comprobar_aab.comprobar(self.aab(dex=dex))
         self.assertTrue(any("HttpDataSourceException" in f for f in fallos), fallos)
+
+    def test_lo_que_llama_el_jni_de_libvlc_renombrado_falla(self):
+        """El hallazgo de la revisión final del 04-dic: `libvlcjni.so` busca por
+        nombre clases y métodos de `org.videolan.libvlc` (`MediaPlayer$Title`,
+        `dispatchEventFromNative`…). Con solo `LibVLC` conservada, la comprobación
+        daba verde y la app se cerraba al reproducir con libVLC."""
+        dex = DEX_BUENO.replace(b"dispatchEventFromNative", b"a")
+        fallos = comprobar_aab.comprobar(self.aab(dex=dex))
+        self.assertTrue(any("dispatchEventFromNative" in f for f in fallos), fallos)
 
     def test_mapeo_sin_ofuscar_nada_falla(self):
         mapeo = "org.jellyfin.androidtv.Foo -> org.jellyfin.androidtv.Foo:\n"

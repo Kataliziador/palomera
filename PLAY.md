@@ -703,8 +703,9 @@ La variable es obligatoria y **el build la exige**: sin ella el
    hay enseña a dar por bueno un verde incompleto.
 3 bis. **`python3 herramientas/comprobar-aab.py <el AAB>` sale en verde**
    **(nuevo el 04-dic)**. Mira el artefacto, no el árbol: que traiga el mapeo
-   de R8, que R8 haya ofuscado código nuestro y que `LibVLC` y las
-   excepciones del diagnóstico sigan con su nombre. Existe porque Play avisó
+   de R8, que R8 haya ofuscado código nuestro, que `LibVLC` y las
+   excepciones del diagnóstico sigan con su nombre, y que esté lo que el
+   código nativo de libVLC busca por nombre. Existe porque Play avisó
    sobre el `rc.6` de que el DEX iba sin optimizar (ofuscación 1 %); si sale
    en rojo, el AAB **no se sube**: o R8 no corrió, o falta una regla en
    `app/proguard-rules.pro`, y eso es un canal sin imagen o un diagnóstico

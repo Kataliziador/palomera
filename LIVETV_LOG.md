@@ -9488,7 +9488,7 @@ R8 completo —`proguard-android-optimize.txt`, `isShrinkResources`— con
 
 | regla | por qué |
 |---|---|
-| `-keep class org.videolan.libvlc.LibVLC` | `DeviceCapabilities` lo busca con `Class.forName`; renombrado, la app creería que no hay libVLC y no lo diría |
+| `-keep class org.videolan.libvlc.** { *; }` | `DeviceCapabilities` busca `LibVLC` con `Class.forName`, y `libvlcjni.so` busca por nombre clases y métodos del paquete al cargarse (ver abajo) |
 | `-keepnames class * extends java.lang.Throwable` | el diagnóstico escribe el nombre de cada error (`Media3LiveEngine`, `ConfigRepository`, `LiveLog`, `LiberadorDeTele`) |
 | `-keepattributes SourceFile,LineNumberTable` + `-renamesourcefileattribute SourceFile` | trazas con línea, legibles con el mapeo |
 | `-dontwarn …gfm.strikethrough.Strikethrough` | extensión opcional de markwon-html que la app no lleva; la única clase que pidió `missing_rules.txt` |
@@ -9500,15 +9500,27 @@ Y `herramientas/comprobar-aab.py`, que mira el AAB antes de subirlo (punto
 
 | | sin R8 | con R8 |
 |---|---|---|
-| AAB | 104,7 MB | 100,4 MB |
-| DEX (suma de `base/dex/*.dex`) | 44,3 MB | 10,6 MB (−76 %) |
+| AAB | 104,7 MB | 100,5 MB |
+| DEX (suma de `base/dex/*.dex`) | 44,3 MB | 10,7 MB (−76 %) |
 | APK de `assembleRelease` | 106,4 MB | 95,4 MB |
 
 El resto del AAB son las bibliotecas nativas de libVLC y Media3, que R8 no
 toca. `versionCode 10007`, firmado con la clave de producción
 (`CN=Edgar Abel Martinez Camara`, SHA-256 `E7:0D:C8:DF:…`).
 `comprobar-aab.py`: mapeo dentro, código nuestro ofuscado, `LibVLC` y
-`HttpDataSourceException` con su nombre.
+`HttpDataSourceException` con su nombre, y tres muestras de lo que busca el
+código nativo de libVLC.
+
+**Lo que encontró la revisión final, y casi se sube.** La primera versión
+conservaba solo la clase `LibVLC`. El AAR de libVLC 3.6.5 no trae reglas
+propias, y `libvlcjni.so` busca por nombre al cargarse `MediaPlayer$Title`,
+`IMedia$Track`, `dispatchEventFromNative`, `mInstance` y otros: R8 los había
+quitado. **Medido en el emulador** forzando libVLC: `JNI_ERR returned from
+JNI_OnLoad` y `System.exit(1)` —la app se cierra sin excepción, y ACRA no lo
+ve—. Con `-keep class org.videolan.libvlc.** { *; }`, el mismo paso da
+`vlc.evento Playing` y vídeo de 1920×1080 en Discovery HD. Y
+`comprobar-aab.py` daba verde con el AAB roto: ahora exige también esas
+muestras (`NOMBRES_JNI`).
 
 **Visto en el emulador de Android TV API 22**, APK de release, una pasada:
 arranca hasta la bienvenida; el selector consulta el registro; el código de
@@ -9530,7 +9542,6 @@ R8, pero la clase no existe en ninguna de las dos compilaciones).
   720p pide transcodificación (`VideoLevelNotSupported`), y el Jellyfin 12 de
   la oficina contesta **500** al primer segmento — también pidiéndolo con
   `curl` desde la máquina, sin la app. Queda anotado como fallo del servidor.
-- Forzar libVLC en vivo.
 
 **Una consecuencia de R8 que no es un fallo pero se nota:** las etiquetas de
 logcat que Timber saca del nombre de la clase salen ofuscadas (`I/i`,
@@ -9544,7 +9555,7 @@ AAB de release:
 - activar con el código de 6 dígitos;
 - catálogo, una película y una serie;
 - TV en vivo, zapeo y cambio de audio;
-- forzar libVLC en un canal;
+- forzar libVLC en un canal (en el emulador ya reproduce; falta verlo en la caja);
 - suspender y reactivar desde el panel;
 - abrir cada pantalla de Preferencias.
 

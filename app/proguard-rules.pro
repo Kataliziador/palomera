@@ -4,11 +4,18 @@
 # -dontwarn en bloque: una regla de más esconde justo el fallo que solo aparece
 # en release. El AAB se comprueba con herramientas/comprobar-aab.py.
 
-# livetv/.../capabilities/DeviceCapabilities.kt busca el reproductor de
-# respaldo con Class.forName("org.videolan.libvlc.LibVLC"). Renombrada, la app
-# concluye que no hay libVLC y los canales que lo necesitan quedan sin imagen,
-# sin ningún error.
--keep class org.videolan.libvlc.LibVLC
+# libVLC entero, con todos sus miembros, por dos motivos:
+# - livetv/.../capabilities/DeviceCapabilities.kt la busca con
+#   Class.forName("org.videolan.libvlc.LibVLC"); renombrada, la app concluye
+#   que no hay libVLC y no lo dice;
+# - libvlcjni.so busca por nombre clases y métodos de este paquete al cargarse
+#   (MediaPlayer$Title, IMedia$Track, dispatchEventFromNative, mInstance…). El
+#   AAR 3.6.5 no trae reglas propias; sin esto la carga falla y
+#   LibVLC.loadLibraries() hace System.exit(1): la app se cierra al primer
+#   canal que vaya por libVLC. Lo encontró la revisión final del 04-dic con
+#   solo `-keep class org.videolan.libvlc.LibVLC`. Es la regla que usa la
+#   propia app de VLC.
+-keep class org.videolan.libvlc.** { *; }
 
 # El diagnóstico escribe el nombre de cada error: Media3LiveEngine.kt
 # ("cause"), ConfigRepository.kt ("causa"), LiveLog.kt y LiberadorDeTele.kt.
