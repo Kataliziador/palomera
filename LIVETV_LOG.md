@@ -9541,7 +9541,13 @@ R8, pero la clase no existe en ninguna de las dos compilaciones).
 - **VOD**: el emulador declara un nivel H.264 bajo, así que hasta una película
   720p pide transcodificación (`VideoLevelNotSupported`), y el Jellyfin 12 de
   la oficina contesta **500** al primer segmento — también pidiéndolo con
-  `curl` desde la máquina, sin la app. Queda anotado como fallo del servidor.
+  `curl` desde la máquina, sin la app. **No es fallo del servidor** (Edgar,
+  04-dic): los Jellyfin de los proveedores tienen la transcodificación
+  apagada a propósito, porque Katalog entrega todo en H.264 + AAC para que se
+  reproduzca directo. Lo que falló es que el decodificador del emulador no
+  llega al nivel H.264 del archivo. Lo mismo le pasaría a una caja real con un
+  decodificador por debajo de ese nivel; se preguntó a la sesión de Katalog
+  con qué perfil y nivel codifica.
 
 **Una consecuencia de R8 que no es un fallo pero se nota:** las etiquetas de
 logcat que Timber saca del nombre de la clase salen ofuscadas (`I/i`,
