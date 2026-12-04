@@ -9546,8 +9546,16 @@ R8, pero la clase no existe en ninguna de las dos compilaciones).
   apagada a propósito, porque Katalog entrega todo en H.264 + AAC para que se
   reproduzca directo. Lo que falló es que el decodificador del emulador no
   llega al nivel H.264 del archivo. Lo mismo le pasaría a una caja real con un
-  decodificador por debajo de ese nivel; se preguntó a la sesión de Katalog
-  con qué perfil y nivel codifica.
+  decodificador por debajo de ese nivel. **Katalog respondió el mismo día**
+  (medido por su sesión, 11 209 archivos): todo es H.264 High `yuv420p` +
+  AAC-LC estéreo, nivel ≤ 4.0 (los 495 en 1080p medidos al 100 %, el resto
+  por muestra de 400), salvo **5 archivos con nivel 5.0/4.1 en la etiqueta**,
+  cuyo contenido cabe en 4.0; Katalog los va a reetiquetar. El nivel que la
+  app declara sale de `getAVCMainLevel()` (`deviceProfile.kt:97`, perfil
+  *Main* también para *High*). **Inferido, sin medir:** que el emulador pidiera
+  transcodificar hasta un 720p (nivel 3.1) apunta a que su decodificador por
+  software no declara el perfil *Main* y el nivel sale 0. En la caja: mirar
+  en logcat que la película va directa, sin `TranscodeReasons`.
 
 **Una consecuencia de R8 que no es un fallo pero se nota:** las etiquetas de
 logcat que Timber saca del nombre de la clase salen ofuscadas (`I/i`,
