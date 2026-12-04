@@ -9470,3 +9470,83 @@ misma cosa.
 
 **Estado: cerrada.** El AAB del `rc.5` borrado de la carpeta — punto 1 de la
 lista de `PLAY.md`, por tercera vez esta semana.
+
+## El AAB `0.1.0-rc.7`, con R8 — 2026-12-04
+
+**Síntoma:** ninguno en campo. Play Console, en la versión de producción
+`0.1.0-rc.6`, marcó «La optimización de código DEX está por debajo de nuestro
+umbral»: **ofuscación 1 %**, con fecha límite **feb 2027**. Por debajo del
+25 % puede afectar a la visibilidad y a la capacidad de publicar. Al subir el
+AAB salía además la advertencia de que no había archivo de desofuscación.
+
+**Causa:** `isMinifyEnabled = false` en la compilación de producción, heredado
+del upstream. Sin R8 no hay ofuscación ni mapeo.
+
+**Cambio** (diseño en `docs/superpowers/specs/2026-12-04-r8-design.md`):
+R8 completo —`proguard-android-optimize.txt`, `isShrinkResources`— con
+`app/proguard-rules.pro`, cada regla con el código que la pide:
+
+| regla | por qué |
+|---|---|
+| `-keep class org.videolan.libvlc.LibVLC` | `DeviceCapabilities` lo busca con `Class.forName`; renombrado, la app creería que no hay libVLC y no lo diría |
+| `-keepnames class * extends java.lang.Throwable` | el diagnóstico escribe el nombre de cada error (`Media3LiveEngine`, `ConfigRepository`, `LiveLog`, `LiberadorDeTele`) |
+| `-keepattributes SourceFile,LineNumberTable` + `-renamesourcefileattribute SourceFile` | trazas con línea, legibles con el mapeo |
+| `-dontwarn …gfm.strikethrough.Strikethrough` | extensión opcional de markwon-html que la app no lleva; la única clase que pidió `missing_rules.txt` |
+
+Y `herramientas/comprobar-aab.py`, que mira el AAB antes de subirlo (punto
+3 bis de `PLAY.md` §8). Con el `rc.6` sale en rojo: no trae mapeo.
+
+**Leído del artefacto** (una compilación de cada, mismo árbol):
+
+| | sin R8 | con R8 |
+|---|---|---|
+| AAB | 104,7 MB | 100,4 MB |
+| DEX (suma de `base/dex/*.dex`) | 44,3 MB | 10,6 MB (−76 %) |
+| APK de `assembleRelease` | 106,4 MB | 95,4 MB |
+
+El resto del AAB son las bibliotecas nativas de libVLC y Media3, que R8 no
+toca. `versionCode 10007`, firmado con la clave de producción
+(`CN=Edgar Abel Martinez Camara`, SHA-256 `E7:0D:C8:DF:…`).
+`comprobar-aab.py`: mapeo dentro, código nuestro ofuscado, `LibVLC` y
+`HttpDataSourceException` con su nombre.
+
+**Visto en el emulador de Android TV API 22**, APK de release, una pasada:
+arranca hasta la bienvenida; el selector consulta el registro; el código de
+activación se autorizó desde el panel de abonados de la oficina por su API y
+la app entró sola; inicio con catálogo; TV en vivo con registro autorizado,
+`config.json` (12 canales, 4 grupos) y guía. Sin `ClassNotFoundException`,
+`NoSuchMethodException` ni `SerializationException` de la app (sale un
+`ClassNotFoundException` de `GcmScheduler` en nivel D: WorkManager prueba una
+dependencia opcional que la app no lleva; no se comprobó si también sale sin
+R8, pero la clase no existe en ninguna de las dos compilaciones).
+
+**Lo que el emulador no pudo medir, y por qué no es de R8:**
+
+- **HBO HD (1080p)**: `ERROR_CODE_DECODING_FAILED` en `OMX.google.h264.decoder`
+  y la app cae con `SIGSEGV` en el hilo de ExoPlayer. **El rc.7 sin R8, en el
+  mismo emulador y el mismo canal, falla igual**, con el mismo `SIGSEGV`. Es
+  el decodificador por software del emulador con 1080p.
+- **VOD**: el emulador declara un nivel H.264 bajo, así que hasta una película
+  720p pide transcodificación (`VideoLevelNotSupported`), y el Jellyfin 12 de
+  la oficina contesta **500** al primer segmento — también pidiéndolo con
+  `curl` desde la máquina, sin la app. Queda anotado como fallo del servidor.
+- Forzar libVLC en vivo.
+
+**Una consecuencia de R8 que no es un fallo pero se nota:** las etiquetas de
+logcat que Timber saca del nombre de la clase salen ofuscadas (`I/i`,
+`D/u0`). El diagnóstico propio de la sección (`livetv`) no cambia, porque
+lleva su etiqueta fija; para lo demás, el mapeo del AAB (o el de
+`app/build/outputs/mapping/release/`) y `retrace` lo devuelven a su nombre.
+
+**Estado: abierta** — falta verlo en la caja. El recorrido, con el APK o el
+AAB de release:
+
+- activar con el código de 6 dígitos;
+- catálogo, una película y una serie;
+- TV en vivo, zapeo y cambio de audio;
+- forzar libVLC en un canal;
+- suspender y reactivar desde el panel;
+- abrir cada pantalla de Preferencias.
+
+Si pasa, se sube el `rc.7`. El AAB del `rc.6` sale de la carpeta (punto 1 de
+`PLAY.md` §8): ya está en Play y se reconstruye desde su etiqueta.
