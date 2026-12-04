@@ -193,6 +193,10 @@ un canal por una errata en la guía sería desproporcionado.
   "enginesAllowed": ["media3"],
   "lowLatencyUrl": "http://192.168.1.10:8097/tudn/index.ll.m3u8",
   "lowLatencyTargetOffsetMs": 3000,
+  "audioUrls": {
+    "spa": "http://10.0.0.5:8181/hboabr/index.m3u8?filter=tracks:v1v2a1",
+    "eng": "http://10.0.0.5:8181/hboabr/index.m3u8?filter=tracks:v1v2a2"
+  },
   "extras": [ { "label": "Región", "value": "Norte" } ]
 }
 ```
@@ -370,6 +374,7 @@ por todos los sites.
 | `enginesAllowed` | lista de texto | implementado | sin filtro |
 | `lowLatencyUrl` | texto | **interpretado** | se usa `url` |
 | `lowLatencyTargetOffsetMs` | entero | **interpretado** | se usa `targetOffsetMs` |
+| `audioUrls` | objeto idioma → texto | **no lo usa** (lo usa Smart TV) | se usa `url` |
 
 **Los códecs son una pista, no la verdad.** Si el stream los desmiente, manda
 el stream: la app rehace el plan de reproducción y registra
@@ -432,6 +437,44 @@ cliente puede. `lowLatencyUrl` es exactamente un `sources` de dos elementos con
 los nombres puestos a mano, así que los dos conviven y el viejo se muere solo.
 **No se ha hecho así ahora porque no hay ningún canal en dos códecs**, y un
 mecanismo general para un caso que no existe se diseña a ciegas.
+
+### `audioUrls` — una URL por idioma, para quien no sabe cambiar de pista
+
+Pedido el 2026-12-04 por Palomera-SmartTV (`docs/PETICION_AUDIO_POR_IDIOMA.md`
+de ese proyecto). Como `lowLatencyUrl`: **va además de `url`, nunca en su
+lugar**, y un cliente que no lo conozca lo ignora.
+
+```json
+"url": "http://10.0.0.5:8181/hboabr/index.m3u8?separate_audio=true",
+"audioUrls": {
+  "spa": "http://10.0.0.5:8181/hboabr/index.m3u8?filter=tracks:v1v2a1",
+  "eng": "http://10.0.0.5:8181/hboabr/index.m3u8?filter=tracks:v1v2a2"
+}
+```
+
+**Por qué hace falta.** AVPlay, el reproductor de Samsung, ve las dos pistas
+del master con `separate_audio=true` pero no cambia de una a otra en HLS: medido
+en una TU8200 (Tizen 5.5) el 04-dic, `setSelectTrack('AUDIO', 1)` no da error y
+sigue sonando la primera. La única forma medida de oír otro idioma es abrir una
+URL que sólo traiga ese audio. Android (Media3) y Roku cambian de pista sin
+problema: siguen con `url` y con `audioDefault`.
+
+- **Clave:** el idioma de la pista tal como lo declara el stream (ISO 639-2,
+  como `audioDefault`). **Valor:** una URL http(s) con **todo el vídeo y sólo
+  ese audio**.
+- **Sólo en canales con más de un audio**, en el orden en que se ofrecen. Una
+  pista sin idioma no entra; dos con el mismo, la primera.
+- **Todo el vídeo, no una calidad.** Con Flussonic la forma es
+  `index.m3u8?filter=tracks:` con **todas** las pistas de vídeo y un audio.
+  Medido el 04-dic sobre `estrellasabr` (576 y 720): `filter=tracks:v1v2a2`
+  conserva las dos `EXT-X-STREAM-INF`, y un segmento de 720 leído con `ffprobe`
+  trae vídeo y un solo audio, `eng`. Es lo contrario del
+  `filter=tracks:v2a1a2` retirado el 03-nov, que nombraba **una** calidad y
+  mataba el ABR.
+- **Una entrada mal formada se descarta sin tirar el canal**, como
+  `lowLatencyUrl`.
+- `audioDefault` sigue mandando al sintonizar: el cliente que use `audioUrls`
+  arranca con la URL de ese idioma si la hay.
 
 **`interlaced` quiere decir «este canal necesita desentrelazado»**, no el
 `field_order` del flujo; son cosas distintas y está medido que discrepan en tres
