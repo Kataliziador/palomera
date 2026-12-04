@@ -166,7 +166,13 @@ android {
 
 	buildTypes {
 		release {
-			isMinifyEnabled = false
+			// **R8 encendido el 04-dic**: Play avisó sobre el 0.1.0-rc.6 de que la
+			// optimización del DEX estaba por debajo de su umbral (ofuscación 1 %).
+			// Las reglas propias, cada una con su motivo, en `proguard-rules.pro`;
+			// `herramientas/comprobar-aab.py` comprueba el AAB antes de subirlo.
+			isMinifyEnabled = true
+			isShrinkResources = true
+			proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
 
 			// Set package names used in various XML files
 			// Derivados de `appId`, no del `namespace`: las `authorities` de los

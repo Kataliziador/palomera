@@ -325,7 +325,11 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      primero lleva además el `applicationId`, que es identidad publicada y no
      configuración (§8); el último es donde §5.11 obliga a fijar las versiones,
      así que añadir libVLC o Media3 pasa por ahí **(añadido a esta lista el
-     10-oct: llevaba en el diff desde el principio y la lista no lo nombraba)**;
+     10-oct: llevaba en el diff desde el principio y la lista no lo nombraba)**.
+     Y `app/proguard-rules.pro` **(añadido el 04-dic)**: las reglas de R8, que
+     se encendió en la compilación de producción porque Play avisó de que el
+     DEX del `rc.6` iba sin ofuscar. Cada regla lleva escrito qué código la
+     pide; el AAB se comprueba con `herramientas/comprobar-aab.py`;
    - **la excepción registrada de `deviceProfile.kt`** (§6, retirada de
      nextlib);
    - **marca y avisos legales** — `ui/preference/category/about.kt`,

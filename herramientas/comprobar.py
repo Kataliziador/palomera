@@ -47,6 +47,8 @@ PERMITIDO = [
 	r"^settings\.gradle\.kts$",
 	r"^app/build\.gradle\.kts$",
 	r"^gradle/libs\.versions\.toml$",
+	# las reglas de R8 de la compilación de producción (04-dic)
+	r"^app/proguard-rules\.pro$",
 	# enganches de navegación
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/navigation/Destinations\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/shared/toolbar/MainToolbar\.kt$",
