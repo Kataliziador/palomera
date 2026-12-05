@@ -9563,7 +9563,7 @@ logcat que Timber saca del nombre de la clase salen ofuscadas (`I/i`,
 lleva su etiqueta fija; para lo demás, el mapeo del AAB (o el de
 `app/build/outputs/mapping/release/`) y `retrace` lo devuelven a su nombre.
 
-**Estado: abierta** — falta verlo en la caja. El recorrido, con el APK o el
+**Estado:** ver abajo. El recorrido, con el APK o el
 AAB de release:
 
 - activar con el código de 6 dígitos;
@@ -9575,3 +9575,45 @@ AAB de release:
 
 Si pasa, se sube el `rc.7`. El AAB del `rc.6` sale de la carpeta (punto 1 de
 `PLAY.md` §8): ya está en Play y se reconstruye desde su etiqueta.
+
+**En la caja, 2026-12-05** (Skyworth YDA, Android 11; el APK release
+`palomera-v0.1.0-rc.7-release.apk`, mismo código y R8 que el AAB; instrumentos:
+`adb logcat`, capturas, `uiautomator dump` y `/Sessions` de Jellyfin leído
+desde el panel). El rc.6 de la caja venía de Play, firmado con la llave de
+Google: se desinstaló (pierde datos) y se instaló el rc.7. Una pasada por punto:
+
+- **Activar:** código `412 447` en pantalla, activado por la API del panel →
+  «Entró Palomera 0.1.0-rc.7 en 4K Google TV Box».
+- **Catálogo, película y serie:** «13 días, 13 noches» y «Dra. Lucía» T1E1,
+  las dos `Play method: Direct` y `DirectPlay` en Jellyfin; la posición avanza
+  (1601 → 1612 s en 10 s). La búsqueda devuelve películas y episodios.
+- **TV en vivo:** registro autorizado, 12 canales, guía. Media3 por hardware;
+  `frames.first` 945 ms al entrar y **536–950 ms** en 4 zapeos (canal 22,
+  HBO HD, Discovery HD, Béisbol). Un rebuffer al principio por
+  `offset.vuelveAlBorde`, no de R8.
+- **Audio:** HBO HD con 2 pistas; elegida la inglesa →
+  `pista.seleccionada que=audio idioma=eng`.
+- **libVLC forzado:** en release no hay menú de desarrollador, así que se puso
+  `engine: "libvlc"` para la Skyworth en un `nuestro.json` temporal (serie 4)
+  en el servidor de canales de la oficina, y **se borró al terminar**. 3 canales:
+  `vlc.evento tipo=Playing`, `frames.first` 345–1016 ms `motor=libvlc`, la app
+  viva. Es el cierre por JNI que tenía la primera regla, visto ya en la caja.
+- **Suspender y reactivar** (API del panel): al arrancar suspendida, Jellyfin
+  contesta 403 y la app vuelve a «¿Quién está mirando?» con el perfil; tras
+  reactivar, el perfil entra **sin otro código** (el token se conserva). La
+  pantalla de «suspendido» al arrancar es la petición A5, no R8.
+- **Preferencias:** Acceso, Personalización, Reproducción (y Avanzado, Video,
+  TV en vivo, Audio), Reporte de fallos, Opciones de desarrollador, Acerca de y
+  Licencias (lista y detalle) abren con sus textos. Ningún `FATAL`, ni
+  `ClassNotFound`/`NoSuchMethod`/`NotFoundException` en toda la sesión.
+
+**Visto de paso, no de R8:**
+- el menú de audio enseña las pistas como «spa a1 / eng a2», con el id de
+  Flussonic;
+- tras activar, la caja usa **dos `DeviceId`**: el del código (`bd36…`, el que
+  queda en `/Devices`) y otro para la sesión que reproduce (`ddcb…`, sin
+  dispositivo). **Inferido, sin medir en el rc.6:** viene del original, que
+  mezcla el usuario en el id. El panel de abonados la cuenta como sesión
+  «huérfana».
+
+**Estado: cerrada (2026-12-05)** — el `rc.7` se puede subir a Play.
