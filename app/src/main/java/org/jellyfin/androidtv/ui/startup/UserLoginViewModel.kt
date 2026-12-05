@@ -51,6 +51,9 @@ class UserLoginViewModel(
 
 	private val quickConnectApi = jellyfin.createApi()
 	private var quickConnectSecret: String? = null
+	// El `DeviceId` con el que se pidió el código: Jellyfin saca el token con
+	// ese, así que la sesión tiene que usar el mismo (medido el 05-dic).
+	private var quickConnectDispositivo: String? = null
 	private val _quickConnectState = MutableStateFlow<QuickConnectState>(UnknownQuickConnectState)
 	val quickConnectState = _quickConnectState.asStateFlow()
 	fun authenticate(server: Server, user: User): Flow<LoginState> =
@@ -79,18 +82,21 @@ class UserLoginViewModel(
 		val server = server.value ?: return
 		_quickConnectState.emit(UnknownQuickConnectState)
 		quickConnectSecret = null
+		quickConnectDispositivo = null
 
 		try {
+			val dispositivo = defaultDeviceInfo.forUser(UUID.randomUUID())
 			val response = withContext(Dispatchers.IO) {
 				quickConnectApi.update(
 					baseUrl = server.address,
-					deviceInfo = defaultDeviceInfo.forUser(UUID.randomUUID()),
+					deviceInfo = dispositivo,
 				)
 
 				quickConnectApi.quickConnectApi.initiateQuickConnect().content
 			}
 
 			quickConnectSecret = response.secret
+			quickConnectDispositivo = dispositivo.id
 			_quickConnectState.emit(PendingQuickConnectState(response.code))
 		} catch (err: ApiClientException) {
 			Timber.e(err, "Unable to initiate QuickConnect")
@@ -123,7 +129,10 @@ class UserLoginViewModel(
 			if (state.authenticated) {
 				_quickConnectState.emit(ConnectedQuickConnectState)
 
-				authenticationRepository.authenticate(server, QuickConnectAuthenticateMethod(state.secret)).collect {
+				authenticationRepository.authenticate(
+					server,
+					QuickConnectAuthenticateMethod(state.secret, quickConnectDispositivo),
+				).collect {
 					_loginState.emit(it)
 				}
 

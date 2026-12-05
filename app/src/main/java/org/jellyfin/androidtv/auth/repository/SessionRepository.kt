@@ -18,7 +18,7 @@ import org.jellyfin.androidtv.preference.TelemetryPreferences
 import org.jellyfin.androidtv.preference.constant.UserSelectBehavior.DISABLED
 import org.jellyfin.androidtv.preference.constant.UserSelectBehavior.LAST_USER
 import org.jellyfin.androidtv.preference.constant.UserSelectBehavior.SPECIFIC_USER
-import org.jellyfin.androidtv.util.sdk.forUser
+import org.jellyfin.androidtv.auth.model.dispositivoDeSesion
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.clientLogApi
@@ -154,7 +154,12 @@ class SessionRepositoryImpl(
 		}
 
 		// Update session after binding the apiclient settings
-		val deviceInfo = session?.let { defaultDeviceInfo.forUser(it.userId) } ?: defaultDeviceInfo
+		// El mismo `DeviceId` con el que se sacó el token: con otro, Jellyfin abre
+		// una segunda sesión y la caja ocupa dos teles (medido el 05-dic).
+		val deviceInfo = session?.let {
+			val guardado = authenticationStore.getUser(it.serverId, it.userId)?.deviceId
+			dispositivoDeSesion(defaultDeviceInfo, it.userId, guardado)
+		} ?: defaultDeviceInfo
 		Timber.i("Updating current session. userId=${session?.userId} server=${server?.serverVersion}")
 
 		val applied = userApiClient.applySession(session, deviceInfo)

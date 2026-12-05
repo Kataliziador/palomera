@@ -271,6 +271,7 @@ class ServerRepositoryImpl(
 							direccion = almacenado.address,
 							usuario = idUsuario,
 							token = usuario.accessToken,
+							dispositivo = usuario.deviceId,
 						)
 					}
 				}

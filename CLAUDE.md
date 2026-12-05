@@ -500,6 +500,21 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      compartido con el VOD, así que **exige que Edgar compruebe en pantalla**
      que cerrar sesión y borrar un servidor siguen comportándose bien, y que el
      dispositivo desaparece solo de Jellyfin;
+
+     **Y la misma puerta abría dos sesiones por caja** (añadidos el 05-dic
+     `auth/model/DispositivoDeSesion.kt`, `auth/model/AuthenticationStoreUser.kt`,
+     `auth/model/AuthenticateMethod.kt` y `ui/startup/UserLoginViewModel.kt`).
+     Jellyfin abre una sesión por `DeviceId`, y la app sacaba el token con un
+     id —con Quick Connect, el de la petición `Initiate`— y hablaba después con
+     otro, `forUser(userId)`. **Medido** en la oficina con la Skyworth y el
+     rc.7: tres sesiones para dos teles, y `POST /QuickConnect/Authorize` → 403
+     a la siguiente. Ahora el id del token se guarda con la cuenta
+     (`AuthenticationStoreUser.deviceId`, opcional, así que lo guardado antes
+     se sigue leyendo), `UserLoginViewModel` pasa el id con el que pidió el
+     código, y la sesión y el liberador usan ese (`DispositivoDeSesion.kt`,
+     función pura con pruebas). Es lógica en la entrada compartida con el VOD:
+     **medido con el rc.8** que la caja queda en una sola sesión y que TV en
+     vivo y una película se reproducen en ella (`LIVETV_LOG.md`, 05-dic);
    - **utilería fuera de la app** — `herramientas/`, `headend/` y `.claude/`,
      que no se compilan ni viajan en el APK. `.claude/` son las skills y
      agentes del repositorio **(añadido el 10-oct)**: viven aquí y no en la

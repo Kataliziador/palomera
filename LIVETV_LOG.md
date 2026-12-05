@@ -9617,3 +9617,60 @@ Google: se desinstaló (pierde datos) y se instaló el rc.7. Una pasada por punt
   «huérfana».
 
 **Estado: cerrada (2026-12-05)** — el `rc.7` se puede subir a Play.
+
+## La caja ocupaba dos teles de la cuenta: el `DeviceId` del token — 2026-12-05
+
+**Modo B** (identidad de sesión; no toca motor, red de reproducción ni render).
+
+**El fallo (medido, una muestra: la Skyworth con el rc.7, cuenta
+`prueba.api.oficina` de la oficina, `MaxActiveSessions: 2`).** Instrumento:
+`GET /Sessions` y `GET /Devices` con el cliente del panel de abonados, que ve
+una fila por `DeviceId` y por eso puede ver lo contrario. Había **3 sesiones
+activas** para dos teles físicas: la Samsung y **dos de la misma caja**
+(`bd36…`, la del dispositivo que entró por código, y `ddcb…`, la que
+reproducía). Un código de Quick Connect pedido como tele nueva y autorizado por
+el panel: `POST /QuickConnect/Authorize` → **403**. Un abonado con plan de 2 y
+una caja así no podría activar su segunda tele.
+
+**La causa, leída en la fuente.** Al entrar por código, la app pedía el código
+(`Initiate`) con `forUser(UUID aleatorio)`, se autenticaba con el id base y
+después hablaba con `forUser(userId)`. Con usuario y contraseña, igual:
+`forUser(username)` al entrar y `forUser(userId)` después. Jellyfin abre una
+sesión por `DeviceId`, así que cada caja dejaba una sesión de más.
+
+**El arreglo.** La sesión habla con el `DeviceId` **del token**, que se guarda
+con la cuenta (`AuthenticationStoreUser.deviceId`, `device_id`, opcional: las
+cuentas guardadas antes se siguen leyendo). Con Quick Connect ese id es el de
+la petición `Initiate` (`dispositivoDeQuickConnect`); con contraseña,
+`forUser(username)`. Lo usan `SessionRepository` y `LiberadorDeTele` (cerrar
+sesión y borrar el servidor avisan a la sesión buena). Pruebas:
+`DispositivoDeSesionTests` (8); `:app:testDebugUnitTest` y
+`:livetv:testDebugUnitTest`, 260 pruebas, en verde.
+
+**Un primer intento falló, y se dice:** guardaba el id de la llamada de
+autenticación (el base). En la caja salieron otra vez dos aparatos: `029fa…`
+(el base) y `71cdb…` (un hash por usuario). De ahí lo de `Initiate`:
+**inferido** de esa medida que Jellyfin crea el token al autorizar el código,
+con el id de la petición que lo pidió; no se leyó en la fuente del servidor.
+
+**Medido con el rc.8 final (una muestra, la Skyworth, APK de release con R8):**
+quitada la caja desde el panel, la caja pidió código, el panel la activó
+(«Entró Palomera 0.1.0-rc.8…»), y `GET /Sessions` de la cuenta dio **2
+sesiones**: la caja **una vez** (`ede38789`) y la Samsung. Igual tras
+reiniciar la app (entra sin código, por el token guardado). Con ese id:
+biblioteca de series y de películas cargan; TV en vivo, `402 ESPN`: Flussonic
+sirve `espnsur1abr` a la IP de la caja; «13 días, 13 noches» se reanudó en
+`DirectPlay` y Jellyfin lo apunta en la **misma** sesión `ede38789`. El panel
+la enseña una sola vez en «En línea».
+
+**No medido:** el inicio con usuario y contraseña (mismo cambio, sin probar en
+la caja); varios perfiles en la misma caja; otras cajas Android. Que las cajas
+**ya activadas** se queden con la sesión de más hasta que Jellyfin se
+reinicie, y luego con una sola, es **inferido** (la sesión vieja `bd36…` nació
+al autenticar y seguía 8 h después); por eso no se intenta «adivinar» su id,
+que crearía una sesión nueva de más.
+
+**Para Play:** el AAB es
+`app/build/outputs/bundle/release/palomera-v0.1.0-rc.8-release.aab`
+(`versionCode 10008`, clave de producción). **Sustituye al rc.7**: el rc.7
+tiene este fallo y no debería salir a abonados.

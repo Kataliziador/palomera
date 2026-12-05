@@ -6,6 +6,8 @@ import kotlinx.coroutines.withTimeout
 import org.jellyfin.androidtv.auth.model.LiberarTele
 import org.jellyfin.androidtv.auth.model.SalidaDeCuenta
 import org.jellyfin.androidtv.auth.model.decidirLiberarTele
+import org.jellyfin.androidtv.auth.model.dispositivoDeSesion
+import org.jellyfin.androidtv.auth.model.AuthenticationStoreUser
 import org.jellyfin.androidtv.util.sdk.forUser
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
@@ -42,12 +44,15 @@ class LiberadorDeTele(
 	 *   con el que esa sesión se autenticó ([forUser]).
 	 * @param token el de esa sesión. `POST /Sessions/Logout` se autentica con
 	 *   él, así que sin token no hay llamada posible.
+	 * @param dispositivo el `DeviceId` guardado con el token
+	 *   ([AuthenticationStoreUser.deviceId]); sin él, el id por usuario.
 	 */
 	suspend fun liberar(
 		salida: SalidaDeCuenta,
 		direccion: String,
 		usuario: UUID,
 		token: String?,
+		dispositivo: String? = null,
 	) {
 		val decision = decidirLiberarTele(salida, tieneToken = !token.isNullOrBlank())
 
@@ -62,7 +67,7 @@ class LiberadorDeTele(
 		val api = jellyfin.createApi(
 			baseUrl = direccion,
 			accessToken = token,
-			deviceInfo = defaultDeviceInfo.forUser(usuario),
+			deviceInfo = dispositivoDeSesion(defaultDeviceInfo, usuario, dispositivo),
 		)
 
 		try {

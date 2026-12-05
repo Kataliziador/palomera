@@ -13,6 +13,7 @@ import org.jellyfin.androidtv.auth.model.AuthenticatingState
 import org.jellyfin.androidtv.auth.model.AuthenticationStoreUser
 import org.jellyfin.androidtv.auth.model.AutomaticAuthenticateMethod
 import org.jellyfin.androidtv.auth.model.CredentialAuthenticateMethod
+import org.jellyfin.androidtv.auth.model.dispositivoDeQuickConnect
 import org.jellyfin.androidtv.auth.model.LoginState
 import org.jellyfin.androidtv.auth.model.SalidaDeCuenta
 import org.jellyfin.androidtv.auth.model.PrivateUser
@@ -76,7 +77,7 @@ class AuthenticationRepositoryImpl(
 		return when (method) {
 			is AutomaticAuthenticateMethod -> authenticateAutomatic(server, method.user)
 			is CredentialAuthenticateMethod -> authenticateCredential(server, method.username, method.password)
-			is QuickConnectAuthenticateMethod -> authenticateQuickConnect(server, method.secret)
+			is QuickConnectAuthenticateMethod -> authenticateQuickConnect(server, method.secret, method.dispositivo)
 		}
 	}
 
@@ -94,7 +95,8 @@ class AuthenticationRepositoryImpl(
 	}
 
 	private fun authenticateCredential(server: Server, username: String, password: String) = flow {
-		val api = jellyfin.createApi(server.address, deviceInfo = defaultDeviceInfo.forUser(username))
+		val dispositivo = defaultDeviceInfo.forUser(username)
+		val api = jellyfin.createApi(server.address, deviceInfo = dispositivo)
 		val result = try {
 			val response = api.userApi.authenticateUserByName(username, password)
 			response.content
@@ -112,11 +114,12 @@ class AuthenticationRepositoryImpl(
 			return@flow
 		}
 
-		emitAll(authenticateAuthenticationResult(server, result))
+		emitAll(authenticateAuthenticationResult(server, result, dispositivo.id))
 	}.flowOn(Dispatchers.IO)
 
-	private fun authenticateQuickConnect(server: Server, secret: String) = flow {
-		val api = jellyfin.createApi(server.address, deviceInfo = defaultDeviceInfo)
+	private fun authenticateQuickConnect(server: Server, secret: String, idDeInicio: String?) = flow {
+		val dispositivo = dispositivoDeQuickConnect(defaultDeviceInfo, idDeInicio)
+		val api = jellyfin.createApi(server.address, deviceInfo = dispositivo)
 		val result = try {
 			val response = api.userApi.authenticateWithQuickConnect(secret)
 			response.content
@@ -131,10 +134,14 @@ class AuthenticationRepositoryImpl(
 			return@flow
 		}
 
-		emitAll(authenticateAuthenticationResult(server, result))
+		emitAll(authenticateAuthenticationResult(server, result, dispositivo.id))
 	}.flowOn(Dispatchers.IO)
 
-	private fun authenticateAuthenticationResult(server: Server, result: AuthenticationResult) = flow {
+	/**
+	 * @param dispositivo el `DeviceId` con el que se sacó el token: se guarda con
+	 *   la cuenta para que la sesión hable con ese mismo ([dispositivoDeSesion]).
+	 */
+	private fun authenticateAuthenticationResult(server: Server, result: AuthenticationResult, dispositivo: String) = flow {
 		val accessToken = result.accessToken ?: return@flow emit(RequireSignInState)
 		val userInfo = result.user ?: return@flow emit(RequireSignInState)
 		val user = PrivateUser(
@@ -146,7 +153,7 @@ class AuthenticationRepositoryImpl(
 			lastUsed = Instant.now().toEpochMilli(),
 		)
 
-		authenticateFinish(server, userInfo, accessToken)
+		authenticateFinish(server, userInfo, accessToken, dispositivo)
 		val outcome = setActiveSession(user, server)
 		if (outcome == SessionOutcome.Ok) {
 			emit(AuthenticatedState)
@@ -177,7 +184,11 @@ class AuthenticationRepositoryImpl(
 		}
 	}.flowOn(Dispatchers.IO)
 
-	private suspend fun authenticateFinish(server: Server, userInfo: UserDto, accessToken: String) {
+	/**
+	 * @param dispositivo el `DeviceId` del token, cuando se acaba de sacar uno.
+	 *   `null` al reutilizar un token guardado: se queda el que ya tenía.
+	 */
+	private suspend fun authenticateFinish(server: Server, userInfo: UserDto, accessToken: String, dispositivo: String? = null) {
 		val currentUser = authenticationStore.getUser(server.id, userInfo.id)
 
 		val updatedUser = currentUser?.copy(
@@ -185,10 +196,12 @@ class AuthenticationRepositoryImpl(
 			lastUsed = Instant.now().toEpochMilli(),
 			imageTag = userInfo.primaryImage?.tag,
 			accessToken = accessToken,
+			deviceId = dispositivo ?: currentUser.deviceId,
 		) ?: AuthenticationStoreUser(
 			name = userInfo.name!!,
 			imageTag = userInfo.primaryImage?.tag,
 			accessToken = accessToken,
+			deviceId = dispositivo,
 		)
 		authenticationStore.putUser(server.id, userInfo.id, updatedUser)
 	}
@@ -253,6 +266,7 @@ class AuthenticationRepositoryImpl(
 				direccion = servidor.address,
 				usuario = user.id,
 				token = authStoreUser?.accessToken,
+				dispositivo = authStoreUser?.deviceId,
 			)
 		}
 

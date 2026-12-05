@@ -13,4 +13,10 @@ data class AuthenticationStoreUser(
 	@SerialName("last_used") val lastUsed: Long = Instant.now().toEpochMilli(),
 	@SerialName("image_tag") val imageTag: String? = null,
 	@SerialName("access_token") val accessToken: String? = null,
+	/**
+	 * El `DeviceId` con el que se sacó [accessToken]. La sesión tiene que hablar
+	 * con ese mismo, o Jellyfin ve dos aparatos y la caja ocupa dos teles del
+	 * cupo de la cuenta (medido el 05-dic). Ver [dispositivoDeSesion].
+	 */
+	@SerialName("device_id") val deviceId: String? = null,
 )
