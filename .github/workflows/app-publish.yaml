@@ -1,9 +1,15 @@
 name: App / Publish
 
+# **Apagado a propósito en este fork.** Este flujo del upstream mete la clave
+# de firma en GitHub —`secrets.KEYSTORE` en base64— y aquí la firma **no sale
+# del servidor**: el AAB se arma y se firma en local y se sube a mano a la Play
+# Console. Con el disparador por etiqueta, crear un `v*` lanzaba un intento de
+# publicar que sólo podía fallar, y pedía guardar la llave donde no debe estar.
+#
+# Se conserva el archivo en vez de borrarlo para no agrandar el diff contra
+# upstream. `workflow_dispatch` lo deja invocable a mano y nunca solo.
 on:
-  push:
-    tags:
-      - v*
+  workflow_dispatch:
 
 jobs:
   publish:

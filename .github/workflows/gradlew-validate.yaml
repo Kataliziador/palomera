@@ -3,6 +3,9 @@ name: Gradle / Validate wrapper
 on:
   push:
     branches:
+      # `main` es la rama de este fork; `master` es la del upstream y se deja
+      # para que un rebase no provoque un conflicto aquí.
+      - main
       - master
   pull_request:
     paths:
