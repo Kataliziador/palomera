@@ -51,6 +51,116 @@ para conectar, 10 s para leer.
 **El EPG no va aquí** (§5). Va por puntero, con su propia URL y su propia
 cadencia.
 
+### `Authorization`: la misma lista para todos, o la del abonado
+
+**Documentado el 2026-12-17; el servidor de canales ya lo hace desde el 13-dic
+(`1.12.0`), y esta app todavía no manda la cabecera.** Hoy `ConfigRepository`
+manda únicamente `Accept: application/json`, así que recibe la lista común. Lo
+de abajo describe lo que el servidor hace cuando la cabecera llega, para que
+quien la programe —en esta app, en la de teléfono o en las de LG y Samsung—
+sepa qué esperar.
+
+**Sin la cabecera no cambia nada.** La lista común de siempre, con todos los
+canales publicados. Es el único comportamiento que hay hoy en campo.
+
+**Con la cabecera, el abonado recibe su propia lista:** sólo los canales de su
+plan, y los de Kabecera con un permiso firmado añadido a la URL. El servidor de
+canales **no decide nada de eso**: se lo pregunta al panel de abonados, que es
+quien conoce los planes y quien firma. Ese servicio está a la vista de las
+cajas y no guarda ni la clave de Jellyfin ni la sesión.
+
+#### El formato es el de Jellyfin, tal cual
+
+```
+Authorization: MediaBrowser Token="<token de la sesión>", DeviceId="<id del aparato>",
+               Client="Palomera", Device="<modelo>", Version="<versión>"
+```
+
+Es **la misma cabecera que la app ya usa contra Jellyfin**, sin reescribir: el
+servidor de canales la pasa entera al panel sin mirarla. De sus campos, el
+panel lee sólo dos, con una expresión regular `\bCampo="([^"]*)"`:
+
+| campo | para qué |
+|---|---|
+| `Token` | identificar al abonado contra su Jellyfin. **Sin él, 401** |
+| `DeviceId` | entra en la firma del permiso, junto con `MaxActiveSessions` de su política |
+
+Los demás campos viajan y no se usan. Mandar la cabecera completa es lo
+sensato igualmente: es la que ya se construye para Jellyfin.
+
+#### Qué contesta en cada caso
+
+Leído del código el 17-dic (`canales/app.py` y `canales/firmada.py` de
+`servidor-canales`, `abonados/firma.py` del panel), no de un resumen:
+
+| situación | la app recibe |
+|---|---|
+| sin cabecera | **la lista común** |
+| con cabecera, pero el site no tiene configurado el secreto del panel | **la lista común**, sin aviso |
+| sesión correcta y abonado al día | **200** con su lista, `Cache-Control: no-store` |
+| falta `Token=` en la cabecera | **401** `{"error": "falta la sesión"}` |
+| Jellyfin rechaza la sesión (400 o 401) | **401** `{"error": "la sesión ya no vale"}` |
+| Jellyfin responde 403 — contrato suspendido | **403** `{"error": "sin servicio"}` |
+| el panel no contesta, o Jellyfin no contesta | **503** |
+| el panel contesta algo que no se entiende | **503** |
+| el panel es de una versión que no firma, **o el secreto no coincide** | **la lista común** |
+
+**El 401 y el 403 los decide el panel, no el servidor de canales**, que sólo
+los propaga con su cuerpo. Así que la diferencia entre «vencida» y «suspendido»
+es la que Jellyfin le da al panel.
+
+**Un 503 no vacía la sección:** la app se queda con la caché de ese site, igual
+que ya hace cuando el `config.json` no responde.
+
+#### Lo que cambia dentro del documento
+
+Con sesión válida, sobre la lista común:
+
+- **los canales que no están en su plan desaparecen.** Si el panel devuelve la
+  lista de los suyos, se filtra; si devuelve `null`, el abonado los lleva todos;
+- **los canales de Kabecera llevan `?token=<permiso>`** añadido a `url`, y
+  también a `lowLatencyUrl` (§4) y a cada una de las `audioUrls` (§4);
+- **los grupos que se quedan sin canales se van**, y `defaultChannel` se retira
+  si apunta a uno que el abonado no lleva. Las dos cosas sólo cuando el plan
+  recorta la lista.
+
+El resto del documento —`brand`, `epg`, `deviceOverrides`, `message`— no cambia.
+
+#### El permiso para pedir desde un navegador
+
+Las apps de LG y Samsung son páginas web, así que el navegador de la tele pide
+permiso antes de mandar la cabecera. El servidor responde a `OPTIONS` en
+`/config.json`, `/epg.xml`, `/epg.json` y `/logos/`:
+
+```
+204 sin cuerpo
+Access-Control-Allow-Origin: *
+Access-Control-Allow-Methods: GET
+Access-Control-Allow-Headers: Authorization
+Access-Control-Max-Age: 86400
+```
+
+Y añade `Access-Control-Allow-Origin: *` a las respuestas de esas cuatro rutas.
+La administración del servidor no lleva ese permiso.
+
+**Sin probar en una tele.** Es código del 13-dic (`1.12.1`) con pruebas de
+unidad, y nadie lo ha ejercitado desde el navegador de una LG ni de una
+Samsung. Hasta que alguien lo haga, dar por bueno que un 403 se lee desde la
+tele es una suposición.
+
+#### Lo que no está decidido, y no se decide aquí
+
+- **Un secreto mal configurado se ve como normalidad.** El panel contesta 404 a
+  quien no trae el secreto que comparten, y el servidor de canales traduce ese
+  404 a «sirve la lista común». Eso hace que un site mal configurado y un site
+  con un panel antiguo se comporten igual: el abonado recibe todos los canales
+  en vez de los suyos, y nada lo avisa. Pendiente de decidir si debe distinguirse.
+- **Kabecera en el 8097.** Se dice que heredará este mismo formato de cabecera.
+  Hoy no hay código suyo que lo confirme, así que queda como intención y no
+  como contrato.
+- **Qué manda esta app.** Nada todavía. Programarlo es trabajo aparte, y en el
+  camino de la sección de canales, así que lleva su propia validación.
+
 ---
 
 ## 2. Raíz del documento

@@ -64,6 +64,42 @@ decirlo donde se publica.
 idea. Si tardas 12 s en consultar Flussonic, la app ya se rindió. Genera por tu
 cuenta, sirve un archivo ya hecho.
 
+### La cabecera `Authorization`: el contrato ya está escrito, la app aún no la manda
+
+**Nuevo el 2026-12-17, y aquí vais por delante vosotros.** El servidor de
+canales atiende la cabecera desde el 13-dic (`1.12.0` y `1.12.1`); **esta app
+todavía no la manda** —`ConfigRepository` envía sólo `Accept`—, así que en campo
+sigue recibiendo la lista común. El formato y las respuestas quedan en
+`CONFIG_SCHEMA.md` §1 para que programarlo no exija volver a decidir nada.
+
+Lo que esto significa para vosotros, en una línea: **nada que cambiar.** Lo que
+hay hecho es lo que el contrato describe. Está documentado para que las tres
+apps —ésta, la de teléfono y las de LG y Samsung— lo implementen igual.
+
+**Tres cosas del comportamiento actual que conviene no cambiar sin avisar**,
+porque la app va a confiar en ellas:
+
+- **sin cabecera, la lista común.** Es lo único que hay en campo hoy y lo que
+  reciben todas las cajas instaladas. Si eso dejara de valer, dejarían de
+  funcionar;
+- **un 503 no vacía la sección**: la app se queda con la caché de ese site. Por
+  eso el panel que no contesta acaba en 503 y no en lista vacía, y está bien
+  así;
+- **el 401 y el 403 llegan tal cual del panel.** La app los va a distinguir
+  —uno manda a la pantalla del código, el otro a «servicio suspendido»—, así
+  que cambiar cuál se devuelve en qué caso cambia lo que ve el abonado.
+
+**Y una que está marcada como no probada:** la respuesta a `OPTIONS` para los
+navegadores de LG y Samsung es código del 13-dic con pruebas de unidad y
+**nadie la ha ejercitado desde una tele**. Mientras eso no se haga, que un 403
+se pueda leer desde el navegador de una LG es una suposición, no un hecho.
+
+**Lo que queda sin decidir**, y está escrito en el contrato como pendiente: un
+site con el secreto del panel mal configurado se comporta **igual que uno con
+un panel antiguo** —los dos sirven la lista común— y nada lo avisa. Quien
+despliegue un site no tiene cómo notar que la lista firmada no está
+funcionando.
+
 ---
 
 ## 3. La escalera de respaldo
