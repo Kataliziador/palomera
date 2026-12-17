@@ -570,6 +570,36 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      inservible. El manifiesto de `movil/` hace el espejo a propósito: exige
      pantalla táctil y **no** declara `LEANBACK_LAUNCHER`.
 
+   - **los flujos de CI** — `.github/workflows/app-{test,build,lint,publish}.yaml`
+     y `gradlew-validate.yaml` **(añadido el 17-dic)**. Son archivos del
+     upstream y **no cambian el comportamiento de la app**: ni una línea de
+     código, de recursos ni de cadenas. Lo único que deciden es en qué ramas
+     corre la comprobación.
+
+     **Y hacía falta porque el CI heredado no cubría este fork.** Los tres de
+     CI disparaban en `push` sólo a `master` y `release-*`, que son las ramas
+     del upstream; aquí se trabaja en `main`, así que en `push` no corría
+     ninguno — sólo por `pull_request`. Comprobado el 17-dic, y no por lectura:
+     el PR #1 los puso en verde los cinco —Build 5m41s, Test 3m58s, Lint
+     4m40s, detekt 4s, Android Lint 5s— **sin llave y sin secretos**. `main` se
+     **añade** a la lista en vez de sustituir a las otras dos: dejarlas evita un
+     conflicto en cada rebase, y en este fork no existen.
+
+     **`app-publish` se apaga, que es lo contrario de arreglarlo.** Ese flujo
+     mete la clave de firma en GitHub —`secrets.KEYSTORE` en base64— y aquí la
+     firma **no sale del servidor**: el AAB se arma y se firma en local y se
+     sube a mano a la Play Console (`PLAY.md`). Con su disparador por etiqueta,
+     crear un `v*` lanzaba un intento de publicar que sólo podía fallar, y
+     pedía guardar la llave donde no debe estar. Queda con
+     `workflow_dispatch`, invocable a mano y nunca solo; el archivo se conserva
+     para no agrandar el diff.
+
+     **El límite de esta categoría, y es lo que la hace segura:** sólo
+     comprobación. **Ningún secreto, ninguna contraseña, ninguna firma y
+     ninguna publicación automática.** Un flujo que necesite la llave no entra
+     aquí: entra por el camino de `PLAY.md`, que es a mano y en este servidor.
+     Y como no toca el APK, no exige validación en pantalla.
+
    Cualquier otra cosa exige justificarse en el commit **y** decirlo aquí.
 
    **Nada de esto puede cambiar el comportamiento del VOD**, que es el

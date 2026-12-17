@@ -3,6 +3,9 @@ name: App / Test
 on:
   push:
     branches:
+      # `main` es la rama de este fork; `master` y `release-*` son las del
+      # upstream y se dejan para que un rebase no provoque un conflicto aquí.
+      - main
       - master
       - release-*
   pull_request:

@@ -49,6 +49,11 @@ PERMITIDO = [
 	r"^gradle/libs\.versions\.toml$",
 	# las reglas de R8 de la compilación de producción (04-dic)
 	r"^app/proguard-rules\.pro$",
+	# los flujos de CI (17-dic, §4.7): sólo comprobación, nunca firma ni
+	# publicación. `app-publish` está aquí porque se le **quita** el disparador
+	# por etiqueta: metía la llave en GitHub y la firma no sale del servidor.
+	r"^\.github/workflows/app-(test|build|lint|publish)\.yaml$",
+	r"^\.github/workflows/gradlew-validate\.yaml$",
 	# enganches de navegación
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/navigation/Destinations\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/shared/toolbar/MainToolbar\.kt$",
