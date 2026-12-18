@@ -15,6 +15,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import org.jellyfin.livetv.config.RegistryRepository
+import org.jellyfin.livetv.config.salidaOfrecida
+import androidx.core.os.bundleOf
+import org.jellyfin.androidtv.ui.startup.StartupViewModel
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.model.UnavailableQuickConnectState
 import org.jellyfin.androidtv.data.service.BackgroundService
@@ -38,6 +42,10 @@ class UserLoginFragment : Fragment() {
 	private val binding get() = _binding!!
 
 	private val usernameArgument get() = arguments?.getString(ARG_USERNAME)?.ifBlank { null }
+	private val startupViewModel: StartupViewModel by activityViewModel()
+
+	private val registro by lazy { RegistryRepository(requireContext()) }
+
 	private val serverIdArgument get() = arguments?.getString(ARG_SERVER_ID)?.ifBlank { null }
 	private val skipQuickConnect get() = arguments?.getBoolean(ARG_SKIP_QUICKCONNECT) ?: false
 
@@ -89,6 +97,41 @@ class UserLoginFragment : Fragment() {
 
 					if (server != null) backgroundService.setBackground(server)
 					else backgroundService.clearBackgrounds()
+
+					// **La salida del que entró sin pedirlo.** Si la caja
+					// llegó a este site porque el registro reconoció su red,
+					// el abonado nunca escribió esta dirección y puede que no
+					// sea la suya. Se le ofrece decirlo; en un acceso que él
+					// mismo tecleó, el botón no significa nada y no se ve.
+					val salida = server?.address?.let {
+						salidaOfrecida(registro.altaAutomatica(), it)
+					}
+					val visible = if (salida == null) View.GONE else View.VISIBLE
+					binding.noSoyDeEste.visibility = visible
+					// Las dos salidas aparecen juntas: las dos sólo tienen
+					// sentido si la caja entró sola.
+					binding.servidorAMano.visibility = visible
+					binding.servidorAMano.setOnClickListener {
+						// **No se anota rechazo**: pedir escribir la dirección
+						// no es decir que este proveedor no sea el suyo. Puede
+						// ser el técnico que aprovisiona desde la oficina.
+						// Sin `popBackStack` antes: es asíncrono y el
+						// `replace` podía correr primero. El `replace` ya
+						// sustituye esta pantalla.
+						irADireccionAMano()
+					}
+					binding.noSoyDeEste.setOnClickListener {
+						salida?.let(registro::rechazar)
+						// **Y se quita el site de la lista.** Anotar el
+						// rechazo no bastaba, y se vio en la caja: al entrar
+						// sola el site queda guardado, así que la siguiente
+						// apertura iba derecha a su lista de usuarios sin
+						// preguntarle nunca al registro, y el rechazo no
+						// llegaba a consultarse. Era justo el bucle que esto
+						// venía a evitar.
+						server?.id?.let(startupViewModel::deleteServer)
+						parentFragmentManager.popBackStack()
+					}
 				}.launchIn(this)
 
 				// Disable QuickConnect when unavailable
@@ -97,6 +140,17 @@ class UserLoginFragment : Fragment() {
 					if (state == UnavailableQuickConnectState) setLoginMethod<UserLoginCredentialsFragment>()
 				}.launchIn(this)
 			}
+		}
+	}
+
+	/** Ver [ServerAddFragment.ARG_A_MANO]. */
+	private fun irADireccionAMano() {
+		parentFragmentManager.commit {
+			addToBackStack(null)
+			replace<ServerAddFragment>(
+				R.id.content_view,
+				args = bundleOf(ServerAddFragment.ARG_A_MANO to true),
+			)
 		}
 	}
 

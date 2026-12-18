@@ -24,7 +24,9 @@ import org.jellyfin.androidtv.databinding.FragmentServerAddBinding
 import org.jellyfin.androidtv.ui.startup.ServerAddViewModel
 import org.jellyfin.androidtv.util.getSummary
 import org.jellyfin.livetv.config.RegistryRepository
+import org.jellyfin.livetv.config.AltaDecidida
 import org.jellyfin.livetv.config.RespuestaProveedor
+import org.jellyfin.livetv.config.decidirAlta
 import org.jellyfin.livetv.diagnostics.DevOptions
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import kotlinx.coroutines.launch
@@ -56,6 +58,14 @@ import kotlinx.coroutines.launch
 class ServerAddFragment : Fragment() {
 	companion object {
 		const val ARG_SERVER_ADDRESS = "server_address"
+
+		/**
+		 * Llega a `true` desde «Ingresar servidor manualmente». Salta la
+		 * consulta al registro y deja el foco en el campo: el abonado ya dijo
+		 * lo que quiere, y volver a resolverle el site lo devolvería al que
+		 * venía saliendo.
+		 */
+		const val ARG_A_MANO = "a_mano"
 	}
 
 	private val registro by lazy { RegistryRepository(requireContext()) }
@@ -69,6 +79,8 @@ class ServerAddFragment : Fragment() {
 	private val binding get() = _binding!!
 
 	private val serverAddressArgument get() = arguments?.getString(ARG_SERVER_ADDRESS)?.ifBlank { null }
+
+	private val aMano get() = arguments?.getBoolean(ARG_A_MANO) == true
 
 	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
 		_binding = FragmentServerAddBinding.inflate(inflater, container, false)
@@ -108,6 +120,20 @@ class ServerAddFragment : Fragment() {
 		return binding.root
 	}
 
+	/**
+	 * Al volver al frente se reintenta, **pero sólo si la vez anterior fue la
+	 * red y no una respuesta del registro**. Si el registro contestó «no te
+	 * conozco», volver a preguntar daría lo mismo y le quitaría el foco al
+	 * abonado que está tecleando su código.
+	 */
+	override fun onResume() {
+		super.onResume()
+		if (seQuedoSinRed && serverAddressArgument == null && !aMano) {
+			seQuedoSinRed = false
+			preguntarPorLaRed()
+		}
+	}
+
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
 		super.onViewCreated(view, savedInstanceState)
 
@@ -117,6 +143,10 @@ class ServerAddFragment : Fragment() {
 			binding.address.setText(serverAddressArgument)
 			binding.address.isEnabled = false
 			submitAddress()
+		} else if (aMano) {
+			// Sin consultar al registro: directo al campo.
+			pedirCodigo(R.string.livetv_proveedor_codigo_pide)
+			binding.address.requestFocus()
 		} else {
 			preguntarPorLaRed()
 		}
@@ -174,19 +204,52 @@ class ServerAddFragment : Fragment() {
 	 * al abonado**: si tiene la dirección a mano puede ir escribiéndola, que
 	 * es lo que hacía antes de que esto existiera.
 	 */
+	/**
+	 * Si la última consulta al registro se quedó sin red.
+	 *
+	 * **Para qué:** una caja se enciende antes que su router más a menudo de
+	 * lo que parece —`CLAUDE.md` §6 lo da por hecho—, y en ese arranque el
+	 * registro no contesta. Sin esto, el abonado se queda mirando «no
+	 * reconocimos tu red» aunque la red ya haya levantado, y la única salida
+	 * es cerrar la app y abrirla otra vez.
+	 */
+	private var seQuedoSinRed = false
+
 	private fun preguntarPorLaRed() {
 		binding.proveedorEstado.setText(R.string.livetv_proveedor_buscando)
 		binding.address.requestFocus()
 		lifecycleScope.launch {
-			when (val r = registro.proveedor(direccionDelRegistro)) {
-				is RespuestaProveedor.Encontrado -> ofrecer(r.proveedor.nombre, r.proveedor.serverUrl)
+			val r = registro.proveedor(direccionDelRegistro)
+			// La decisión vive en `decidirAlta`, con pruebas: aquí sólo se
+			// pinta. Lo que antes era un `when` sobre la respuesta cruda
+			// ahora pasa por ella para que «entrar sola» y «preguntar» no
+			// dependan de un `if` metido en una pantalla.
+			when (val d = decidirAlta(r, registro.rechazados())) {
+				// **Entra sola.** Hasta el 18-dic aquí había un botón de
+				// confirmar, y confirmar el nombre del propio proveedor es
+				// una pregunta con una sola respuesta posible. Las salidas
+				// se ofrecen después, en la pantalla del código.
+				is AltaDecidida.EntrarEn -> {
+					// Se anota antes de entrar: la pantalla de acceso lo lee
+					// para saber si debe ofrecer «no soy de este cliente».
+					registro.recordarAltaAutomatica(d.proveedor.id, d.proveedor.serverUrl)
+					entrarEn(d.proveedor.serverUrl)
+				}
+				// Ya dijo una vez que no es de este ISP: se le pregunta.
+				is AltaDecidida.Preguntar -> ofrecer(d.proveedor.nombre, d.proveedor.serverUrl)
 				// «No te conozco» lleva al código. «No pude preguntar» no:
 				// decirle que su proveedor no existe a alguien cuya caja no
 				// llega a internet lo manda a buscar un dato que sí tiene.
-				RespuestaProveedor.Ninguno -> pedirCodigo(R.string.livetv_proveedor_codigo_pide)
-				RespuestaProveedor.NoSeSupo -> pedirCodigo(R.string.livetv_proveedor_sin_red)
-				RespuestaProveedor.DemasiadosIntentos ->
-					pedirCodigo(R.string.livetv_proveedor_demasiados)
+				AltaDecidida.PedirCodigo -> pedirCodigo(
+					when (r) {
+						RespuestaProveedor.NoSeSupo -> {
+							seQuedoSinRed = true
+							R.string.livetv_proveedor_sin_red
+						}
+						RespuestaProveedor.DemasiadosIntentos -> R.string.livetv_proveedor_demasiados
+						else -> R.string.livetv_proveedor_codigo_pide
+					}
+				)
 			}
 		}
 	}
@@ -215,6 +278,18 @@ class ServerAddFragment : Fragment() {
 	}
 
 	/** Hay proveedor: se enseña su nombre y el botón que lo confirma. */
+	/**
+	 * Entrar sin preguntar: se mete la dirección en el campo de siempre y se
+	 * envía por el camino de siempre, igual que hacía el botón de confirmar.
+	 * Así el abonado ve qué se guardó y, si algo falla, el mensaje de error
+	 * es el que ya conocemos.
+	 */
+	private fun entrarEn(serverUrl: String) {
+		esconderTeclado()
+		binding.address.setText(serverUrl)
+		submitAddress()
+	}
+
 	private fun ofrecer(nombre: String, serverUrl: String) {
 		// **El teclado de Leanback no se va solo.** Visto en el emulador: tras
 		// aceptar el código se quedaba puesto tapando media pantalla, y

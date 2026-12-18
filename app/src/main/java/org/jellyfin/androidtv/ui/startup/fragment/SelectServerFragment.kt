@@ -30,6 +30,11 @@ import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import org.jellyfin.livetv.config.AltaDecidida
+import org.jellyfin.livetv.config.RegistryRepository
+import org.jellyfin.livetv.config.conviene
+import org.jellyfin.livetv.config.decidirAlta
+import org.jellyfin.livetv.diagnostics.DevOptions
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.model.ConnectedState
@@ -54,6 +59,17 @@ class SelectServerFragment : Fragment() {
 	private var _binding: FragmentSelectServerBinding? = null
 	private val binding get() = _binding!!
 	private val startupViewModel: StartupViewModel by activityViewModel()
+
+	private val registro by lazy { RegistryRepository(requireContext()) }
+
+	/**
+	 * Igual que en `ServerAddFragment`: el interruptor de desarrollador manda
+	 * sobre lo compilado, que es lo que permite apuntar una caja a un registro
+	 * de pruebas sin recompilar.
+	 */
+	private val direccionDelRegistro: String?
+		get() = DevOptions(requireContext()).registryUrlOverride
+			?: BuildConfig.REGISTRY_URL.takeIf { it.isNotBlank() }
 
 	@Suppress("LongMethod")
 	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View? {
@@ -145,6 +161,21 @@ class SelectServerFragment : Fragment() {
 
 					// Make sure focus is properly set when no servers exist
 					if (servers.isEmpty()) binding.enterServerAddress.requestFocus()
+
+					// **El salto directo al site del abonado.** Si el registro
+					// reconoce esta red, la caja ya sabe a dónde ir y no hace
+					// falta que nadie pulse nada.
+					//
+					// **Se hace desde aquí y no desde `StartupActivity`** a
+					// propósito: esta pantalla ya está dibujada, así que una
+					// caja sin internet la ve al instante y se queda en ella:
+					// el arranque no espera a nadie. Medido el 18-dic, la
+					// consulta tarda 0,75 s con internet (tres muestras); sin
+					// él, agotaría los 10 s de `REGISTRY_CONNECT_TIMEOUT_MS`,
+					// y eso en `StartupActivity` serían diez segundos de
+					// pantalla muerta en el caso que §6 da por hecho — la
+					// caja que llega a la red del ISP y no a internet.
+					if (servers.isEmpty()) saltarSiLaRedEsConocida(hayGuardados = false)
 				}.launchIn(this)
 
 				startupViewModel.discoveredServers.onEach { servers ->
@@ -214,6 +245,36 @@ class SelectServerFragment : Fragment() {
 		binding.root.requestFocus()
 
 		return binding.root
+	}
+
+	/** Ya se saltó en esta instancia: no se repite al rotar ni al volver. */
+	private var yaSalto = false
+
+	/**
+	 * Pregunta al registro y, si reconoce la red, se va sola al site de ese
+	 * ISP. Ver el comentario de la llamada.
+	 */
+	private fun saltarSiLaRedEsConocida(hayGuardados: Boolean) {
+		if (yaSalto) return
+		yaSalto = true
+		viewLifecycleOwner.lifecycleScope.launch {
+			val respuesta = registro.proveedor(direccionDelRegistro)
+			val decidida = decidirAlta(respuesta, registro.rechazados())
+			if (!conviene(decidida, hayGuardados)) return@launch
+			val proveedor = (decidida as AltaDecidida.EntrarEn).proveedor
+			registro.recordarAltaAutomatica(proveedor.id, proveedor.serverUrl)
+			// Por el camino de siempre: `ServerAddFragment` con la dirección
+			// ya puesta la envía sola, así que si algo falla el error es el
+			// que ya conocemos.
+			if (!isAdded) return@launch
+			requireActivity().supportFragmentManager.commit {
+				addToBackStack(null)
+				replace<ServerAddFragment>(
+					R.id.content_view,
+					args = bundleOf(ServerAddFragment.ARG_SERVER_ADDRESS to proveedor.serverUrl),
+				)
+			}
+		}
 	}
 
 	override fun onDestroyView() {
