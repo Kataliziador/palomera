@@ -25,6 +25,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import org.jellyfin.livetv.config.RegistryRepository
+import org.jellyfin.livetv.config.salidaOfrecida
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.model.ApiClientErrorLoginState
 import org.jellyfin.androidtv.auth.model.AuthenticatedState
@@ -109,6 +111,29 @@ class ServerFragment : Fragment() {
 				binding.users.isFocusable = users.any()
 				binding.noUsersWarning.isVisible = users.isEmpty()
 				binding.root.requestFocus()
+
+				// **Saltar esta pantalla cuando no hay nada que elegir.**
+				// Un site que no publica usuarios deja aquí un aviso y un
+				// único botón, así que la lista es un paso de más entre la
+				// caja y su código de activación.
+				//
+				// **Sólo si está vacía**, y ésa es la condición que importa:
+				// un site que sí los publique tiene lista de verdad, y
+				// saltarla obligaría a un abonado con perfil ya creado a
+				// pasar otra vez por el código.
+				//
+				// **Y sólo si la caja entró sola.** Si el abonado escribió
+				// la dirección, está explorando ese servidor y quitarle la
+				// pantalla de en medio sería decidir por él.
+				if (users.isEmpty() && !yaSaltoAlAcceso && entroSola(server.address)) {
+					yaSaltoAlAcceso = true
+					navigateFragment<UserLoginFragment>(
+						args = bundleOf(
+							UserLoginFragment.ARG_SERVER_ID to server.id.toString(),
+							UserLoginFragment.ARG_USERNAME to null,
+						)
+					)
+				}
 			}.launchIn(viewLifecycleOwner.lifecycleScope)
 
 		startupViewModel.loadUsers(server)
@@ -204,6 +229,15 @@ class ServerFragment : Fragment() {
 		avisoSuspendido?.dismiss()
 		avisoSuspendido = null
 		_binding = null
+	}
+
+	/** Ya se saltó: no se repite si el flujo de usuarios vuelve a emitir. */
+	private var yaSaltoAlAcceso = false
+
+	/** Ver el comentario de la llamada. */
+	private fun entroSola(direccion: String): Boolean {
+		val registro = RegistryRepository(requireContext())
+		return salidaOfrecida(registro.altaAutomatica(), direccion) != null
 	}
 
 	private fun onServerChange(server: Server) {

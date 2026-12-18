@@ -65,3 +65,16 @@ fun salidaOfrecida(recordado: ProveedorRecordado?, servidorActual: String): Stri
 	recordado?.takeIf { sinBarraFinal(it.serverUrl) == sinBarraFinal(servidorActual) }?.id
 
 private fun sinBarraFinal(url: String) = url.trimEnd('/')
+
+/**
+ * Si conviene saltar solo desde la pantalla de bienvenida al site que el
+ * registro reconoció, sin que el abonado pulse nada.
+ *
+ * **Son dos condiciones y las dos importan.** Que el registro reconozca la red
+ * no basta: si la caja ya tiene un servidor guardado, saltarle a otro sería
+ * pisar lo que el abonado —o el técnico que la aprovisionó— ya eligió. Y
+ * `Preguntar` no salta nunca, porque significa que ya dijo que no es de ese
+ * proveedor: el salto lo devolvería justo adonde no quería ir.
+ */
+fun conviene(decidida: AltaDecidida, hayGuardados: Boolean): Boolean =
+	decidida is AltaDecidida.EntrarEn && !hayGuardados

@@ -82,4 +82,25 @@ class AltaPorIpTest : StringSpec({
 		val recordado = ProveedorRecordado(id = "isp-norte", serverUrl = "http://192.168.1.10:8096/")
 		salidaOfrecida(recordado, servidorActual = "http://192.168.1.10:8096") shouldBe "isp-norte"
 	}
+
+	"con servidores ya guardados no se salta a ningún site" {
+		// El salto automático es para una caja que se estrena. Si el abonado
+		// —o el técnico— ya configuró un servidor, resolverle otro por IP
+		// sería pisar lo que eligió.
+		conviene(decidirAlta(RespuestaProveedor.Encontrado(prov), emptySet()), hayGuardados = true) shouldBe false
+	}
+
+	"sin servidores guardados y con la red reconocida, se salta" {
+		conviene(decidirAlta(RespuestaProveedor.Encontrado(prov), emptySet()), hayGuardados = false) shouldBe true
+	}
+
+	"no se salta a preguntar: eso ya lo hace la pantalla de siempre" {
+		// `Preguntar` significa que el abonado rechazó ese proveedor. El salto
+		// automático lo devolvería justo adonde dijo que no quería ir.
+		conviene(AltaDecidida.Preguntar(prov), hayGuardados = false) shouldBe false
+	}
+
+	"ni cuando hay que pedir el código" {
+		conviene(AltaDecidida.PedirCodigo, hayGuardados = false) shouldBe false
+	}
 })
