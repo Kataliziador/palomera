@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import org.jellyfin.livetv.config.RegistryRepository
 import org.jellyfin.livetv.config.salidaOfrecida
 import androidx.core.os.bundleOf
+import org.jellyfin.androidtv.ui.startup.StartupViewModel
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.model.UnavailableQuickConnectState
 import org.jellyfin.androidtv.data.service.BackgroundService
@@ -41,6 +42,8 @@ class UserLoginFragment : Fragment() {
 	private val binding get() = _binding!!
 
 	private val usernameArgument get() = arguments?.getString(ARG_USERNAME)?.ifBlank { null }
+	private val startupViewModel: StartupViewModel by activityViewModel()
+
 	private val registro by lazy { RegistryRepository(requireContext()) }
 
 	private val serverIdArgument get() = arguments?.getString(ARG_SERVER_ID)?.ifBlank { null }
@@ -118,11 +121,15 @@ class UserLoginFragment : Fragment() {
 						irADireccionAMano()
 					}
 					binding.noSoyDeEste.setOnClickListener {
-						// Se anota el rechazo y se vuelve atrás. Anotarlo es
-						// lo que impide que la siguiente apertura de la app lo
-						// devuelva al mismo sitio, que sería un bucle que él
-						// no puede romper.
 						salida?.let(registro::rechazar)
+						// **Y se quita el site de la lista.** Anotar el
+						// rechazo no bastaba, y se vio en la caja: al entrar
+						// sola el site queda guardado, así que la siguiente
+						// apertura iba derecha a su lista de usuarios sin
+						// preguntarle nunca al registro, y el rechazo no
+						// llegaba a consultarse. Era justo el bucle que esto
+						// venía a evitar.
+						server?.id?.let(startupViewModel::deleteServer)
 						parentFragmentManager.popBackStack()
 					}
 				}.launchIn(this)
