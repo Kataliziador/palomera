@@ -15,6 +15,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import org.jellyfin.livetv.config.RegistryRepository
+import org.jellyfin.livetv.config.salidaOfrecida
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.model.UnavailableQuickConnectState
 import org.jellyfin.androidtv.data.service.BackgroundService
@@ -38,6 +40,8 @@ class UserLoginFragment : Fragment() {
 	private val binding get() = _binding!!
 
 	private val usernameArgument get() = arguments?.getString(ARG_USERNAME)?.ifBlank { null }
+	private val registro by lazy { RegistryRepository(requireContext()) }
+
 	private val serverIdArgument get() = arguments?.getString(ARG_SERVER_ID)?.ifBlank { null }
 	private val skipQuickConnect get() = arguments?.getBoolean(ARG_SKIP_QUICKCONNECT) ?: false
 
@@ -89,6 +93,24 @@ class UserLoginFragment : Fragment() {
 
 					if (server != null) backgroundService.setBackground(server)
 					else backgroundService.clearBackgrounds()
+
+					// **La salida del que entró sin pedirlo.** Si la caja
+					// llegó a este site porque el registro reconoció su red,
+					// el abonado nunca escribió esta dirección y puede que no
+					// sea la suya. Se le ofrece decirlo; en un acceso que él
+					// mismo tecleó, el botón no significa nada y no se ve.
+					val salida = server?.address?.let {
+						salidaOfrecida(registro.altaAutomatica(), it)
+					}
+					binding.noSoyDeEste.visibility = if (salida == null) View.GONE else View.VISIBLE
+					binding.noSoyDeEste.setOnClickListener {
+						// Se anota el rechazo y se vuelve atrás. Anotarlo es
+						// lo que impide que la siguiente apertura de la app lo
+						// devuelva al mismo sitio, que sería un bucle que él
+						// no puede romper.
+						salida?.let(registro::rechazar)
+						parentFragmentManager.popBackStack()
+					}
 				}.launchIn(this)
 
 				// Disable QuickConnect when unavailable

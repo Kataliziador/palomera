@@ -668,4 +668,5 @@
         <item quantity="one">%1$s album</item>
         <item quantity="other">%1$s albums</item>
     </plurals>
+    <string name="livetv_proveedor_no_soy">No soy de este proveedor</string>
 </resources>

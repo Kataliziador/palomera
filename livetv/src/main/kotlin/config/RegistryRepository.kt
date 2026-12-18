@@ -92,6 +92,41 @@ class RegistryRepository(context: Context) {
 	 *
 	 * Devuelve cuántas olvidó, para poder decirlo en pantalla.
 	 */
+	/**
+	 * Los proveedores que en **esta** caja se marcaron como «no soy de este
+	 * cliente».
+	 *
+	 * Se guarda porque sin ello la caja de quien dijo que no vuelve a entrar
+	 * sola en el mismo site al reabrir la app, y el abonado queda en un bucle
+	 * que él no puede romper. Va por id de proveedor y no como un interruptor
+	 * global: una caja que se mude a la red de otro ISP tiene que seguir
+	 * entrando sola allí.
+	 */
+	/**
+	 * Deja anotado en qué proveedor entró sola esta caja, para que la pantalla
+	 * de acceso sepa a quién ofrecerle la salida. Ver [salidaOfrecida].
+	 */
+	fun recordarAltaAutomatica(idProveedor: String, serverUrl: String) {
+		prefs.edit()
+			.putString(ALTA_ID, idProveedor)
+			.putString(ALTA_URL, serverUrl)
+			.apply()
+	}
+
+	fun altaAutomatica(): ProveedorRecordado? {
+		val id = prefs.getString(ALTA_ID, null) ?: return null
+		val url = prefs.getString(ALTA_URL, null) ?: return null
+		return ProveedorRecordado(id, url)
+	}
+
+	fun rechazados(): Set<String> = prefs.getStringSet(RECHAZADOS, emptySet()).orEmpty()
+
+	fun rechazar(idProveedor: String) {
+		// `getStringSet` puede devolver la instancia guardada, y mutarla no se
+		// persiste: se copia siempre.
+		prefs.edit().putStringSet(RECHAZADOS, rechazados() + idProveedor).apply()
+	}
+
 	fun olvidar(): Int {
 		val archivos = directorio.listFiles { f -> f.name.startsWith("registro-") } ?: return 0
 		val borrados = archivos.count { it.delete() }
@@ -332,6 +367,12 @@ class RegistryRepository(context: Context) {
 
 	private companion object {
 		const val PREFS = "livetv.registro"
+
+		/** Ver [rechazados]. */
+		const val RECHAZADOS = "proveedoresRechazados"
+
+		const val ALTA_ID = "altaAutomaticaId"
+		const val ALTA_URL = "altaAutomaticaUrl"
 		const val K_INSTALL_ID = "installId"
 		const val RUTA = "/v1/resolve"
 		const val RUTA_PROVEEDOR = "/v1/proveedor"

@@ -104,6 +104,22 @@
             android:layout_marginStart="8dp"
             android:text="@string/livetv_acceso_usar_codigo" />
 
+        <!--
+            «No soy de este cliente». Sólo se ve cuando la caja entró sola por
+            reconocimiento de red: en un acceso normal no significa nada, y
+            `UserLoginFragment` lo esconde. Es la salida del abonado al que el
+            registro colocó en el site equivocado.
+        -->
+        <Button
+            android:id="@+id/no_soy_de_este"
+            style="@style/Button.Default"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/livetv_proveedor_no_soy"
+            android:visibility="gone"
+            tools:ignore="ButtonOrder" />
+
         <Button
             android:id="@+id/cancel"
             style="@style/Button.Default"
