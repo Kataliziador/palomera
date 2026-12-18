@@ -120,6 +120,23 @@
             android:visibility="gone"
             tools:ignore="ButtonOrder" />
 
+        <!--
+            «Ingresar servidor manualmente». Misma condición que el de arriba:
+            sólo tiene sentido si la caja entró sola. Lleva a la pantalla de la
+            dirección con el foco ya puesto en el campo, y **sin volver a
+            preguntarle al registro**, que es lo que la devolvería al site del
+            que viene saliendo.
+        -->
+        <Button
+            android:id="@+id/servidor_a_mano"
+            style="@style/Button.Default"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/livetv_proveedor_a_mano"
+            android:visibility="gone"
+            tools:ignore="ButtonOrder" />
+
         <Button
             android:id="@+id/cancel"
             style="@style/Button.Default"

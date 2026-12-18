@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.jellyfin.livetv.config.RegistryRepository
 import org.jellyfin.livetv.config.salidaOfrecida
+import androidx.core.os.bundleOf
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.model.UnavailableQuickConnectState
 import org.jellyfin.androidtv.data.service.BackgroundService
@@ -102,7 +103,20 @@ class UserLoginFragment : Fragment() {
 					val salida = server?.address?.let {
 						salidaOfrecida(registro.altaAutomatica(), it)
 					}
-					binding.noSoyDeEste.visibility = if (salida == null) View.GONE else View.VISIBLE
+					val visible = if (salida == null) View.GONE else View.VISIBLE
+					binding.noSoyDeEste.visibility = visible
+					// Las dos salidas aparecen juntas: las dos sólo tienen
+					// sentido si la caja entró sola.
+					binding.servidorAMano.visibility = visible
+					binding.servidorAMano.setOnClickListener {
+						// **No se anota rechazo**: pedir escribir la dirección
+						// no es decir que este proveedor no sea el suyo. Puede
+						// ser el técnico que aprovisiona desde la oficina.
+						// Sin `popBackStack` antes: es asíncrono y el
+						// `replace` podía correr primero. El `replace` ya
+						// sustituye esta pantalla.
+						irADireccionAMano()
+					}
 					binding.noSoyDeEste.setOnClickListener {
 						// Se anota el rechazo y se vuelve atrás. Anotarlo es
 						// lo que impide que la siguiente apertura de la app lo
@@ -119,6 +133,17 @@ class UserLoginFragment : Fragment() {
 					if (state == UnavailableQuickConnectState) setLoginMethod<UserLoginCredentialsFragment>()
 				}.launchIn(this)
 			}
+		}
+	}
+
+	/** Ver [ServerAddFragment.ARG_A_MANO]. */
+	private fun irADireccionAMano() {
+		parentFragmentManager.commit {
+			addToBackStack(null)
+			replace<ServerAddFragment>(
+				R.id.content_view,
+				args = bundleOf(ServerAddFragment.ARG_A_MANO to true),
+			)
 		}
 	}
 

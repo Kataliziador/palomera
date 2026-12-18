@@ -58,6 +58,14 @@ import kotlinx.coroutines.launch
 class ServerAddFragment : Fragment() {
 	companion object {
 		const val ARG_SERVER_ADDRESS = "server_address"
+
+		/**
+		 * Llega a `true` desde «Ingresar servidor manualmente». Salta la
+		 * consulta al registro y deja el foco en el campo: el abonado ya dijo
+		 * lo que quiere, y volver a resolverle el site lo devolvería al que
+		 * venía saliendo.
+		 */
+		const val ARG_A_MANO = "a_mano"
 	}
 
 	private val registro by lazy { RegistryRepository(requireContext()) }
@@ -71,6 +79,8 @@ class ServerAddFragment : Fragment() {
 	private val binding get() = _binding!!
 
 	private val serverAddressArgument get() = arguments?.getString(ARG_SERVER_ADDRESS)?.ifBlank { null }
+
+	private val aMano get() = arguments?.getBoolean(ARG_A_MANO) == true
 
 	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
 		_binding = FragmentServerAddBinding.inflate(inflater, container, false)
@@ -118,7 +128,7 @@ class ServerAddFragment : Fragment() {
 	 */
 	override fun onResume() {
 		super.onResume()
-		if (seQuedoSinRed && serverAddressArgument == null) {
+		if (seQuedoSinRed && serverAddressArgument == null && !aMano) {
 			seQuedoSinRed = false
 			preguntarPorLaRed()
 		}
@@ -133,6 +143,10 @@ class ServerAddFragment : Fragment() {
 			binding.address.setText(serverAddressArgument)
 			binding.address.isEnabled = false
 			submitAddress()
+		} else if (aMano) {
+			// Sin consultar al registro: directo al campo.
+			pedirCodigo(R.string.livetv_proveedor_codigo_pide)
+			binding.address.requestFocus()
 		} else {
 			preguntarPorLaRed()
 		}
