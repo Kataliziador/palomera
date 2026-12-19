@@ -137,7 +137,11 @@ Con sesión válida, sobre la lista común:
 - **los canales que no están en su plan desaparecen.** Si el panel devuelve la
   lista de los suyos, se filtra; si devuelve `null`, el abonado los lleva todos;
 - **los canales de Kabecera llevan `?token=<permiso>`** añadido a `url`, y
-  también a `lowLatencyUrl` (§4) y a cada una de las `audioUrls` (§4);
+  también a `cmafUrl` (§4), a `lowLatencyUrl` (§4) y a cada una de las
+  `audioUrls` (§4). **Son todas las direcciones del canal, sin excepción**: una
+  que se quede sin token es una que devuelve 403 en cuanto alguien la use, y
+  como las tres últimas son opcionales, el fallo no aparecería hasta que un
+  cliente las prefiriese — que es justo lo que hace Android TV con `cmafUrl`;
 - **los grupos que se quedan sin canales se van**, y `defaultChannel` se retira
   si apunta a uno que el abonado no lleva. Las dos cosas sólo cuando el plan
   recorta la lista.
@@ -588,6 +592,7 @@ por todos los sites.
 | `audioDefault` | texto | **implementado** | la pista que elija Media3 |
 | `targetOffsetMs` | entero | implementado | 8000 |
 | `enginesAllowed` | lista de texto | implementado | sin filtro |
+| `cmafUrl` | texto | **interpretado** | se usa `url` |
 | `lowLatencyUrl` | texto | **interpretado** | se usa `url` |
 | `lowLatencyTargetOffsetMs` | entero | **interpretado** | se usa `targetOffsetMs` |
 | `audioUrls` | objeto idioma → texto | **no lo usa** (lo usa Smart TV) | se usa `url` |
@@ -653,6 +658,66 @@ cliente puede. `lowLatencyUrl` es exactamente un `sources` de dos elementos con
 los nombres puestos a mano, así que los dos conviven y el viejo se muere solo.
 **No se ha hecho así ahora porque no hay ningún canal en dos códecs**, y un
 mecanismo general para un caso que no existe se diseña a ciegas.
+
+### `cmafUrl` — el mismo directo empaquetado en fMP4
+
+Añadido el 2026-12-19. Es **una segunda dirección del mismo canal**, con el
+mismo contenido y el mismo retardo, empaquetado en CMAF/fMP4 en vez de en
+MPEG-TS. Se emite **además** de `url`, nunca en su lugar.
+
+```json
+"url":     "http://192.168.1.10:8097/kab/index.m3u8",
+"cmafUrl": "http://192.168.1.10:8097/kab/index.fmp4.m3u8"
+```
+
+**Va solo, sin pareja.** A diferencia de `lowLatencyUrl`, no lleva un offset
+propio: no cambia el retardo, solo el contenedor, así que el `targetOffsetMs`
+del canal vale igual para los dos.
+
+**Por qué se quiere.** Medido el 2026-12-19 en la caja de pruebas contra el
+canal de Kabecera 0.29.0 —cuatro corridas de 194 s, **una sola caja**
+(`CLAUDE.md` §9)—:
+
+| | TS | fMP4 |
+|---|---|---|
+| primer fotograma, sin tunneled | 1 248 y 1 274 ms | **791 y 801 ms** |
+| primer fotograma, con tunneled | 1 524 – 1 896 ms | **971 ms** |
+| rebuffers en 194 s | 0 | 0 |
+| pistas de audio expuestas | **1** (`spa`) | **2** (`spa`, `eng`) |
+| subtítulos | CEA-608 | ninguno |
+
+**Lo que de verdad decide es la fila del audio, no la del arranque.** Medio
+segundo al sintonizar se agradece; que el abonado pueda cambiar de idioma es
+lo único que le da salida cuando el satélite etiqueta mal una pista, que es un
+caso real y escrito en `CLAUDE.md` §6. La contrapartida está en la última
+fila: ese mismo canal **pierde los subtítulos CEA-608** en fMP4, porque van
+incrustados en el vídeo del TS. En un canal que los emita, el cambio no es
+gratis.
+
+**Un cliente lo usa solo si sabe reproducirlo, y si no lo ignora.** Es lo que
+hace el campo seguro de desplegar: un site que lo emita sigue sirviendo a
+cualquier app que no lo conozca, porque todas siguen leyendo `url`. No hay que
+coordinar el despliegue del servidor con el de las apps.
+
+**Y hace falta precisamente porque no todos pueden.** Vale aquí entera la
+advertencia de `lowLatencyUrl`: copiar H.264 en fMP4 **falla en varios
+firmwares de Samsung Tizen**, cuya app pide TS a propósito en su
+`deviceProfile`. Por eso ningún cliente debe tratar `cmafUrl` como obligatorio
+ni como mejor por definición.
+
+**Un canal MPEG-2 no puede llevar este campo**, por lo mismo que no puede
+llevar `lowLatencyUrl`: CMAF no transporta MPEG-2. Y falla igual de mal —el
+master contesta `200` y lo que está muerto es el playlist de vídeo—, así que
+quien genere el `config.json` lo comprueba pidiendo la pista, no el master.
+
+**Una `cmafUrl` mal escrita descarta la mejora, no el canal.** Si no empieza
+por `http://` o `https://`, la app la ignora, registra
+`config.mejoraDescartada` y reproduce el `url` de siempre. Perder un canal por
+una errata en un campo opcional sería desproporcionado.
+
+**Cuando esto crezca, crece a `sources`.** Vale lo escrito arriba para
+`lowLatencyUrl`: `cmafUrl` es otro elemento de ese `sources` que todavía no
+existe, con el nombre puesto a mano.
 
 ### `audioUrls` — una URL por idioma, para quien no sabe cambiar de pista
 

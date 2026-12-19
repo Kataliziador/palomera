@@ -42,6 +42,7 @@ import org.jellyfin.livetv.diagnostics.Diagnostico
 import org.jellyfin.livetv.diagnostics.LiveLog
 import org.jellyfin.livetv.source.AudioTrackRef
 import org.jellyfin.livetv.source.ChannelProfile
+import org.jellyfin.livetv.source.UrlDeReproduccion
 import org.jellyfin.livetv.source.LanguageNormalizer
 
 /**
@@ -207,6 +208,19 @@ class Media3LiveEngine(
 	/** El rescate se hace una vez por sesión: si no bastó, no bastará repetirlo. */
 	private var rescateTunneledHecho = false
 
+	/**
+	 * El canal cuyo CMAF ya se demostró que esta caja no puede, si lo hay.
+	 *
+	 * **Guarda el `id` del canal y no un booleano** porque el respaldo tiene
+	 * que sobrevivir a la repreparación que él mismo dispara: volver al TS es
+	 * llamar otra vez a `prepare` con el mismo canal, y un booleano que se
+	 * reiniciase ahí dejaría al motor pidiendo CMAF en bucle.
+	 */
+	private var cmafDescartadoDe: String? = null
+
+	/** Con qué dirección se preparó la sesión en curso. Solo para el registro. */
+	private var origenDeLaUrl = UrlDeReproduccion.Origen.TS
+
 	/** La última causa de fallo de esta sesión, para el diagnóstico de B6. */
 	private var ultimaCausa: CausaDeFallo? = null
 	private var msToFirstFrame = 0L
@@ -300,7 +314,18 @@ class Media3LiveEngine(
 		val stuckCoefficient = dev.playlistStuckCoefficient
 		tunnelingSesion = dev.tunnelingEnabled
 
-		LiveLog.startSession(channel.id, channel.url, channel.videoCodec, channel.audioCodec)
+		// Qué dirección se reproduce. La decisión es de `UrlDeReproduccion`,
+		// que está probada; aquí solo se aplica y se deja escrito cuál salió,
+		// porque si no, «se ve distinto» no tendría dónde mirarse.
+		val elegida = UrlDeReproduccion.elegir(
+			canal = channel,
+			preferirCmaf = dev.cmafPreferidoEnabled,
+			cmafDescartado = cmafDescartadoDe == channel.id,
+		)
+		origenDeLaUrl = elegida.origen
+		val urlDeSesion = elegida.url
+
+		LiveLog.startSession(channel.id, urlDeSesion, channel.videoCodec, channel.audioCodec)
 		LiveLog.info(
 			"engine.prepare",
 			"engine" to id,
@@ -308,6 +333,8 @@ class Media3LiveEngine(
 			"targetOffsetMs" to (dev.targetOffsetOverrideMs ?: plan.targetOffsetMs),
 			"reason" to plan.reason,
 			"playlistStuckCoef" to stuckCoefficient,
+			"urlOrigen" to elegida.origen,
+			"cmafDisponible" to (channel.cmafUrl != null),
 			// **`tunneledPedido`, no `tunneled`** (pendiente 78). Aquí, antes de
 			// que exista decoder, lo único que se sabe es lo que se pide. Si
 			// Media3 lo apaga luego, lo dirá `tunneled.noEngancho`.
@@ -425,7 +452,7 @@ class Media3LiveEngine(
 		activeTargetOffsetMs = targetOffsetMs
 
 		val mediaItem = MediaItem.Builder()
-			.setUri(channel.url)
+			.setUri(urlDeSesion)
 			.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
 			.setLiveConfiguration(
 				MediaItem.LiveConfiguration.Builder()
@@ -1656,7 +1683,35 @@ class Media3LiveEngine(
 						"errorCode" to error.errorCodeName,
 						"videoDecoder" to videoDecoder,
 						"bufferedMs" to player?.totalBufferedDuration,
+						"urlOrigen" to origenDeLaUrl,
 					)
+
+					// **El respaldo del CMAF.** Si la sesión iba por fMP4 y el
+					// error habla del formato —no de la red—, esta caja no
+					// puede con ese contenedor: se descarta para el canal y se
+					// rehace la preparación, que volverá al TS por la misma
+					// función que eligió el CMAF.
+					//
+					// Es el patrón del rescate del tunneled: convertir un fallo
+					// permanente en un corte de unos segundos que se cura solo,
+					// sin esperar a que alguien nos cuente qué firmware falla.
+					val canalActual = channel
+					if (
+						origenDeLaUrl == UrlDeReproduccion.Origen.CMAF &&
+						canalActual != null &&
+						UrlDeReproduccion.descartaElCmaf(error.errorCode)
+					) {
+						cmafDescartadoDe = canalActual.id
+						LiveLog.warn(
+							"cmaf.descartado",
+							"canal" to canalActual.id,
+							"errorCode" to error.errorCodeName,
+							"modelo" to "${Build.MANUFACTURER} ${Build.MODEL}",
+							"accion" to "se vuelve al TS y se rehace la preparación",
+						)
+						plan?.let { p -> prepare(canalActual, p) }
+						return
+					}
 					// La escalera de recuperación completa es M7. Aquí, lo mínimo
 					// honesto: reintentar sin soltar el player.
 					player?.prepare()

@@ -366,10 +366,23 @@ object LiveConfigParser {
 				else -> urlBaja to offsetBaja
 			}
 
+			// **La dirección CMAF, con la misma regla que la de baja latencia:
+			// mal escrita descarta la mejora, nunca el canal.** Va sola y no
+			// en pareja, porque a diferencia del LL-HLS no trae un objetivo de
+			// latencia propio: es el mismo directo en otro contenedor.
+			val urlCmaf = o.str("cmafUrl")?.trim()?.takeIf { it.isNotEmpty() }
+			val cmaf = when {
+				urlCmaf == null -> null
+				!urlCmaf.startsWith("http://") && !urlCmaf.startsWith("https://") ->
+					null.also { descartarMejora(id, "«cmafUrl» no es http ni https") }
+				else -> urlCmaf
+			}
+
 			ChannelProfile(
 				id = id,
 				name = name,
 				url = url,
+				cmafUrl = cmaf,
 				lowLatencyUrl = bajaLatencia?.first,
 				lowLatencyTargetOffsetMs = bajaLatencia?.second,
 				number = o.int("number"),
