@@ -132,6 +132,8 @@ PERMITIDO = [
 	# DeviceId y la sesión hablaba con otro (CLAUDE.md §4.7, medido el 05-dic)
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/DispositivoDeSesion\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/AuthenticationStoreUser\.kt$",
+	# 19-dic: un bache de red mataba la pantalla del código (§4.7).
+	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/SondeoDelCodigo\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/AuthenticateMethod\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/startup/UserLoginViewModel\.kt$",
 	# las pruebas de la sección que no caben en el módulo porque necesitan

@@ -1,5 +1,10 @@
 package org.jellyfin.androidtv.ui.startup
 
+import org.jellyfin.androidtv.auth.model.FALLOS_SEGUIDOS_TOLERADOS
+import org.jellyfin.androidtv.auth.model.SondeoDelCodigo
+import org.jellyfin.androidtv.auth.model.SondeoDelCodigo.Fallido
+import org.jellyfin.androidtv.auth.model.SondeoDelCodigo.Terminado
+import org.jellyfin.androidtv.auth.model.seguirSondeando
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -105,9 +110,31 @@ class UserLoginViewModel(
 
 		// Update every 5 seconds until QuickConnect is inactive or the view model is cancelled
 		viewModelScope.launch {
+			// **Los fallos seguidos se cuentan, y ahí estaba el defecto**
+			// (19-dic): el bucle rompía al primer `ApiClientException`, así que
+			// un bache de red de una sola petición mataba la pantalla del
+			// código y la caja caía al formulario de contraseña. Ver
+			// [seguirSondeando].
+			var fallosSeguidos = 0
 			while (isActive) {
 				delay(5.seconds)
-				if (!updateQuickConnectState()) break
+				when (val r = updateQuickConnectState()) {
+					is SondeoDelCodigo.Vivo -> fallosSeguidos = 0
+					is SondeoDelCodigo.Terminado -> break
+					is SondeoDelCodigo.Fallido -> {
+						fallosSeguidos++
+						if (!seguirSondeando(r.err, fallosSeguidos)) {
+							// Sólo ahora se le dice al abonado que no hay
+							// código. Antes se decía al primer tropiezo.
+							_quickConnectState.emit(UnavailableQuickConnectState)
+							break
+						}
+						Timber.w(
+							r.err,
+							"Sondeo de Quick Connect fallido ($fallosSeguidos de ${FALLOS_SEGUIDOS_TOLERADOS + 1}), se reintenta",
+						)
+					}
+				}
 			}
 		}
 	}
@@ -115,11 +142,13 @@ class UserLoginViewModel(
 	/**
 	 * Update the Quick Connect state.
 	 *
-	 * @return true when Quick Connect is active, false when inactive.
+	 * **Devuelve el porqué y no un booleano**, que es lo que permite distinguir
+	 * «no llegó una petición» de «esto se acabó»: con un `Boolean` las dos
+	 * cosas valían `false` y el bucle las trataba igual.
 	 */
-	private suspend fun updateQuickConnectState(): Boolean {
-		val server = server.value ?: return false
-		val secret = quickConnectSecret ?: return false
+	private suspend fun updateQuickConnectState(): SondeoDelCodigo {
+		val server = server.value ?: return SondeoDelCodigo.Terminado
+		val secret = quickConnectSecret ?: return SondeoDelCodigo.Terminado
 
 		try {
 			val state = withContext(Dispatchers.IO) {
@@ -136,15 +165,16 @@ class UserLoginViewModel(
 					_loginState.emit(it)
 				}
 
-				return false
+				return SondeoDelCodigo.Terminado
 			} else {
 				_quickConnectState.emit(PendingQuickConnectState(state.code))
-				return true
+				return SondeoDelCodigo.Vivo
 			}
 		} catch (err: ApiClientException) {
-			Timber.e(err, "Unable to initiate QuickConnect")
-			_quickConnectState.emit(UnavailableQuickConnectState)
-			return false
+			// **No se emite `Unavailable` aquí.** Lo decide el bucle, que es
+			// quien sabe cuántos fallos seguidos van: emitirlo en este punto
+			// era lo que borraba el código de la pantalla al primer bache.
+			return SondeoDelCodigo.Fallido(err)
 		}
 	}
 
