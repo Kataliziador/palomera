@@ -96,14 +96,32 @@ Leído del código el 17-dic (`canales/app.py` y `canales/firmada.py` de
 | situación | la app recibe |
 |---|---|
 | sin cabecera | **la lista común** |
-| con cabecera, pero el site no tiene configurado el secreto del panel | **la lista común**, sin aviso |
 | sesión correcta y abonado al día | **200** con su lista, `Cache-Control: no-store` |
 | falta `Token=` en la cabecera | **401** `{"error": "falta la sesión"}` |
 | Jellyfin rechaza la sesión (400 o 401) | **401** `{"error": "la sesión ya no vale"}` |
 | Jellyfin responde 403 — contrato suspendido | **403** `{"error": "sin servicio"}` |
+| con cabecera, pero el site no tiene configurado el secreto del panel | **401** `{"error": "el site no está configurado"}` |
+| el panel es de una versión que no firma, **o el secreto no coincide** | **401**, el mismo |
 | el panel no contesta, o Jellyfin no contesta | **503** |
 | el panel contesta algo que no se entiende | **503** |
-| el panel es de una versión que no firma, **o el secreto no coincide** | **la lista común** |
+
+**Las dos filas del secreto cambiaron el 19-dic, por decisión de Edgar**, y
+antes caían las dos a la lista común sin avisar. El motivo es el que este
+mismo documento daba como pendiente: un site mal configurado y uno con el
+panel antiguo se comportaban igual que uno sano, el abonado recibía todos los
+canales en vez de los suyos y **nadie se enteraba**.
+
+**Y tiene un precio que hay que decir:** con la lista común, un site con el
+secreto mal puesto deja a todos viendo de más; con el 401, deja a todos sin
+ver. Lo segundo se nota el primer día y lo arregla quien instaló el site —
+nosotros—; lo primero puede durar meses. Se eligió el fallo ruidoso sobre el
+silencioso a sabiendas, no por descuido.
+
+**«Sin cabecera» no cambia, y es lo que sostiene el despliegue.** Las
+versiones ya construidas —la `rc.8` de Android TV y las 1.0.0 de Roku y
+Samsung— no mandan `Authorization`, así que tienen que seguir recibiendo la
+lista común. Por eso la cabecera entra en la **1.0.1** de las tres y no en lo
+que ya está hecho (ver abajo).
 
 **El 401 y el 403 los decide el panel, no el servidor de canales**, que sólo
 los propaga con su cuerpo. Así que la diferencia entre «vencida» y «suspendido»
@@ -148,18 +166,61 @@ unidad, y nadie lo ha ejercitado desde el navegador de una LG ni de una
 Samsung. Hasta que alguien lo haga, dar por bueno que un 403 se lee desde la
 tele es una suposición.
 
-#### Lo que no está decidido, y no se decide aquí
+#### Qué hace cada app con cada código
 
-- **Un secreto mal configurado se ve como normalidad.** El panel contesta 404 a
-  quien no trae el secreto que comparten, y el servidor de canales traduce ese
-  404 a «sirve la lista común». Eso hace que un site mal configurado y un site
-  con un panel antiguo se comporten igual: el abonado recibe todos los canales
-  en vez de los suyos, y nada lo avisa. Pendiente de decidir si debe distinguirse.
+**Decidido el 19-dic por Edgar**, y es la parte que faltaba: el contrato decía
+qué contesta el servidor y no qué hace quien lo lee, así que cada app podía
+elegir distinto y ninguna estaba equivocada.
+
+| código | las tres apps hacen |
+|---|---|
+| **200** | usar esa lista, y **no guardarla en caché** (`no-store`): es la de ese abonado, no la del site |
+| **401** | volver a la pantalla del código de activación |
+| **403** | enseñar «Servicio suspendido» — el contrato está al día pero sin pagar, y un código nuevo no lo arregla |
+| **503** | **seguir con lo que ya se tenía**, sin molestar al abonado, y reintentar |
+
+**El 401 y el 403 no se confunden, y ésa es la razón de que el panel los
+distinga.** Con un 401 la salida del abonado es pedir un código; con un 403 es
+llamar a pagar. Mandarlo a pedir un código cuando debe pagar lo deja dando
+vueltas, y es exactamente el daño que ya se midió el 28-oct en la puerta de la
+sesión de Jellyfin.
+
+**El 503 no echa a nadie.** Que un servicio nuestro no conteste no puede
+apagarle la televisión a un abonado que está al día — es la misma regla que
+§6 de `CLAUDE.md` fija para el registro.
+
+##### Y en Android TV el 401 cierra la televisión, no la app
+
+**También decidido el 19-dic.** Esta app es la única de las tres que además
+sirve películas, y ésas tienen su propia sesión contra el Jellyfin del ISP. Un
+401 del servidor de canales dice que la sesión no vale **para los canales**; no
+dice nada del catálogo de Katalog.
+
+Así que el 401 cierra la sección de TV en vivo y **deja las películas
+funcionando**. Lo contrario convertiría un problema del servicio de canales en
+un ISP entero sin nada, que es el mismo argumento con el que §6 impide que el
+registro bloquee el login de Jellyfin.
+
+#### Cuándo entra: en la 1.0.1, no en lo ya construido
+
+**Decidido el 19-dic.** La `rc.8` de Android TV y las 1.0.0 de Roku y Samsung
+ya están construidas y no mandan la cabecera. Meterla ahora retrasaría las
+tres; en la 1.0.1 entra pareja.
+
+Lo que lo hace posible sin coordinar nada es la fila «sin cabecera»: una app
+que no la manda sigue recibiendo la lista común, así que **un site con el panel
+nuevo y una app vieja siguen hablándose**. Es la regla de §6 de `CLAUDE.md`
+—«una APK nueva va a convivir con servidores viejos durante meses»— leída al
+revés, que también tiene que cumplirse.
+
+#### Lo que sigue sin decidir, y no se decide aquí
+
 - **Kabecera en el 8097.** Se dice que heredará este mismo formato de cabecera.
   Hoy no hay código suyo que lo confirme, así que queda como intención y no
   como contrato.
-- **Qué manda esta app.** Nada todavía. Programarlo es trabajo aparte, y en el
-  camino de la sección de canales, así que lleva su propia validación.
+- **Qué manda esta app.** Nada todavía: el contrato está escrito y la app aún
+  no envía la cabecera. Programarlo es trabajo aparte, y en el camino de la
+  sección de canales, así que lleva su propia validación en pantalla.
 
 ---
 

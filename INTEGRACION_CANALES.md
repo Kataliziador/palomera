@@ -94,11 +94,52 @@ navegadores de LG y Samsung es código del 13-dic con pruebas de unidad y
 **nadie la ha ejercitado desde una tele**. Mientras eso no se haga, que un 403
 se pueda leer desde el navegador de una LG es una suposición, no un hecho.
 
-**Lo que queda sin decidir**, y está escrito en el contrato como pendiente: un
-site con el secreto del panel mal configurado se comporta **igual que uno con
-un panel antiguo** —los dos sirven la lista común— y nada lo avisa. Quien
-despliegue un site no tiene cómo notar que la lista firmada no está
+### Lo que cambia para vosotros el 19-dic, y es una cosa
+
+**Un secreto mal configurado deja de servir la lista común: ahora es 401.**
+Hasta hoy, un site con el secreto del panel mal puesto se comportaba igual que
+uno con un panel antiguo —los dos servían la lista común— y nada lo avisaba.
+Quien desplegaba un site no tenía cómo notar que la lista firmada no estaba
 funcionando.
+
+Son **dos** de las filas de la tabla del contrato, y las dos pasan a 401:
+
+| situación | antes | ahora |
+|---|---|---|
+| con cabecera y el site sin el secreto configurado | la lista común | **401** |
+| el panel no firma, o el secreto no coincide | la lista común | **401** |
+
+**Sin cabecera sigue siendo la lista común**, y eso no se toca: es lo que
+reciben todas las cajas instaladas hoy.
+
+**El precio, dicho claro:** con la lista común un site mal configurado deja a
+todos viendo de más y puede durar meses; con el 401 deja a todos sin ver y se
+nota el primer día. Edgar eligió el fallo ruidoso a sabiendas. Para vosotros
+significa que **el 401 por secreto mal puesto tiene que ser distinguible en
+vuestros registros** de un 401 por sesión vencida: el primero lo arregla quien
+instaló el site, el segundo el abonado. El cuerpo que sugiere el contrato es
+`{"error": "el site no está configurado"}`.
+
+### Y qué hace la app con cada código, que antes no estaba escrito
+
+Decidido el 19-dic. El contrato decía qué contestáis y no qué hace quien lo
+lee, así que cada app podía elegir distinto:
+
+| código | la app |
+|---|---|
+| 200 | usa esa lista y **no la guarda en caché** |
+| 401 | vuelve a la pantalla del código |
+| 403 | enseña «Servicio suspendido» |
+| 503 | **sigue con lo que tenía** y reintenta |
+
+**En esta app el 401 cierra sólo la televisión y deja las películas**, porque
+el VOD tiene su propia sesión contra el Jellyfin del ISP. Para vosotros no
+cambia nada; se dice para que no os extrañe ver la app viva tras un 401.
+
+**Y la cabecera entra en la 1.0.1 de las tres apps, no en lo ya construido.**
+La `rc.8` de ésta y las 1.0.0 de Roku y Samsung no la mandan. Lo que lo hace
+posible sin coordinar un despliegue es justo la fila que no cambia: sin
+cabecera, lista común.
 
 ---
 
