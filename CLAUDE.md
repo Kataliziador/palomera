@@ -515,6 +515,37 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      función pura con pruebas). Es lógica en la entrada compartida con el VOD:
      **medido con el rc.8** que la caja queda en una sola sesión y que TV en
      vivo y una película se reproducen en ella (`LIVETV_LOG.md`, 05-dic);
+
+     **Y un solo bache de red mataba la pantalla del código** (añadido el
+     19-dic `auth/model/SondeoDelCodigo.kt`). El bucle que sondea si el
+     proveedor ya autorizó el código hacía `break` ante **cualquier**
+     `ApiClientException`, así que una petición que no llegaba borraba el
+     código y dejaba a la caja en el formulario de contraseña. Medido ese día
+     en la Skyworth contra el site de la oficina, tres arranques seguidos y
+     siempre el tercer sondeo: falla a los 46 ms —que no es un plazo vencido—
+     con la red sana (60 pings, 0 % de pérdida, 0,68 ms de media) y el mismo
+     sondeo desde el servidor en 6 de 6.
+
+     **Es el mismo defecto que el del 28-oct, por la misma puerta y con el
+     mismo arreglo:** el SDK convierte `ConnectException`,
+     `InterruptedIOException` y `UnknownHostException` las tres en
+     `TimeoutException` —leído del bytecode de `jellyfin-api-okhttp-jvm`
+     1.7.1—, así que «no llegó una petición» era indistinguible de «este
+     servidor no hace Quick Connect». Ahora se distinguen: un fallo de
+     conexión se reintenta hasta **tres seguidos** y una respuesta **con**
+     código HTTP se rinde a la primera, porque un 404 dice que el secreto se
+     consumió y sondearlo sería enseñar dígitos muertos. Un sondeo bueno pone
+     la cuenta a cero.
+
+     `updateQuickConnectState` devuelve ahora el porqué y no un `Boolean`, que
+     es lo que permitía confundirlos. La regla del bucle vive en una función
+     pura con doce pruebas, porque dentro del `while` no había forma de
+     ejercitarla sin levantar Koin y un servidor — que es por lo que el defecto
+     duró hasta el 19-dic. **No cambia el acceso al VOD**: el camino de la
+     contraseña, el token y el `DeviceId` no se tocan, y lo único que cambia es
+     cuánto aguanta la pantalla del código. Aun así es la entrada compartida,
+     así que **exige que Edgar compruebe en pantalla** que entrar con
+     contraseña y ver una película siguen igual;
    - **utilería fuera de la app** — `herramientas/`, `headend/` y `.claude/`,
      que no se compilan ni viajan en el APK. `.claude/` son las skills y
      agentes del repositorio **(añadido el 10-oct)**: viven aquí y no en la
