@@ -56,8 +56,21 @@ import org.jellyfin.androidtv.ui.base.Text
  * otra aplicación— sino el mismo negro con la pantalla entera para él, que es
  * lo que la hace inequívoca frente al aviso discreto de [AvisoSuspendido].
  */
+/**
+ * @param titulo y [mensaje] se parametrizan desde el 19-dic para el **401 del
+ *   servidor de canales**, que no es una suspensión: la sesión dejó de valer
+ *   para los canales y el abonado tiene que volver a activar la caja. Es la
+ *   misma pantalla porque el caso es el mismo —la sección está cerrada, el VOD
+ *   sigue— y porque §7 pide no inventar pantallas: lo único que cambia son dos
+ *   frases, y la segunda es justo la contraria que en la suspensión, donde lo
+ *   valioso era decir que **no** hace falta activar otra vez.
+ */
 @Composable
-fun PantallaSuspendido(modifier: Modifier = Modifier) {
+fun PantallaSuspendido(
+	modifier: Modifier = Modifier,
+	titulo: String = stringResource(R.string.livetv_acceso_suspendido_titulo),
+	mensaje: String = stringResource(R.string.livetv_acceso_suspendido_mensaje),
+) {
 	Box(
 		modifier = modifier
 			.fillMaxSize()
@@ -69,14 +82,14 @@ fun PantallaSuspendido(modifier: Modifier = Modifier) {
 			horizontalAlignment = Alignment.Start,
 		) {
 			Text(
-				text = stringResource(R.string.livetv_acceso_suspendido_titulo),
+				text = titulo,
 				color = LiveTvPaleta.tinta,
 				fontWeight = FontWeight.Bold,
 				fontSize = 34.sp,
 			)
 			Spacer(modifier = Modifier.height(18.dp))
 			Text(
-				text = stringResource(R.string.livetv_acceso_suspendido_mensaje),
+				text = mensaje,
 				color = LiveTvPaleta.tintaApagada,
 				fontSize = 18.sp,
 				lineHeight = 26.sp,

@@ -776,6 +776,22 @@ object LiveTuning {
 	 */
 	const val REGISTRY_GRACE_MS = 14L * 24 * 60 * 60 * 1000
 
+	/**
+	 * Si la app manda `Authorization` al pedir el `config.json`.
+	 *
+	 * **Apagado de fábrica, igual que en Roku**, y no por prudencia genérica:
+	 * encenderlo cambia lo que un site contesta. Un site cuyo panel no esté
+	 * configurado pasa de servir la lista común a contestar **401**
+	 * (`CONFIG_SCHEMA.md`, 19-dic), y con esto encendido eso saca al abonado
+	 * de la televisión. Se enciende cuando el site de ese ISP está listo, no
+	 * cuando la app lo está.
+	 *
+	 * Entra en la **1.0.1**; la `rc.8` y las 1.0.0 de Roku y Samsung no lo
+	 * mandan, y la fila «sin cabecera → lista común» del contrato existe para
+	 * que sigan funcionando.
+	 */
+	const val AUTHORIZATION_DEFAULT = false
+
 	const val CONFIG_CONNECT_TIMEOUT_MS = 5_000
 	const val CONFIG_READ_TIMEOUT_MS = 10_000
 

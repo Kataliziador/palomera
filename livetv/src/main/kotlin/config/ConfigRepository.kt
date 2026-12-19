@@ -23,6 +23,18 @@ data class ConfigResult(
 	val origin: ConfigOrigin,
 	/** Antigüedad de la caché cuando se sirvió desde ella. */
 	val cacheAgeMs: Long? = null,
+	/**
+	 * Qué dijo el servidor sobre **este abonado**, cuando se le preguntó con
+	 * `Authorization`. Sin cabecera es siempre [AccesoAlConfig.OK]: la fila
+	 * «sin cabecera → lista común» del contrato.
+	 *
+	 * Va aquí y no como una excepción porque **un 401 no es un fallo de
+	 * carga**: hay lista, es la de nadie. Quien decide qué hacer con eso es la
+	 * interfaz, que es la única que sabe si el abonado está mirando la tele.
+	 */
+	val acceso: AccesoAlConfig = AccesoAlConfig.OK,
+	/** Lo que el servidor escribió en `error`, si lo escribió. */
+	val mensajeDelServidor: String? = null,
 )
 
 /**
@@ -63,6 +75,11 @@ class ConfigRepository(context: Context) {
 	 * La clave es el identificador del servidor, no su dirección, para que
 	 * cambiar de dirección no tire la caché.
 	 */
+	private companion object {
+		/** Un `error` del contrato cabe de sobra; más es otra cosa. */
+		const val ERROR_MAX = 512
+	}
+
 	private fun cacheDe(clave: String) = File(directorio, "config-${sanear(clave)}.json")
 
 	/** Lo que entra viene de fuera y acaba en un nombre de archivo. */
@@ -80,7 +97,16 @@ class ConfigRepository(context: Context) {
 	 * llamante tiene un último recurso —la lista de arranque del `BuildConfig`—
 	 * y romper ahí dejaría la sección en blanco.
 	 */
-	suspend fun load(configUrl: String?, claveDeCache: String): ConfigResult = withContext(Dispatchers.IO) {
+	/**
+	 * @param cabecera el `Authorization` que construye `cabeceraDeSesion`, o
+	 *   `null` para no mandar ninguna — que es lo que hacen la `rc.8` y las
+	 *   1.0.0 de Roku y Samsung, y lo que sigue sirviendo la lista común.
+	 */
+	suspend fun load(
+		configUrl: String?,
+		claveDeCache: String,
+		cabecera: String? = null,
+	): ConfigResult = withContext(Dispatchers.IO) {
 		val cacheFile = cacheDe(claveDeCache)
 
 		if (configUrl.isNullOrBlank()) {
@@ -90,7 +116,7 @@ class ConfigRepository(context: Context) {
 			return@withContext desdeCache(cacheFile, ConfigOrigin.NINGUNO)
 		}
 
-		val descargada = runCatching { descargar(configUrl) }
+		val bajada = runCatching { descargar(configUrl, cabecera) }
 			.getOrElse { fallo ->
 				LiveLog.warn(
 					"config.descargaFallida",
@@ -99,6 +125,38 @@ class ConfigRepository(context: Context) {
 				)
 				null
 			}
+
+		// **El 401 y el 403 no caen a la caché.** Servir la lista guardada a
+		// quien acaba de perder el derecho a verla sería justo lo que la
+		// cabecera viene a impedir; y servírsela a un suspendido le escondería
+		// que tiene que pagar. Los dos vuelven con su veredicto y sin lista,
+		// para que la interfaz haga lo suyo.
+		if (bajada != null && saltaLaCache(bajada.acceso)) {
+			LiveLog.warn(
+				"config.accesoDenegado",
+				"acceso" to bajada.acceso.name,
+				"codigo" to bajada.codigo,
+				"mensaje" to (bajada.mensaje ?: ""),
+			)
+			return@withContext ConfigResult(
+				config = null,
+				origin = ConfigOrigin.NINGUNO,
+				acceso = bajada.acceso,
+				mensajeDelServidor = bajada.mensaje,
+			)
+		}
+
+		if (bajada != null && bajada.acceso == AccesoAlConfig.NO_SE_SUPO) {
+			// No echa a nadie, pero tiene que dejar rastro: es la diferencia
+			// entre «el site está caído» y «la lista venía vacía».
+			LiveLog.warn(
+				"config.servidorNoPudo",
+				"codigo" to bajada.codigo,
+				"mensaje" to (bajada.mensaje ?: ""),
+			)
+		}
+
+		val descargada = bajada?.cuerpo
 
 		if (descargada != null) {
 			val config = runCatching { LiveConfigParser.parse(descargada) }
@@ -148,7 +206,28 @@ class ConfigRepository(context: Context) {
 		return ConfigResult(config, ConfigOrigin.CACHE, edad)
 	}
 
-	private fun descargar(configUrl: String): String {
+	/**
+	 * El `error` que el servidor escribe en el cuerpo de un 401 o un 403.
+	 *
+	 * **Se lee con tope y sin fallar nunca.** Es un texto de diagnóstico: si no
+	 * se puede leer —porque el cuerpo viene vacío, troceado o no es JSON— el
+	 * veredicto que lo acompaña sigue siendo válido, y perderlo por una errata
+	 * del servidor sería cambiar un aviso pobre por ninguna decisión.
+	 */
+	private fun mensajeDeError(conexion: HttpURLConnection): String? = runCatching {
+		val cuerpo = conexion.errorStream?.bufferedReader()?.use { it.readText().take(ERROR_MAX) }
+		cuerpo?.let { Regex("\"error\"\\s*:\\s*\"([^\"]*)\"").find(it)?.groupValues?.get(1) }
+	}.getOrNull()
+
+	/** Lo que una descarga devuelve: o un cuerpo, o un veredicto sobre el abonado. */
+	private data class Bajada(
+		val cuerpo: String?,
+		val acceso: AccesoAlConfig,
+		val codigo: Int,
+		val mensaje: String?,
+	)
+
+	private fun descargar(configUrl: String, cabecera: String?): Bajada {
 		val conexion = (URL(configUrl).openConnection() as HttpURLConnection).apply {
 			// **Si el site sirve el `config.json` por HTTPS con Let's Encrypt,
 			// aquí pasa lo mismo que con el registro:** una caja de Android 5.0
@@ -163,13 +242,22 @@ class ConfigRepository(context: Context) {
 			readTimeout = LiveTuning.CONFIG_READ_TIMEOUT_MS
 			requestMethod = "GET"
 			setRequestProperty("Accept", "application/json")
+			// La cabecera sólo viaja si hay sesión con la que construirla; ver
+			// `cabeceraDeSesion`. Sin ella, el servidor sirve la lista común.
+			cabecera?.let { setRequestProperty("Authorization", it) }
 			instanceFollowRedirects = true
 		}
 
 		try {
 			val codigo = conexion.responseCode
-			if (codigo !in 200..299) {
-				error("HTTP $codigo ${conexion.responseMessage}")
+			val acceso = clasificarAccesoAlConfig(codigo)
+			if (acceso != AccesoAlConfig.OK) {
+				// **No se lanza excepción.** Un 401 o un 403 son respuestas
+				// válidas del contrato, no averías: traen la decisión de vuelta
+				// para que la interfaz la aplique. Un `NO_SE_SUPO` sí es una
+				// avería, pero tampoco se lanza, porque su tratamiento —seguir
+				// con lo que había— es el mismo que ya tiene la caché.
+				return Bajada(null, acceso, codigo, mensajeDeError(conexion))
 			}
 
 			// Un `config.json` de 120 canales ronda los 40 kB. Un cuerpo
@@ -185,7 +273,12 @@ class ConfigRepository(context: Context) {
 				error("el cuerpo declara $longitud bytes, máximo ${LiveTuning.CONFIG_MAX_BYTES}")
 			}
 
-			return conexion.inputStream.bufferedReader().use { leerAcotado(it) }
+			return Bajada(
+				cuerpo = conexion.inputStream.bufferedReader().use { leerAcotado(it) },
+				acceso = AccesoAlConfig.OK,
+				codigo = codigo,
+				mensaje = null,
+			)
 		} finally {
 			conexion.disconnect()
 		}

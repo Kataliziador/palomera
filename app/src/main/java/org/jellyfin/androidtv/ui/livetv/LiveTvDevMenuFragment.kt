@@ -204,6 +204,16 @@ private fun DevMenu() {
 
 		item {
 			Row(
+				label = "Mandar Authorization al servidor de canales",
+				value = if (dev.authorizationEnabled) "ACTIVO" else "apagado (fábrica)",
+				changed = dev.authorizationEnabled,
+			) { change { dev.authorizationEnabled = !dev.authorizationEnabled } }
+		}
+		item {
+			Info("Pide el config.json con la sesion del abonado, para que el site devuelva los canales de ESTE abonado. Entra en la 1.0.1. Apagado, el servidor sirve la lista comun, que es lo que hacen la rc.8 y Roku y Samsung. Enciendelo solo en un site cuyo panel este configurado: en uno que no lo este, la respuesta es 401 y la seccion se cierra. Un 401 enseña «activa tu television otra vez», un 403 «servicio suspendido» y un 503 no hace nada. Las peliculas no se cierran en ningun caso.")
+		}
+		item {
+			Row(
 				label = "Zapear desde las pantallas de aviso",
 				value = if (dev.zapeoEnAvisoEnabled) "ACTIVO" else "apagado (pendiente 82)",
 				changed = dev.procedenciaDe(DevOptions.K_ZAPEO_AVISO) == "menú",
