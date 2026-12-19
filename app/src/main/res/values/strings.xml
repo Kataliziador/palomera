@@ -670,4 +670,6 @@
     </plurals>
     <string name="livetv_proveedor_no_soy">No soy de este cliente</string>
     <string name="livetv_proveedor_a_mano">Ingresar servidor manualmente</string>
+    <string name="livetv_acceso_reactivar_titulo">Activa tu televisión otra vez</string>
+    <string name="livetv_acceso_reactivar_mensaje">Esta caja ya no tiene permiso para ver los canales. Llama a tu proveedor y pídele que la active de nuevo.</string>
 </resources>

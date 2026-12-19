@@ -267,6 +267,18 @@ class DevOptions(context: Context) {
 		set(v) = put { putBoolean(K_ABR_AFINADO, v) }
 
 	/**
+	 * Mandar `Authorization` al pedir el `config.json`
+	 * (`LiveTuning.AUTHORIZATION_DEFAULT`, apagado).
+	 *
+	 * Está aquí y no en el `config.json` porque es lo que hay que poder
+	 * encender **site por site** mientras se despliega: el primero que lo use
+	 * va a ser el de pruebas, y ahí es donde se verá si el panel firma bien.
+	 */
+	var authorizationEnabled: Boolean
+		get() = prefs.getBoolean(K_AUTHORIZATION, LiveTuning.AUTHORIZATION_DEFAULT)
+		set(v) = put { putBoolean(K_AUTHORIZATION, v) }
+
+	/**
 	 * Que ▲▼ sigan cambiando de canal en las pantallas de aviso.
 	 *
 	 * Apagarlo reproduce el pendiente 82: desde «canal no disponible» solo se
@@ -648,6 +660,7 @@ class DevOptions(context: Context) {
 		// De fábrica va apagado (`ABR_AFINADO_DEFAULT`), así que la noticia es
 		// encenderlo; cuando sea de fábrica habrá que invertir esta línea.
 		if (abrAfinadoEnabled != LiveTuning.ABR_AFINADO_DEFAULT) add("abr afinado")
+		if (authorizationEnabled != LiveTuning.AUTHORIZATION_DEFAULT) add("authorization")
 		if (registryUrlOverride != null) add("registro=manual")
 		if (simularDenegacion > 0) add("FINGE DENEGADO=$simularDenegacion")
 		if (simularSuspension > 0) add("FINGE SUSPENDIDO=$simularSuspension")
@@ -712,6 +725,7 @@ class DevOptions(context: Context) {
 		const val K_OVERLAY_MODE = "overlayMode"
 		const val K_RESCATE_TUNNELED = "rescateTunneledEnabled"
 		const val K_ABR_AFINADO = "abrAfinadoEnabled"
+		const val K_AUTHORIZATION = "authorizationEnabled"
 		const val K_ZAPEO_AVISO = "zapeoEnAvisoEnabled"
 		const val K_VIGILAR_SUSPENSION = "vigilarSuspensionEnabled"
 		const val K_SIM_SUSPENDIDO = "simularSuspension"
@@ -738,6 +752,7 @@ class DevOptions(context: Context) {
 			K_SUPERFICIE_DIM, K_FORZAR_DEINT, K_VPU_SIN_DEINT, K_SIM_DENEGADO,
 			K_PREP_SUPERFICIE, K_RESYNC_CALC, K_RESYNC_ADELANTA, K_RESYNC_MARGEN,
 			K_ZAPEO_AVISO, K_ABR_AFINADO, K_VIGILAR_SUSPENSION, K_SIM_SUSPENDIDO,
+			K_AUTHORIZATION,
 			K_VIGILANTE_DESTINO,
 		)
 

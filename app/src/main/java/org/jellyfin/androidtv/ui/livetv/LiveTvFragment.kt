@@ -50,6 +50,8 @@ import androidx.compose.ui.unit.sp
 import androidx.fragment.app.Fragment
 import androidx.fragment.compose.content
 import kotlinx.coroutines.delay
+import org.jellyfin.livetv.config.PantallaDeAcceso
+import org.jellyfin.livetv.config.pantallaPara
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.R
 import org.jellyfin.livetv.LiveTuning
@@ -133,7 +135,30 @@ class LiveTvFragment : Fragment() {
 				// Inicio sigue ahí, que es justo lo que el texto promete.
 				MainToolbar(MainToolbarActiveButton.LiveTv)
 
-				if (suspendido) {
+				// **El veredicto del servidor de canales manda sobre el del
+				// Jellyfin**, y no al revés: el 403 de Jellyfin dice que el
+				// contrato está suspendido, pero el 401 del servidor de canales
+				// dice algo más concreto —esta caja perdió el permiso— y manda
+				// a una acción distinta. Con el interruptor apagado, que es el
+				// valor de fábrica, esto siempre vale `OK` y no cambia nada.
+				val accesoAlConfig by catalogoFuente.acceso.collectAsState()
+
+				// La decisión está en `pantallaPara`, en el módulo y con pruebas:
+				// aquí sólo se pinta lo que decidió. Escrita en línea se probaba
+				// a sí misma, que es como estuvo un rato.
+				val pantalla = pantallaPara(accesoAlConfig)
+
+				if (pantalla == PantallaDeAcceso.REACTIVAR) {
+					// **No se cierra la sesión de Jellyfin.** El 401 dice que
+					// no vale para los canales; no dice nada del catálogo que
+					// Katalog sirve, y cerrarla apagaría también las películas
+					// — lo que §6 prohíbe hacerle a un ISP entero por un fallo
+					// de un servicio nuestro.
+					PantallaSuspendido(
+						titulo = stringResource(R.string.livetv_acceso_reactivar_titulo),
+						mensaje = stringResource(R.string.livetv_acceso_reactivar_mensaje),
+					)
+				} else if (suspendido || pantalla == PantallaDeAcceso.SUSPENDIDO) {
 					// Nada de canales detrás: la sección no está «con un
 					// aviso», está cerrada. Lo demás ni se compone, así que
 					// tampoco sigue pidiendo catálogo ni guía.

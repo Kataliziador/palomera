@@ -9,6 +9,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.auth.repository.ServerRepository
+import org.jellyfin.androidtv.auth.repository.SessionRepository
+import org.jellyfin.livetv.config.AccesoAlConfig
+import org.jellyfin.livetv.config.cabeceraDeSesion
+import org.jellyfin.sdk.model.DeviceInfo
 import org.jellyfin.livetv.config.Brand
 import org.jellyfin.livetv.config.ChannelGroup
 import org.jellyfin.livetv.config.Acceso
@@ -103,7 +107,36 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 	@Volatile
 	private var autorizacion: SiteAuthorization? = null
 	private val dev = DevOptions.of(context)
+
+	/**
+	 * La cabecera `Authorization` para el servidor de canales, o `null`.
+	 *
+	 * **Esto vive en `app/` y no en el módulo porque el módulo no puede leer la
+	 * sesión** (§4.1): `livetv` no depende de `app`, recibe la cabecera ya
+	 * hecha y no sabe de dónde salió — igual que con la URL del servicio.
+	 *
+	 * Devuelve `null` con el interruptor apagado, que es el valor de fábrica
+	 * (`LiveTuning.AUTHORIZATION_DEFAULT`), y también mientras no haya sesión.
+	 * En los dos casos el servidor sirve la lista común, que es la fila del
+	 * contrato que sostiene a la `rc.8` y a las 1.0.0 de Roku y Samsung.
+	 */
+	private fun cabeceraDeAutorizacion(): String? {
+		if (!dev.authorizationEnabled) return null
+		val sesion = sesiones.currentSession.value ?: return null
+		return cabeceraDeSesion(
+			token = sesion.accessToken,
+			// **El mismo `DeviceId` con el que se sacó el token** (05-dic):
+			// entra en la firma del permiso junto con `MaxActiveSessions`, así
+			// que uno distinto daría un permiso que no corresponde a esta caja.
+			deviceId = deviceInfo.id,
+			cliente = BuildConfig.CLIENT_NAME,
+			aparato = deviceInfo.name,
+			version = BuildConfig.VERSION_NAME,
+		)
+	}
 	private val servidores by inject<ServerRepository>()
+	private val sesiones by inject<SessionRepository>()
+	private val deviceInfo by inject<DeviceInfo>()
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
 	private val _state = MutableStateFlow(
@@ -160,6 +193,18 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 	 * lista tiene que aparecer ya y pesa 40 kB; la guía puede tardar y pesa
 	 * megas. Quien espera a la segunda para enseñar la primera ha elegido mal.
 	 */
+	/**
+	 * Lo último que el servidor de canales dijo sobre **este abonado**.
+	 *
+	 * Separado del catálogo a propósito: con un 401 o un 403 no hay lista que
+	 * enseñar, pero sí hay algo que decir, y mezclarlo con «la lista está
+	 * vacía» perdería la diferencia entre «no tienes derecho» y «el servidor no
+	 * contestó» — que es la que decide si el abonado llama a pagar, pide un
+	 * código, o no hace nada porque se arregla solo.
+	 */
+	private val _acceso = MutableStateFlow(AccesoAlConfig.OK)
+	val acceso: StateFlow<AccesoAlConfig> get() = _acceso
+
 	private val _guia = MutableStateFlow(Guia.VACIA)
 	val guia: StateFlow<Guia> get() = _guia
 
@@ -307,7 +352,8 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 					else -> "BuildConfig"
 				},
 			)
-			val resultado = repository.load(url, clave)
+			val resultado = repository.load(url, clave, cabeceraDeAutorizacion())
+			_acceso.value = resultado.acceso
 			val config = resultado.config
 			ultimaCargaMs = System.currentTimeMillis()
 
