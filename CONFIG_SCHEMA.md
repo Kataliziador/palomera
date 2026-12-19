@@ -189,7 +189,7 @@ sesión de Jellyfin.
 apagarle la televisión a un abonado que está al día — es la misma regla que
 §6 de `CLAUDE.md` fija para el registro.
 
-#### Cuándo ocurre de verdad el 403, que hoy es casi nunca
+#### Cuándo ocurren de verdad el 401 y el 403, que hoy es casi nunca
 
 **Decidido el 19-dic por Edgar, tras medirlo en la caja**, y hay que escribirlo
 porque la tabla de arriba, leída sola, promete algo que no pasa.
@@ -214,6 +214,18 @@ cerró todo, desde el 28-oct.
 |---|---|---|
 | **suspender cierra todo** | lo de hoy; nada que cambiar | **elegida**: las tres apps ya se comportan igual |
 | suspender sólo los canales | el panel tendría una suspensión aparte que deja vivo Jellyfin | para cuando se quieran vender canales y películas por separado |
+
+**Y al 401 le pasa lo mismo, medido el mismo día.** Con el abonado ya sin
+suspender pero **su tele borrada del panel**, Jellyfin revoca el token y
+contesta **401** a `/Users/Me` al abrir: la app vuelve a la pantalla del código
+—que es justo lo que la tabla pide para un 401— pero otra vez **sin pedir el
+`config.json`**: `config.accesoDenegado` = 0 y cero peticiones al 8095. Y otra
+vez el VOD queda detrás: ATRÁS no sale de la pantalla del código.
+
+O sea que **los dos códigos de la tabla que echan a alguien se disparan hoy
+desde Jellyfin, no desde el servicio de canales**. La tabla sigue siendo el
+contrato correcto; lo que hay que saber es que describe un camino que el
+despliegue de hoy casi nunca recorre.
 
 **El 403 del `config.json` no se retira: queda como respaldo.** Sigue siendo
 obligatorio implementarlo —un site puede tener el panel configurado y la cuenta

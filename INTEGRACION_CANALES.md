@@ -154,6 +154,13 @@ Y se eligió deliberadamente dejarlo así en esta versión, en vez de añadir al
 panel una suspensión que cierre sólo los canales: eso queda para cuando se
 quieran vender canales y películas por separado.
 
+**Y al 401 le pasa lo mismo.** Medido el mismo día con la tele borrada del
+panel: Jellyfin revoca el token y contesta 401 al abrir, la app vuelve a la
+pantalla del código y **tampoco pide el `config.json`**. Así que los dos
+códigos vuestros que echan a alguien se disparan hoy desde Jellyfin. Lo que
+tenéis que implementar no cambia; lo que no se puede dar por probado en campo,
+tampoco.
+
 **Y la cabecera entra en la 1.0.1 de las tres apps, no en lo ya construido.**
 La `rc.8` de ésta y las 1.0.0 de Roku y Samsung no la mandan. Lo que lo hace
 posible sin coordinar un despliegue es justo la fila que no cambia: sin
