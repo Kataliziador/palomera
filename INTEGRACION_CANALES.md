@@ -136,6 +136,24 @@ lee, así que cada app podía elegir distinto:
 el VOD tiene su propia sesión contra el Jellyfin del ISP. Para vosotros no
 cambia nada; se dice para que no os extrañe ver la app viva tras un 401.
 
+**Pero el 403 que vais a devolver casi nunca se va a ver, y conviene que lo
+sepáis** (medido el 19-dic en una caja, decidido por Edgar el mismo día). Cuando
+el panel suspende a un abonado, **deshabilita su cuenta entera en Jellyfin**, y
+entonces la app se para una puerta antes: Jellyfin contesta 403 al abrir y sale
+«Servicio suspendido» **sin pedir el `config.json`**. Medido: cero peticiones al
+servicio de canales con el abonado suspendido.
+
+Para vosotros esto **no cambia nada de lo que tenéis que implementar** —el 403
+sigue siendo obligatorio y es el único aviso que recibe un abonado cuyo site
+tenga el panel configurado y la cuenta de Jellyfin viva—, pero sí cambia **cómo
+se prueba**: que una tele enseñe «Servicio suspendido» no demuestra que vuestro
+403 funcione. Puede venir de Jellyfin. Lo que lo distingue es el registro de la
+app, donde el vuestro deja `config.accesoDenegado`.
+
+Y se eligió deliberadamente dejarlo así en esta versión, en vez de añadir al
+panel una suspensión que cierre sólo los canales: eso queda para cuando se
+quieran vender canales y películas por separado.
+
 **Y la cabecera entra en la 1.0.1 de las tres apps, no en lo ya construido.**
 La `rc.8` de ésta y las 1.0.0 de Roku y Samsung no la mandan. Lo que lo hace
 posible sin coordinar un despliegue es justo la fila que no cambia: sin

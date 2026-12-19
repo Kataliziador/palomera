@@ -189,6 +189,39 @@ sesión de Jellyfin.
 apagarle la televisión a un abonado que está al día — es la misma regla que
 §6 de `CLAUDE.md` fija para el registro.
 
+#### Cuándo ocurre de verdad el 403, que hoy es casi nunca
+
+**Decidido el 19-dic por Edgar, tras medirlo en la caja**, y hay que escribirlo
+porque la tabla de arriba, leída sola, promete algo que no pasa.
+
+Cuando el panel suspende a un abonado **deshabilita su cuenta entera en
+Jellyfin**. Así que la app se para una puerta antes: al abrir, Jellyfin contesta
+**403** a `/Users/Me` y sale «Servicio suspendido» **sin que nadie llegue a
+pedir el `config.json`**. Medido ese día en la Skyworth con el abonado de prueba
+suspendido: `config.accesoDenegado` = 0 y **cero peticiones** al servicio de
+canales; el 403 venía del Jellyfin del site. La Roku se comporta igual.
+
+**Consecuencia que conviene no descubrir en campo: se cierra la app entera,
+películas incluidas.** Desde esa pantalla sólo hay «volver a probar», y ATRÁS
+devuelve al selector de perfiles. Eso **no** contradice la regla de que la
+puerta de los canales no toca el VOD (`CLAUDE.md` §6): ésa habla del 401 y del
+403 **del `config.json`**. Un 403 **de Jellyfin** es otra puerta y siempre
+cerró todo, desde el 28-oct.
+
+**Y se queda así para esta versión.** Las dos salidas estaban sobre la mesa:
+
+| | qué haría | por qué no / sí |
+|---|---|---|
+| **suspender cierra todo** | lo de hoy; nada que cambiar | **elegida**: las tres apps ya se comportan igual |
+| suspender sólo los canales | el panel tendría una suspensión aparte que deja vivo Jellyfin | para cuando se quieran vender canales y películas por separado |
+
+**El 403 del `config.json` no se retira: queda como respaldo.** Sigue siendo
+obligatorio implementarlo —un site puede tener el panel configurado y la cuenta
+de Jellyfin viva, y entonces es el único aviso que recibe el abonado—, pero
+**no es el camino que se ejercita hoy**, y por eso no se puede dar por probado
+en campo sólo porque una tele enseñe «Servicio suspendido». Para saber cuál de
+los dos se disparó hay que mirar el registro: `config.accesoDenegado` lo dice.
+
 ##### Y en Android TV el 401 cierra la televisión, no la app
 
 **También decidido el 19-dic.** Esta app es la única de las tres que además
