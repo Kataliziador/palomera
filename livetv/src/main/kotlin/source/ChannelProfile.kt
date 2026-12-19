@@ -72,6 +72,28 @@ data class ChannelProfile(
 	val lowLatencyUrl: String? = null,
 	val lowLatencyTargetOffsetMs: Long? = null,
 
+	/**
+	 * La misma señal empaquetada en CMAF/fMP4, cuando el site la sirve.
+	 *
+	 * **Es una segunda dirección, no un reemplazo**, igual que
+	 * `lowLatencyUrl`: `url` sigue siendo el TS obligatorio y es a lo que se
+	 * vuelve si esto falta o falla. Hace falta porque el mismo `config.json`
+	 * lo leen varios clientes y no todos pueden con fMP4 —la nota de arriba
+	 * sobre Samsung Tizen vale igual aquí—.
+	 *
+	 * **Por qué se quiere.** Medido el 19-dic-2026 en la Skyworth contra el
+	 * canal de Kabecera 0.29.0, cuatro corridas de 194 s y una sola caja
+	 * (`CLAUDE.md` §9): el fMP4 da el primer fotograma en **791 y 801 ms**
+	 * contra **1 248 y 1 274** del TS, y expone **dos pistas de audio**
+	 * (`spa`, `eng`) donde el TS expone una. Lo segundo pesa más que lo
+	 * primero: §6 dice que en algunos satélites la etiqueta de idioma miente,
+	 * y con una sola pista el abonado no tiene salida.
+	 *
+	 * Consumirlo es Modo A y va detrás de `cmafPreferidoEnabled`, apagado de
+	 * fábrica. Quien decide es `UrlDeReproduccion`.
+	 */
+	val cmafUrl: String? = null,
+
 	val audioDefault: String? = null,
 	val interlaced: Boolean = false,
 	val hd: Boolean = false,

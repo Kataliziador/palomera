@@ -84,6 +84,22 @@ object LiveTuning {
 	const val ABR_AFINADO_DEFAULT = false
 
 	/**
+	 * Preferir la dirección CMAF/fMP4 de un canal cuando el site la sirva.
+	 *
+	 * **Apagado de fábrica porque es Modo A.** Lo que hay que mirar en una
+	 * tele no es que arranque —eso está medido— sino que el contenedor fMP4
+	 * no deje pantalla negra en una caja distinta de la de pruebas, que es la
+	 * única que tenemos (`CLAUDE.md` §9). El caso conocido de que esto falla
+	 * por firmware está escrito en `ChannelProfile.lowLatencyUrl`.
+	 *
+	 * Medido el 19-dic-2026 en la Skyworth contra Kabecera 0.29.0, cuatro
+	 * corridas de 194 s y una sola caja: primer fotograma en 791 y 801 ms con
+	 * fMP4 contra 1 248 y 1 274 con TS, cero rebuffers en las dos, y **dos
+	 * pistas de audio en fMP4 contra una en TS**.
+	 */
+	const val CMAF_PREFERIDO_DEFAULT = false
+
+	/**
 	 * La fracción de lo que queda hasta el directo que hay que tener en el
 	 * buffer para **subir** de calidad. De fábrica 0,75.
 	 *

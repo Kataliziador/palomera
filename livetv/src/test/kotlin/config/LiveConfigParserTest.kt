@@ -21,6 +21,56 @@ class LiveConfigParserTest : StringSpec({
 
 	val unCanal = """{"id":"c1","name":"Canal 1","url":"http://ejemplo/1.m3u8"}"""
 
+	// --- CMAF: el campo del 19-dic -------------------------------------
+
+	"lee la url de CMAF" {
+		val canal = LiveConfigParser.parse(
+			config(
+				""""channels":[{
+					"id":"kab","name":"Kabecera","url":"http://ejemplo/k.m3u8",
+					"cmafUrl":"http://ejemplo/k/index.fmp4.m3u8"
+				}]"""
+			)
+		).channels.single()
+
+		canal.cmafUrl shouldBe "http://ejemplo/k/index.fmp4.m3u8"
+		canal.url shouldBe "http://ejemplo/k.m3u8"
+	}
+
+	"sin cmafUrl el campo es nulo y la url normal manda" {
+		// Es lo que hace el campo aditivo: un site viejo que no lo emite se
+		// comporta exactamente como antes, sin un solo aviso.
+		val canal = LiveConfigParser.parse(config(""""channels":[$unCanal]""")).channels.single()
+		canal.cmafUrl.shouldBeNull()
+		canal.url shouldBe "http://ejemplo/1.m3u8"
+	}
+
+	"una cmafUrl que no es http se descarta sin tirar el canal" {
+		val canal = LiveConfigParser.parse(
+			config(
+				""""channels":[{
+					"id":"c1","name":"Canal 1","url":"http://ejemplo/1.m3u8",
+					"cmafUrl":"ftp://ejemplo/mal.fmp4.m3u8"
+				}]"""
+			)
+		).channels.single()
+
+		canal.cmafUrl.shouldBeNull()
+		canal.url shouldBe "http://ejemplo/1.m3u8"
+	}
+
+	"una cmafUrl vacía se trata como ausente" {
+		val canal = LiveConfigParser.parse(
+			config(
+				""""channels":[{
+					"id":"c1","name":"Canal 1","url":"http://ejemplo/1.m3u8","cmafUrl":"   "
+				}]"""
+			)
+		).channels.single()
+
+		canal.cmafUrl.shouldBeNull()
+	}
+
 	// --- baja latencia: el par de campos del 22-nov ---------------------
 
 	"lee el par de baja latencia" {

@@ -326,6 +326,57 @@ abonado no tiene salida.
 por defecto y el abonado puede cambiarlo; su elección manda para el resto de la
 sintonía.
 
+### fMP4: `cmafUrl`, otra dirección más, y la app la prefiere
+
+**Nuevo el 2026-12-19.** Si un canal puede servirse también empaquetado en
+CMAF/fMP4 —el `index.fmp4.m3u8` de Flussonic—, emítelo **además** de `url`:
+
+```json
+"url":     "http://10.0.0.5:8181/kab/index.m3u8",
+"cmafUrl": "http://10.0.0.5:8181/kab/index.fmp4.m3u8"
+```
+
+Va **solo**, sin offset de pareja: es el mismo directo con el mismo retardo,
+así que el `targetOffsetMs` del canal sirve para los dos.
+
+**Qué hace la app de Android TV con él, y esto es lo que cambia para vosotros.**
+A diferencia de `lowLatencyUrl`, que se lee y no se usa, **`cmafUrl` se
+prefiere**: si viene, la app reproduce esa dirección en vez de `url`. Hoy va
+detrás de un interruptor apagado de fábrica y pendiente de validación en
+pantalla, así que mientras tanto se comporta como antes; cuando se encienda, el
+canal que traiga `cmafUrl` se verá por ahí.
+
+**Si falla, la app vuelve sola al `url`** y lo registra como
+`cmaf.descartado` — pero **solo cuando el error habla del formato** (contenedor
+que no se interpreta o no se soporta, decoder que no arranca). Un error de red
+no descarta nada: un canal caído por lluvia es un estado temporal y no puede
+dejar a la caja en TS hasta que alguien la reinicie.
+
+**No lo pongas en `url`.** Vale entero el aviso de la sección siguiente: hay
+tres clientes leyendo el mismo `config.json` y copiar H.264 en fMP4 falla en
+varios firmwares de Samsung Tizen. Sustituir la `url` le quita el canal a ese
+cliente; añadir el campo no le quita nada.
+
+**Y hay una contrapartida que conviene que sepáis antes de emitirlo.** Medido
+el 19-dic sobre el canal de Kabecera 0.29.0, en una sola caja: el fMP4 da el
+primer fotograma en ~0,8 s contra ~1,25 del TS y expone **dos pistas de audio
+donde el TS expone una**, pero **pierde los subtítulos CEA-608**, que viajan
+incrustados en el vídeo del TS. En un canal que los emita, emitir `cmafUrl` es
+cambiar subtítulos por idiomas de audio. En uno que no, es ganancia limpia.
+
+**Una `cmafUrl` mal escrita no tira el canal**: si no empieza por `http://` o
+`https://` la app la ignora, avisa y sigue con `url`.
+
+**Un canal MPEG-2 no puede llevarla**, por lo mismo que no puede llevar el par
+de baja latencia: CMAF no transporta MPEG-2 y falla de la peor forma —el
+master contesta `200` y lo muerto es el playlist de vídeo—. Comprobadlo
+pidiendo la pista, no el master.
+
+**Si el canal lleva token de Kabecera, la `cmafUrl` lo lleva también.** Es la
+misma regla que ya vale para `url`, `lowLatencyUrl` y `audioUrls`: **todas** las
+direcciones del canal o ninguna. Una dirección opcional sin token no da la cara
+hasta que un cliente la prefiere, y la app de Android TV la prefiere.
+
 ### Baja latencia: un par de campos aparte, y nunca en lugar de `url`
 
 **Nuevo el 2026-11-22.** Si un canal puede servirse también por LL-HLS
@@ -568,6 +619,7 @@ habrá que volver a pasar por ellos.
 | `defaultChannel` | **implementado**: decide el foco la primera vez | — |
 | `extras` | **implementado**: barra del canal y cabecera de la sección | — |
 | `aliases` | **implementado**: la búsqueda de la sección los usa | — |
+| `cmafUrl` | **se prefiere a `url`** tras un interruptor apagado de fábrica | encenderlo de fábrica, tras validar en pantalla |
 | `rating`, `backupUrl` | se leen; sin comportamiento por diseño | — |
 | `epg` | **implementado**: programa actual y siguiente en la barra (§4.bis) | la guía por canal en rejilla, no |
 | `unavailable` | **implementado y completo**: etiqueta «sin señal» en la tarjeta y aviso al entrar | — |

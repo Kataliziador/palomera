@@ -193,6 +193,17 @@ private fun DevMenu() {
 
 		item {
 			Row(
+				label = "Preferir CMAF/fMP4 del canal",
+				value = if (dev.cmafPreferidoEnabled) "ACTIVO" else "apagado (fábrica)",
+				changed = dev.cmafPreferidoEnabled,
+			) { change { dev.cmafPreferidoEnabled = !dev.cmafPreferidoEnabled } }
+		}
+		item {
+			Info("Solo afecta a canales cuyo config.json trae «cmafUrl»; el resto sigue en TS. Medido el 19-dic en esta caja contra Kabecera: primer fotograma en 0,8 s contra 1,25, y dos pistas de audio en vez de una. Si el contenedor falla por formato, el motor vuelve solo al TS y lo registra como «cmaf.descartado»; un error de red no cuenta. Mira que no se quede en negro. Pendiente de validación.")
+		}
+
+		item {
+			Row(
 				label = "ABR afinado para directo",
 				value = if (dev.abrAfinadoEnabled) "ACTIVO" else "apagado (fábrica)",
 				changed = dev.abrAfinadoEnabled,
