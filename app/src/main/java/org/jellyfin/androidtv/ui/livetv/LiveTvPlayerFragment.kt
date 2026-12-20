@@ -521,10 +521,30 @@ private fun LivePlayer(channelId: String?, alSalir: () -> Unit) {
 
 	// Se esconde sola **solo si el canal está dando imagen**. Con el canal
 	// parado, la barra es lo único que le explica algo al abonado.
+	//
+	// **Y esconderla tiene que dejar la imagen limpia de verdad**, que hasta el
+	// 20-dic no ocurría. Esto ponía `barraVisible = false` y nada más, pero el
+	// submenú se pinta fuera de ese `if` y **nada lo cerraba por tiempo**: con
+	// el menú de audio abierto y sin tocar el mando, a los seis segundos
+	// desaparecía la barra y el menú se quedaba flotando sobre el vídeo, solo,
+	// hasta que alguien pulsara algo. Peor presentación que no esconder nada.
+	//
+	// `enControles` también se reinicia, y no es cosmética: sin eso el foco
+	// seguía en una fila que ya no se ve, así que el siguiente ▲▼ recorría
+	// controles invisibles en vez de cambiar de canal — el mando dejaba de
+	// hacer lo que el abonado espera sin que nada lo explicara.
+	//
+	// La regla es de Edgar y vale para las tres plataformas: aparezca la barra
+	// por lo que sea —cambio de audio, zapeo, un aviso—, si no hay interacción
+	// se oculta sola y deja limpia la imagen del canal. Quien está leyendo el
+	// menú no la pierde: cada ▲▼ dentro de él cuenta como pulsación y reinicia
+	// los seis segundos.
 	LaunchedEffect(pulsacion, enVivo) {
 		if (!enVivo) return@LaunchedEffect
 		delay(CHANNEL_BAR_VISIBLE_MS)
 		barraVisible = false
+		menuAbierto = null
+		enControles = false
 	}
 
 	// Y si el parón va en serio, vuelve. El margen es lo que separa «se paró»
