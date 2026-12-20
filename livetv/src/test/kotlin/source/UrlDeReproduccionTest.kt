@@ -1,6 +1,5 @@
 package org.jellyfin.livetv.source
 
-import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.ints.shouldBeLessThan
@@ -173,7 +172,7 @@ class UrlDeReproduccionTest : StringSpec({
 	"el playlist del CMAF tiene los intentos contados" {
 		UrlDeReproduccion.intentosDeCarga(
 			origen = UrlDeReproduccion.Origen.CMAF,
-			dataType = C.DATA_TYPE_MANIFEST,
+			esPlaylist = true,
 			porDefecto = 1_000_000,
 		) shouldBe LiveTuning.CMAF_INTENTOS_DE_PLAYLIST
 	}
@@ -181,7 +180,7 @@ class UrlDeReproduccionTest : StringSpec({
 	"los segmentos del CMAF reintentan sin fin, porque ahí es donde vive la lluvia" {
 		UrlDeReproduccion.intentosDeCarga(
 			origen = UrlDeReproduccion.Origen.CMAF,
-			dataType = C.DATA_TYPE_MEDIA,
+			esPlaylist = false,
 			porDefecto = 1_000_000,
 		) shouldBe 1_000_000
 	}
@@ -189,7 +188,7 @@ class UrlDeReproduccionTest : StringSpec({
 	"el playlist del TS reintenta sin fin, igual que antes de todo esto" {
 		UrlDeReproduccion.intentosDeCarga(
 			origen = UrlDeReproduccion.Origen.TS,
-			dataType = C.DATA_TYPE_MANIFEST,
+			esPlaylist = true,
 			porDefecto = 1_000_000,
 		) shouldBe 1_000_000
 	}

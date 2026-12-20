@@ -1,6 +1,5 @@
 package org.jellyfin.livetv.source
 
-import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import org.jellyfin.livetv.LiveTuning
 
@@ -68,9 +67,14 @@ object UrlDeReproduccion {
 	 *
 	 * El peor caso de todo esto es que la caja acabe en TS, que es exactamente
 	 * lo que tenía antes de que existiera `cmafUrl`.
+	 *
+	 * `esPlaylist` entra como booleano y no como el `dataType` de Media3 a
+	 * propósito: `C.DATA_TYPE_MANIFEST` es API inestable, y arrastrarla hasta
+	 * aquí obligaría a marcar también las pruebas. Quien traduce el entero es
+	 * el motor, que ya está marcado. Aquí vive la **regla**, no la constante.
 	 */
-	fun intentosDeCarga(origen: Origen, dataType: Int, porDefecto: Int): Int =
-		if (origen == Origen.CMAF && dataType == C.DATA_TYPE_MANIFEST) {
+	fun intentosDeCarga(origen: Origen, esPlaylist: Boolean, porDefecto: Int): Int =
+		if (origen == Origen.CMAF && esPlaylist) {
 			LiveTuning.CMAF_INTENTOS_DE_PLAYLIST
 		} else {
 			porDefecto

@@ -2,6 +2,7 @@ package org.jellyfin.livetv.engine
 
 import android.content.Context
 import android.view.SurfaceView
+import androidx.core.net.toUri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -208,7 +209,7 @@ class VlcLiveEngine(
 		soltarReproductor()
 
 		val vlc = libVlc ?: LibVLC(contexto, opcionesDeArranque()).also { libVlc = it }
-		val media = Media(vlc, android.net.Uri.parse(urlDeSesion)).apply {
+		val media = Media(vlc, urlDeSesion.toUri()).apply {
 			// **Sin esto, el desentrelazado no se ejecuta.** Ver la nota de la
 			// clase: con decodificación por hardware el filtro no corre.
 			setHWDecoderEnabled(false, false)

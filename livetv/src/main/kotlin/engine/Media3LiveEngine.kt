@@ -1831,7 +1831,7 @@ class Media3LiveEngine(
 		override fun getMinimumLoadableRetryCount(dataType: Int): Int =
 			UrlDeReproduccion.intentosDeCarga(
 				origen = origenDeLaUrl,
-				dataType = dataType,
+				esPlaylist = dataType == C.DATA_TYPE_MANIFEST,
 				porDefecto = LiveTuning.MAX_RETRIES,
 			)
 
