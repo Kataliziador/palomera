@@ -12,7 +12,6 @@ import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.livetv.config.AccesoAlConfig
 import org.jellyfin.livetv.config.cabeceraDeSesion
-import org.jellyfin.sdk.model.DeviceInfo
 import org.jellyfin.livetv.config.Brand
 import org.jellyfin.livetv.config.ChannelGroup
 import org.jellyfin.livetv.config.Acceso
@@ -123,20 +122,24 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 	private fun cabeceraDeAutorizacion(): String? {
 		if (!dev.authorizationEnabled) return null
 		val sesion = sesiones.currentSession.value ?: return null
+		// **Sin dispositivo no se firma nada**, en vez de firmar con el id
+		// equivocado: la cabecera dice qué caja es, y una que no corresponde
+		// da un permiso que no es suyo. Sin ella el servicio sirve la lista
+		// común, que es el camino de siempre.
+		val dispositivo = sesiones.dispositivo.value ?: return null
 		return cabeceraDeSesion(
 			token = sesion.accessToken,
 			// **El mismo `DeviceId` con el que se sacó el token** (05-dic):
 			// entra en la firma del permiso junto con `MaxActiveSessions`, así
 			// que uno distinto daría un permiso que no corresponde a esta caja.
-			deviceId = deviceInfo.id,
+			deviceId = dispositivo.id,
 			cliente = BuildConfig.CLIENT_NAME,
-			aparato = deviceInfo.name,
+			aparato = dispositivo.name,
 			version = BuildConfig.VERSION_NAME,
 		)
 	}
 	private val servidores by inject<ServerRepository>()
 	private val sesiones by inject<SessionRepository>()
-	private val deviceInfo by inject<DeviceInfo>()
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
 	private val _state = MutableStateFlow(
