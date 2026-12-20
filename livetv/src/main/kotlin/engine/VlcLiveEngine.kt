@@ -2,6 +2,7 @@ package org.jellyfin.livetv.engine
 
 import android.content.Context
 import android.view.SurfaceView
+import androidx.core.net.toUri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -14,6 +15,7 @@ import org.jellyfin.livetv.diagnostics.DevOptions
 import org.jellyfin.livetv.diagnostics.LiveLog
 import org.jellyfin.livetv.source.AudioTrackRef
 import org.jellyfin.livetv.source.ChannelProfile
+import org.jellyfin.livetv.source.UrlDeReproduccion
 import org.jellyfin.livetv.source.LanguageNormalizer
 import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
@@ -181,7 +183,19 @@ class VlcLiveEngine(
 		// restaría contra el anterior y daría un fps absurdo.
 		reiniciarStats()
 
-		LiveLog.startSession(channel.id, channel.url, channel.videoCodec, channel.audioCodec)
+		// La misma elección que hace Media3, por la misma función. libVLC no
+		// lleva el respaldo automático: es el motor de los MPEG-2 SD, que son
+		// justo los canales que ningún site va a servir en CMAF, y añadirle
+		// una repreparación propia sería código sin un caso que lo ejercite.
+		// Si el CMAF le fallara, se ve en el registro y se apaga el
+		// interruptor.
+		val urlDeSesion = UrlDeReproduccion.elegir(
+			canal = channel,
+			preferirCmaf = dev.cmafPreferidoEnabled,
+			cmafDescartado = false,
+		).url
+
+		LiveLog.startSession(channel.id, urlDeSesion, channel.videoCodec, channel.audioCodec)
 		LiveLog.info(
 			"engine.prepare",
 			"engine" to id,
@@ -195,7 +209,7 @@ class VlcLiveEngine(
 		soltarReproductor()
 
 		val vlc = libVlc ?: LibVLC(contexto, opcionesDeArranque()).also { libVlc = it }
-		val media = Media(vlc, android.net.Uri.parse(channel.url)).apply {
+		val media = Media(vlc, urlDeSesion.toUri()).apply {
 			// **Sin esto, el desentrelazado no se ejecuta.** Ver la nota de la
 			// clase: con decodificación por hardware el filtro no corre.
 			setHWDecoderEnabled(false, false)

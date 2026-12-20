@@ -279,6 +279,19 @@ class DevOptions(context: Context) {
 		set(v) = put { putBoolean(K_AUTHORIZATION, v) }
 
 	/**
+	 * Reproducir la dirección CMAF/fMP4 del canal cuando el `config.json` la
+	 * traiga (`cmafUrl`), en vez del TS de siempre.
+	 *
+	 * Es Modo A: cambia qué se descarga y qué decodifica la caja. Si el CMAF
+	 * falla por el **formato**, el motor vuelve solo al TS para esa sesión y
+	 * lo registra; un error de red no cuenta, porque la lluvia no es un
+	 * motivo para abandonar un transporte (`UrlDeReproduccion`).
+	 */
+	var cmafPreferidoEnabled: Boolean
+		get() = prefs.getBoolean(K_CMAF_PREFERIDO, LiveTuning.CMAF_PREFERIDO_DEFAULT)
+		set(v) = put { putBoolean(K_CMAF_PREFERIDO, v) }
+
+	/**
 	 * Que ▲▼ sigan cambiando de canal en las pantallas de aviso.
 	 *
 	 * Apagarlo reproduce el pendiente 82: desde «canal no disponible» solo se
@@ -661,6 +674,7 @@ class DevOptions(context: Context) {
 		// encenderlo; cuando sea de fábrica habrá que invertir esta línea.
 		if (abrAfinadoEnabled != LiveTuning.ABR_AFINADO_DEFAULT) add("abr afinado")
 		if (authorizationEnabled != LiveTuning.AUTHORIZATION_DEFAULT) add("authorization")
+		if (cmafPreferidoEnabled != LiveTuning.CMAF_PREFERIDO_DEFAULT) add("cmaf")
 		if (registryUrlOverride != null) add("registro=manual")
 		if (simularDenegacion > 0) add("FINGE DENEGADO=$simularDenegacion")
 		if (simularSuspension > 0) add("FINGE SUSPENDIDO=$simularSuspension")
@@ -726,6 +740,7 @@ class DevOptions(context: Context) {
 		const val K_RESCATE_TUNNELED = "rescateTunneledEnabled"
 		const val K_ABR_AFINADO = "abrAfinadoEnabled"
 		const val K_AUTHORIZATION = "authorizationEnabled"
+		const val K_CMAF_PREFERIDO = "cmafPreferidoEnabled"
 		const val K_ZAPEO_AVISO = "zapeoEnAvisoEnabled"
 		const val K_VIGILAR_SUSPENSION = "vigilarSuspensionEnabled"
 		const val K_SIM_SUSPENDIDO = "simularSuspension"
@@ -754,6 +769,7 @@ class DevOptions(context: Context) {
 			K_ZAPEO_AVISO, K_ABR_AFINADO, K_VIGILAR_SUSPENSION, K_SIM_SUSPENDIDO,
 			K_AUTHORIZATION,
 			K_VIGILANTE_DESTINO,
+			K_VIGILANTE_DESTINO, K_CMAF_PREFERIDO,
 		)
 
 		const val OVERLAY_OCULTO = 0

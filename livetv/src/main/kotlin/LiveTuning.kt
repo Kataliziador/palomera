@@ -84,6 +84,22 @@ object LiveTuning {
 	const val ABR_AFINADO_DEFAULT = false
 
 	/**
+	 * Preferir la dirección CMAF/fMP4 de un canal cuando el site la sirva.
+	 *
+	 * **Apagado de fábrica porque es Modo A.** Lo que hay que mirar en una
+	 * tele no es que arranque —eso está medido— sino que el contenedor fMP4
+	 * no deje pantalla negra en una caja distinta de la de pruebas, que es la
+	 * única que tenemos (`CLAUDE.md` §9). El caso conocido de que esto falla
+	 * por firmware está escrito en `ChannelProfile.lowLatencyUrl`.
+	 *
+	 * Medido el 19-dic-2026 en la Skyworth contra Kabecera 0.29.0, cuatro
+	 * corridas de 194 s y una sola caja: primer fotograma en 791 y 801 ms con
+	 * fMP4 contra 1 248 y 1 274 con TS, cero rebuffers en las dos, y **dos
+	 * pistas de audio en fMP4 contra una en TS**.
+	 */
+	const val CMAF_PREFERIDO_DEFAULT = false
+
+	/**
 	 * La fracción de lo que queda hasta el directo que hay que tener en el
 	 * buffer para **subir** de calidad. De fábrica 0,75.
 	 *
@@ -520,6 +536,20 @@ object LiveTuning {
 	 * siga siendo legible en los logs.
 	 */
 	const val MAX_RETRIES = 1_000_000
+
+	/**
+	 * Cuántas veces se reintenta el **playlist del CMAF** antes de caer al TS.
+	 *
+	 * Es el único sitio de todo el motor donde los reintentos están contados,
+	 * y lo está porque es el único donde rendirse **mejora** las cosas: cayendo
+	 * a `url` el canal se ve igual que antes de que existiera `cmafUrl`. En
+	 * todo lo demás sigue mandando `MAX_RETRIES`, que es lo que exige §6.
+	 *
+	 * Cuatro intentos con el retardo exponencial de `RETRY_BACKOFF_BASE_MS`
+	 * son 1+2+4+8 ≈ **15 s** de insistir antes de rendirse: largo para un
+	 * bache, corto para un abonado mirando una pantalla parada.
+	 */
+	const val CMAF_INTENTOS_DE_PLAYLIST = 4
 	const val RETRY_BACKOFF_BASE_MS = 500L
 	const val RETRY_BACKOFF_MAX_MS = 8_000L
 
