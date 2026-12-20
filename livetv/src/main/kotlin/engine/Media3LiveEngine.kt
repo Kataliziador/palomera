@@ -1697,9 +1697,8 @@ class Media3LiveEngine(
 					// sin esperar a que alguien nos cuente qué firmware falla.
 					val canalActual = channel
 					if (
-						origenDeLaUrl == UrlDeReproduccion.Origen.CMAF &&
 						canalActual != null &&
-						UrlDeReproduccion.descartaElCmaf(error.errorCode)
+						UrlDeReproduccion.descartaElCmaf(origenDeLaUrl, error.errorCode)
 					) {
 						cmafDescartadoDe = canalActual.id
 						LiveLog.warn(
@@ -1823,7 +1822,18 @@ class Media3LiveEngine(
 	 * muerta ante un chubasco de treinta segundos.
 	 */
 	private inner class LiveErrorPolicy : DefaultLoadErrorHandlingPolicy() {
-		override fun getMinimumLoadableRetryCount(dataType: Int): Int = LiveTuning.MAX_RETRIES
+		/**
+		 * **El playlist del CMAF es el único con los intentos contados**, y
+		 * sin ese tope el respaldo a TS no se alcanzaba nunca: medido el
+		 * 20-dic, once `ParserException` seguidos y cero `player.error`. La
+		 * regla, con su porqué, está en `UrlDeReproduccion.intentosDeCarga`.
+		 */
+		override fun getMinimumLoadableRetryCount(dataType: Int): Int =
+			UrlDeReproduccion.intentosDeCarga(
+				origen = origenDeLaUrl,
+				dataType = dataType,
+				porDefecto = LiveTuning.MAX_RETRIES,
+			)
 
 		override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
 			val attempt = loadErrorInfo.errorCount.coerceAtMost(MAX_BACKOFF_EXPONENT)
