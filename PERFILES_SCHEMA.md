@@ -213,15 +213,12 @@ contrato y la opción no aparece en ninguna pantalla de ninguna app.
 con el paquete, no abonado por abonado: todos los contratos de un plan con
 adultos lo tienen, y ninguno de un plan sin adultos.
 
-**Origen de este dato, porque no es el mismo que el del resto:** llegó
-**relatado por la sesión del panel el 21-dic**, que lo sitúa en el canal el
-**20-dic a las 23:24 UTC**. No se pudo verificar desde aquí —lo que llegó fue el
-relato, no el mensaje—, y el documento de la propuesta, en su revisión del
-21-dic, todavía lo lista entre lo que queda por decidir. La fecha se escribe
-para que comprobarlo sea mirar un sitio concreto y no reconstruir una
-conversación. Si resultara ser por contrato, el campo no
-cambia —el panel sigue mandando un booleano por contrato (§3)— y lo único que
-cambia es dónde lo edita el operador.
+**Confirmado por Edgar el 21-dic**, preguntado directamente. Llevaba tres
+relatos de otras sesiones y ninguna palabra suya, así que estuvo escrito con esa
+procedencia a la vista hasta que la dio. Queda anotado porque el campo es el
+mismo en los dos casos —un booleano por contrato (§3)— y lo único que
+distinguiría «por plan» de «por contrato» es dónde lo edita el operador: leído
+dentro de un año, nada en el esquema diría cuál se decidió.
 
 ---
 
@@ -338,10 +335,15 @@ se reinstala o se restablece la caja, y en Samsung/LG es uno por instalación
 guardado al azar. Así que una reinstalación **cuenta como tele nueva** y el
 abonado chocaría contra el 409 por haber reinstalado.
 
-**Por eso el panel libera solo las cajas que llevan tiempo sin conectarse**, y
-ese plazo es suyo: sin esa limpieza, el límite de teles se degrada solo con el
-uso normal. Lo encontraron las dos revisiones del 21-dic, cada una desde su
-plataforma.
+**Por eso el panel libera solo las cajas que llevan 30 días sin conectarse.**
+Sin esa limpieza, el límite de teles se degrada solo con el uso normal. Lo
+encontraron las dos revisiones del 21-dic, cada una desde su plataforma, y el
+plazo lo decidió Edgar ese mismo día: **30 días cubren unas vacaciones** sin
+dejar lugares ocupados para siempre.
+
+**Y el abonado no tiene que esperarlos:** puede liberar la tele él mismo desde
+§9.bis, que es el camino rápido. El plazo es la red por debajo, para la caja que
+se reinstaló, se vendió o se rompió y nadie va a quitar a mano.
 
 | momento | qué cuenta el panel |
 |---|---|
@@ -713,11 +715,13 @@ No se escribe como si estuviera cerrado, porque no lo está:
 
 | pendiente | de quién |
 |---|---|
-| confirmar que `adultosIncluidos` va por **plan** — escrito así en §3, pero llegó relatado, no de palabras suyas | Edgar |
-| qué **pesos de Roboto** se empaquetan en Roku, Tizen y webOS, o si en esas tres se acepta la letra del sistema | Edgar |
-| cuántos días sin conectarse antes de que el panel libere una `caja` (§5) | Edgar, con el panel |
 | cómo se cobran los perfiles | Edgar |
 | si Kabecera cuenta teles por usuario y hay que pasarlo a contrato | **sin confirmar**: nadie preguntó a Kabecera |
+| si Jellyfin devuelve **401 en `QuickConnect/Initiate`** con Quick Connect desactivado | **sin medir**: en la oficina está activado, y verlo pedía cambiar ese servidor |
+
+**Tres salieron de esta lista el 21-dic**, preguntadas y contestadas por Edgar:
+adultos va por plan (§3), el panel libera una caja a los **30 días** (§5) y
+fuera de Android se empaquetan **dos pesos de Roboto**, normal y negrita.
 
 ---
 
