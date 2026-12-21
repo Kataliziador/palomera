@@ -69,6 +69,14 @@ tenerlo: se cree.
 **Los contratos solo crecen hacia atrás compatible:** campos nuevos, nunca
 significados distintos para campos existentes. Si hiciera falta lo segundo, se
 sube `version` y se dice en el documento de integración.
+- `PERFILES_SCHEMA.md` — contrato entre el panel de abonados de cada site y las
+  cuatro apps, para perfiles: cuántos, cómo se entra a otro, los dos PIN, cómo
+  se cuentan las teles y qué ve un perfil infantil. **Escrito el 21-dic y
+  todavía sin implementar en ninguna app**; se escribió primero porque son
+  cinco proyectos que tienen que coincidir.
+- `diseno/tokens.json` — los colores, la letra, los espacios y los tiempos de
+  las cuatro apps, de los que se generan los de cada plataforma. Hoy nadie
+  genera nada con él (§4.7).
 - `CHANNELS.md` — datos medidos de cada canal. Fuente de verdad, no adivines.
 - `LIVETV_ENGINE.md` — especificación del motor: cascada, capacidades, sintonía.
 - `LIVETV_PLAN.md` — fases de trabajo y criterios de cierre.
@@ -546,6 +554,21 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      cuánto aguanta la pantalla del código. Aun así es la entrada compartida,
      así que **exige que Edgar compruebe en pantalla** que entrar con
      contraseña y ver una película siguen igual;
+   - **la fuente de diseño** — `diseno/` **(añadido el 21-dic)**. Hoy es un
+     archivo, `diseno/tokens.json`, y **no se compila ni viaja en el APK**: es
+     el contrato de diseño que comparten las cuatro apps, del que se generan
+     `PalomeraTokens.kt`, `PalomeraTokens.bs` y `tokens.less`. Está aquí y no
+     en cada repositorio porque el problema que resuelve es que hoy los colores
+     de TV en vivo **se copian a mano** en tres repositorios guiados sólo por
+     comentarios, y nada avisa cuando se desvían. Vale el mismo argumento que
+     para `.claude/`: es conocimiento del proyecto y se pierde si vive fuera.
+
+     **Mientras nadie genere nada, no cambia una línea de comportamiento.** Los
+     valores marcados `implementado` son los que la app ya usa —medidos en
+     `LiveTvPaleta.kt`—, y los marcados `pendiente` existen **precisamente
+     porque contradicen** algo validado en pantalla: el generador no los emite
+     hasta que Edgar decida. Encender los generadores es trabajo de la fase 5 y
+     **exige validación en pantalla**, porque cambia lo que se ve;
    - **utilería fuera de la app** — `herramientas/`, `headend/` y `.claude/`,
      que no se compilan ni viajan en el APK. `.claude/` son las skills y
      agentes del repositorio **(añadido el 10-oct)**: viven aquí y no en la
@@ -1101,6 +1124,15 @@ La personalización es un **conjunto cerrado de ranuras**:
 | `displayName` | el nombre que se ve dentro de la app |
 | `accent` | color de acento |
 | `logo` | URL, cacheada; con iniciales de respaldo |
+
+**Ampliado el 21-dic con la marca v2, y la tabla de arriba deja de ser la lista
+completa.** El registro puede mandar además fondo (de un catálogo cerrado de
+cuatro), un segundo acento, un logo de apertura, una animación de apertura del
+catálogo —con techo de 2,5 s y que cualquier tecla salta— y un contacto de
+soporte. Las ranuras siguen siendo **un conjunto cerrado**: lo que cambia es
+cuántas hay, no que ahora se pueda mandar un tema. La lista con sus límites,
+sus catálogos y sus validaciones está en `REGISTRY_SCHEMA.md` §3, que es donde
+la lee quien escribe el autorizador.
 
 Nada más, y **el contraste se valida al cargar**. Con colores libres, tarde o
 temprano un ISP elige un acento que sobre el negro de la sección de canales no

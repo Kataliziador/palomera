@@ -662,6 +662,67 @@ archivo deben ser inmutables: la app cachea por URL y no invalida.
 
 ---
 
+## 5.bis Perfiles: dos campos nuevos, y ninguno os obliga a nada hoy
+
+**Añadido el 21-dic con la fase 3 de perfiles.** El contrato creció con
+`audiencia` por canal (`CONFIG_SCHEMA.md` §4) y `capacidades` en la raíz (§8).
+**Los dos se suman: un servicio que no los emita se comporta exactamente como
+hoy**, y eso no es cortesía, es la condición que hace esto desplegable.
+
+### `audiencia`: lo que la app hace con él
+
+| lo que emitís | lo que la app hace **hoy** | lo que hará con perfiles |
+|---|---|---|
+| nada | nada: todos los canales se ven | igual |
+| `general` | nada | igual |
+| `infantil` | nada | es lo **único** que ve un perfil infantil |
+| `adultos` | nada | se esconde hasta que el abonado desbloquee con PIN |
+| algo que no conoce | — | lo trata como `general` y lo registra |
+
+**Un valor desconocido cae a `general`, nunca a `adultos`.** Si cayera a
+`adultos`, una errata en vuestra grilla escondería un canal de la señal abierta
+detrás de un PIN y nadie sabría por qué.
+
+### Y hay una regla que os toca a vosotros, no a la app
+
+**El servicio de canales no manda canales `adultos` a una app que no declare
+que entiende `audiencia`.** No es una sugerencia: es lo que impide que las
+versiones ya publicadas —la `rc.8` de Android TV y las `1.0.0` de Roku y
+Samsung, que son casi todo el parque— reciban esos canales **sin ningún PIN
+delante** en cuanto un site marque su grilla.
+
+Cómo sabéis si la entiende: por el `Client` y la `Version` de la cabecera
+`Authorization` (§2), que es lo que ya recibís. Mientras una app no esté en la
+lista de las que saben, **se le omiten**.
+
+### `capacidades`: decidlo, aunque todavía no sirva de nada
+
+```json
+"capacidades": { "perfiles": 1, "marca": 2, "audiencia": true, "jellyfin": "12.4.0" }
+```
+
+La app aún no lee nada de esto. Emitirlo igual **cuesta cuatro líneas** y evita
+el único fallo feo de esta fase: una app nueva que enseñe un selector de
+perfiles contra un site cuyo panel todavía no los sirve. Sin el campo, la app no
+tiene forma de saberlo más que probando y fallando.
+
+**Si no ponéis `perfiles`, la app esconde los perfiles enteros.** Ése es el
+valor por defecto, y es el correcto: ningún site queda a medias por omisión.
+
+### Jellyfin 12.4 en el site, y ya hacía falta antes de los perfiles
+
+**Medido el 21-dic por la sesión del panel**, en servidores vacíos y aparte: en
+Jellyfin 12.0 el arranque de la app crece con el número de usuarios del
+**servidor entero** —13 s con 1 000 usuarios, 67 s con 5 000—, porque al armar
+el menú carga a todos para ver si el que pregunta tiene TV en vivo. Desde 12.1
+mira sólo a ese usuario; en 12.4 con 5 000 usuarios el arranque es de 0,23 s.
+
+Con un usuario por contrato, **un ISP de 1 000 abonados en 12.0 ya tarda 13 s
+hoy**. Si vuestro site está en 12.0 o en 10.x, eso se nota antes que cualquier
+cosa de este documento.
+
+---
+
 ## 6. Lo que la APK no va a hacer
 
 No lo pidas ni lo diseñes esperándolo:

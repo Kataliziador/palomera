@@ -264,6 +264,64 @@ no hace falta que vaya.
 
 ---
 
+## 5.quater La marca v2: más ranuras, y lo que la app hace con ellas
+
+**Añadido el 21-dic con la fase 3 de perfiles.** `brand` creció
+(`REGISTRY_SCHEMA.md` §3). **Las tres ranuras de siempre siguen valiendo tal
+cual**: si mandáis sólo `displayName`, `accent` y `logoUrl`, nada cambia.
+
+### Lo que la app hace con cada ranura nueva
+
+| ranura | qué hace la app | si la mandáis mal |
+|---|---|---|
+| `fondo` | pinta la sección con ese fondo | uno que no conoce → **el neutro**, y lo registra |
+| `accent2` | detalles pequeños | no llega a 3:1 → **se descarta solo**, el resto de la marca se queda |
+| `logoAperturaUrl` | la apertura al arrancar | pasa de 1280×720 o 512 KB → **se descarta**, la apertura cae al nombre |
+| `animacion` | la anima | una que no conoce → **`ninguna`** |
+| `soporte` | teléfono en las pantallas de suspensión y sin conexión | se recorta en silencio si no cabe |
+
+**Nada de esto tira la marca entera.** Una ranura mala cae a su valor neutro y
+se registra; las demás siguen pintando. Es la misma regla que ya rige para
+`accent`.
+
+### Dos catálogos cerrados, y por qué os conviene
+
+`fondo` y `animacion` **no son valores libres**: son nombres de un catálogo que
+la app ya trae (`REGISTRY_SCHEMA.md` §3). No es burocracia nuestra —es
+`CLAUDE.md` regla 13— pero además os ahorra el problema: **un vídeo o una
+animación libre por ISP se descarga en el arranque**, y en un Roku Express o una
+Samsung vieja eso traba justo el momento más visible de la app. Las del catálogo
+las programa cada app una vez, con vuestro logo y vuestros colores, y no pesan
+nada.
+
+Si un ISP pide una apertura que el catálogo no tiene, **pedidla** (§9): es un
+nombre nuevo en una lista, no un formato nuevo.
+
+### Nombres con hash, o las cajas enseñarán el logo viejo durante días
+
+**La app cachea los archivos de marca por URL y no invalida.** Reemplazar
+`redtv.png` conservando el nombre deja a las cajas con el anterior hasta que su
+caché caduque. Servid `redtv-abc123.png`, como ya hacéis con el logo de hoy.
+
+Y por eso `brand.version`: la app pregunta en segundo plano si la marca cambió y
+**se guarda lo nuevo para el arranque siguiente**, no para el actual.
+
+### La marca se guarda, y eso cambia qué veis vosotros
+
+La app enseña la apertura **con la marca guardada de la última vez, sin esperar
+a la red**. Consecuencias para quien opera el registro:
+
+- **un cambio de marca no se ve en el arranque en el que lo mandáis**, sino en
+  el siguiente. No es un fallo: es lo que evita que una caja sin red arranque
+  genérica;
+- **la marca se guarda por host**, igual que la autorización. Una caja que
+  cambia de site no hereda la marca del anterior;
+- **en la primera instalación la apertura es la neutra de Palomera.** Si lo que
+  queréis es que un abonado nuevo vea su marca desde el primer arranque, eso no
+  se puede: la app todavía no sabe a qué site pertenece.
+
+---
+
 ## 6. Lo que la APK no va a hacer
 
 - **No reintenta.** Un fallo es un fallo hasta la próxima vez que alguien entre
