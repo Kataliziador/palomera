@@ -59,6 +59,23 @@ enum class SessionRepositoryState {
 
 interface SessionRepository {
 	val currentSession: StateFlow<Session?>
+
+	/**
+	 * El `DeviceInfo` con el que la sesión actual habla con Jellyfin, o `null`
+	 * si no hay sesión.
+	 *
+	 * **Existe porque quien lo necesita no puede recalcularlo.** Desde el
+	 * 05-dic el id no es el base: es el guardado con la cuenta, o el id por
+	 * usuario de siempre ([dispositivoDeSesion]). Eso sale de combinar la
+	 * sesión con el almacén de cuentas, que es lo que hace esta clase, y
+	 * repetirlo fuera sería dejar dos reglas que se pueden desincronizar.
+	 *
+	 * Quien lo pedía a Koin como `DeviceInfo` a secas se llevaba un
+	 * `NoDefinitionFoundException`, porque la definición existe sólo con el
+	 * calificador `defaultDeviceInfo` — y ése es el id base, el que el
+	 * arreglo del 05-dic dejó de usar para hablar con el servidor.
+	 */
+	val dispositivo: StateFlow<DeviceInfo?>
 	val state: StateFlow<SessionRepositoryState>
 
 	suspend fun restoreSession(destroyOnly: Boolean)
@@ -79,6 +96,12 @@ class SessionRepositoryImpl(
 	private val currentSessionMutex = Mutex()
 	private val _currentSession = MutableStateFlow<Session?>(null)
 	override val currentSession = _currentSession.asStateFlow()
+
+	// Se publica junto a la sesión y en el mismo sitio, para que no puedan
+	// contradecirse: una sesión viva con el dispositivo de la anterior daría
+	// una cabecera que no corresponde a esta caja.
+	private val _dispositivo = MutableStateFlow<DeviceInfo?>(null)
+	override val dispositivo = _dispositivo.asStateFlow()
 	private val _state = MutableStateFlow(SessionRepositoryState.READY)
 	override val state = _state.asStateFlow()
 
@@ -134,6 +157,7 @@ class SessionRepositoryImpl(
 		userRepository.setCurrentUser(null)
 		serverRepository.setCurrentServer(null)
 		_currentSession.value = null
+		_dispositivo.value = null
 		_state.value = SessionRepositoryState.READY
 	}
 
@@ -195,6 +219,12 @@ class SessionRepositoryImpl(
 			serverRepository.setCurrentServer(null)
 		}
 		preferencesRepository.onSessionChanged()
+		// **El dispositivo se publica antes que la sesión**, no después. Al
+		// revés queda un instante con la sesión ya visible y el dispositivo
+		// todavía nulo, y quien mirase justo ahí firmaría sin cabecera y se
+		// llevaría la lista común. Es una ventana de microsegundos y da igual
+		// lo que cueste cerrarla: invertir dos líneas.
+		_dispositivo.value = session?.let { deviceInfo }
 		_currentSession.value = session
 
 		return SessionOutcome.Ok
