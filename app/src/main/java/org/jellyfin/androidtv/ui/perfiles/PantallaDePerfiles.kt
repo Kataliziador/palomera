@@ -1,0 +1,210 @@
+package org.jellyfin.androidtv.ui.perfiles
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.livetv.LiveTvPaleta
+import org.jellyfin.livetv.perfiles.ListaDePerfiles
+import org.jellyfin.livetv.perfiles.Perfil
+
+/**
+ * «¿Quién está viendo?», la pantalla con la que un contrato de varios perfiles
+ * elige cuál usa esta tele (`PERFILES_SCHEMA.md`).
+ *
+ * ## Por qué vive aquí y no en `ui/livetv/`
+ *
+ * Porque **no es interfaz de TV en vivo**. Un perfil decide también qué
+ * bibliotecas de películas y series se ven, así que colocarla en la carpeta de
+ * la sección de canales habría sido acomodarla donde no va para que la
+ * comprobación a) pasara. Tiene su propia categoría en `CLAUDE.md` §4.7, abierta
+ * el 21-dic para esto.
+ *
+ * ## Qué hace esta pantalla, y qué no
+ *
+ * **Enseña y elige. No entra.** Entrar a otro perfil pasa por Quick Connect y
+ * por un `DeviceId` propio (§4 y §5 del contrato), que es lógica del camino de
+ * entrada compartido con el VOD; eso va en su propio trozo y con validación en
+ * pantalla. Aquí el `onElegir` es un callback y nada más.
+ *
+ * ## Las decisiones de forma, y de dónde salen
+ *
+ * No hay estilo nuevo: fondo, mosaico, tinta y el borde blanco de 2 dp al foco
+ * son los de la sección de canales, medidos en `LiveTvPaleta` y validados en
+ * pantalla. Una pantalla que se abre antes que todo lo demás y que se viera
+ * distinta se leería como otra aplicación.
+ *
+ * **Círculos y no tarjetas.** Es lo que distingue «esto es una persona» de
+ * «esto es un canal» sin una palabra, y lo que hace cualquiera que enseñe
+ * perfiles. Las tarjetas rectangulares ya significan canal en esta app.
+ *
+ * **Sin borde en reposo**, por lo mismo que las tarjetas de canal: cinco
+ * recuadros son una rejilla, y la rejilla compite con lo único que hay que ver
+ * de un vistazo a tres metros, que es cuál tiene el foco.
+ *
+ * **El perfil infantil lleva etiqueta, no color.** Un borde de color sobre el
+ * avatar es decoración que alguien tiene que aprender; la palabra «Infantil» la
+ * lee el titular sin que nadie se la explique, y es él quien tiene que
+ * distinguirlos de un vistazo para no meter a su hijo en el perfil equivocado.
+ */
+@Composable
+fun PantallaDePerfiles(
+	lista: ListaDePerfiles,
+	onElegir: (Perfil) -> Unit,
+	modifier: Modifier = Modifier,
+) {
+	Box(
+		modifier = modifier
+			.fillMaxSize()
+			.background(LiveTvPaleta.fondo),
+		contentAlignment = Alignment.Center,
+	) {
+		Column(horizontalAlignment = Alignment.CenterHorizontally) {
+			Text(
+				text = stringResource(R.string.livetv_perfiles_titulo),
+				color = LiveTvPaleta.tinta,
+				fontSize = 34.sp,
+				fontWeight = FontWeight.SemiBold,
+			)
+
+			// El contador de teles sólo si el panel dio **los dos** números.
+			// Medio contador no informa de nada (§3 del contrato).
+			if (lista.enseñaContadorDeTeles) {
+				Spacer(Modifier.height(10.dp))
+				Text(
+					text = stringResource(
+						R.string.livetv_perfiles_teles,
+						lista.telesEnUso ?: 0,
+						lista.maxTeles ?: 0,
+					),
+					color = LiveTvPaleta.tintaSutil,
+					fontSize = 15.sp,
+				)
+			}
+
+			Spacer(Modifier.height(44.dp))
+
+			Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+				lista.perfiles.forEach { perfil ->
+					FichaDePerfil(perfil = perfil, onClick = { onElegir(perfil) })
+				}
+			}
+		}
+	}
+}
+
+@Composable
+private fun FichaDePerfil(
+	perfil: Perfil,
+	onClick: () -> Unit,
+	modifier: Modifier = Modifier,
+) {
+	val interactions = remember { MutableInteractionSource() }
+	val enfocada by interactions.collectIsFocusedAsState()
+
+	Column(
+		modifier = modifier
+			.width(ANCHO_FICHA)
+			.clickable(
+				interactionSource = interactions,
+				indication = null,
+				onClick = onClick,
+			),
+		horizontalAlignment = Alignment.CenterHorizontally,
+	) {
+		Box(
+			modifier = Modifier
+				.size(DIAMETRO)
+				.scale(if (enfocada) 1.06f else 1f)
+				.clip(CircleShape)
+				.background(if (enfocada) LiveTvPaleta.elevado else LiveTvPaleta.mosaico)
+				.then(
+					if (enfocada) {
+						Modifier.border(BorderStroke(2.dp, Color.White), CircleShape)
+					} else {
+						Modifier
+					}
+				),
+			contentAlignment = Alignment.Center,
+		) {
+			// **Las iniciales son el respaldo, no el plan.** El avatar lo sube
+			// el panel a Jellyfin como imagen del usuario (§13), y hasta que
+			// esta pantalla sepa cargarla, las iniciales son lo que se ve.
+			// Se dibujan igual para el caso real de un perfil sin avatar.
+			Text(
+				text = perfil.iniciales,
+				color = LiveTvPaleta.tinta,
+				fontSize = 44.sp,
+				fontWeight = FontWeight.SemiBold,
+			)
+		}
+
+		Spacer(Modifier.height(14.dp))
+
+		Text(
+			text = perfil.nombre,
+			// Sólo el que tiene el foco se lee a plena tinta. Cinco nombres
+			// blancos a la vez compiten con el círculo, que es lo que de verdad
+			// dice dónde estás.
+			color = if (enfocada) LiveTvPaleta.tinta else LiveTvPaleta.tintaApagada,
+			fontSize = 19.sp,
+			textAlign = TextAlign.Center,
+			maxLines = 1,
+		)
+
+		if (perfil.infantil) {
+			Spacer(Modifier.height(4.dp))
+			Text(
+				text = stringResource(R.string.livetv_perfiles_infantil),
+				color = LiveTvPaleta.tintaSutil,
+				fontSize = 13.sp,
+			)
+		}
+
+		// Un perfil con PIN lo dice **antes** de que lo elijan, no después. Que
+		// el teclado aparezca sin aviso convierte un dato en una sorpresa, y a
+		// tres metros con un mando la sorpresa cuesta dos pulsaciones de vuelta.
+		if (perfil.tienePin) {
+			Spacer(Modifier.height(4.dp))
+			Text(
+				text = stringResource(R.string.livetv_perfiles_con_pin),
+				color = LiveTvPaleta.tintaSutil,
+				fontSize = 13.sp,
+				modifier = Modifier.alpha(if (enfocada) 1f else 0.8f),
+			)
+		}
+	}
+}
+
+private val DIAMETRO = 132.dp
+private val ANCHO_FICHA = 160.dp

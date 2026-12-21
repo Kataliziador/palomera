@@ -74,6 +74,14 @@
     <string name="livetv_acceso_codigo_paso_2" translatable="false">2. Dile que quieres activar este aparato.</string>
     <string name="livetv_acceso_codigo_paso_3" translatable="false">3. Dale este código:</string>
     <string name="livetv_acceso_usar_codigo" translatable="false">Activar con código</string>
+    <!-- Perfiles (PERFILES_SCHEMA.md). translatable=false por lo mismo que el
+         resto de las livetv_: las del upstream vienen en cuarenta idiomas y en
+         una caja mexicana manda values-es-rMX, asi que una cadena nuestra en
+         values/ sin este atributo se perderia en el proximo rebase. -->
+    <string name="livetv_perfiles_titulo" translatable="false">¿Quién está viendo?</string>
+    <string name="livetv_perfiles_teles" translatable="false">%1$d de %2$d televisiones en uso</string>
+    <string name="livetv_perfiles_infantil" translatable="false">Infantil</string>
+    <string name="livetv_perfiles_con_pin" translatable="false">Pide PIN</string>
     <string name="livetv_acceso_suspendido_titulo" translatable="false">Servicio suspendido</string>
     <string name="livetv_acceso_suspendido_mensaje" translatable="false">Tu servicio está suspendido. Comunícate con tu proveedor de televisión.\n\nNo hace falta activar el aparato otra vez: en cuanto tu servicio se reanude, esta televisión entrará sola.</string>
     <string name="livetv_acceso_suspendido_breve" translatable="false">Servicio suspendido. Comunícate con tu proveedor; no hace falta un código nuevo.</string>

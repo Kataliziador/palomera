@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -16,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -25,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.Fragment
 import androidx.fragment.compose.content
+import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
@@ -36,6 +39,8 @@ import org.jellyfin.livetv.config.RegistryRepository
 import org.jellyfin.livetv.diagnostics.DevOptions
 import org.jellyfin.livetv.diagnostics.Diagnostico
 import org.jellyfin.livetv.diagnostics.LiveLog
+import org.jellyfin.livetv.perfiles.ListaDePerfiles
+import org.jellyfin.androidtv.ui.perfiles.PantallaDePerfiles
 
 /**
  * Menú de degradación y diagnóstico (LIVETV_ENGINE.md §7).
@@ -78,6 +83,13 @@ private fun DevMenu() {
 	// no en estado de Compose.
 	var tick by remember { mutableIntStateOf(0) }
 	var verDecoders by remember { mutableStateOf(false) }
+	// La lista que devolvió el panel, o null mientras nadie la haya pedido. El
+	// resumen guarda **qué pasó** cuando no vino, que es lo que hay que poder
+	// leer sin abrir el log: «suspendido (403)» y «no_se_supo (sin respuesta)»
+	// mandan a sitios muy distintos.
+	var perfiles by remember { mutableStateOf<ListaDePerfiles?>(null) }
+	var resumenPerfiles by remember { mutableStateOf("sin pedir") }
+	val alcance = rememberCoroutineScope()
 	fun change(block: () -> Unit) { block(); tick++ }
 
 	val videoDecoders = remember(tick) {
@@ -85,6 +97,25 @@ private fun DevMenu() {
 			.filter { it.mime.startsWith("video/") }
 			.distinctBy { it.name }
 			.sortedWith(compareByDescending<org.jellyfin.livetv.capabilities.DecoderInfo> { it.hardware }.thenBy { it.name })
+	}
+
+	// La pantalla se enseña **encima** del menú en vez de navegar a otro
+	// destino: así no se toca `Destinations.kt` ni la navegación compartida
+	// para algo que hoy sólo mira quien abre el menú de desarrollador. ATRÁS la
+	// cierra y devuelve el menú donde estaba.
+	perfiles?.let { lista ->
+		BackHandler { perfiles = null }
+		PantallaDePerfiles(
+			lista = lista,
+			onElegir = { elegido ->
+				// Entrar es el trozo siguiente y toca el camino compartido con
+				// el VOD (§4 y §5 del contrato). Aquí sólo se confirma que la
+				// elección llega, que es lo que esta pantalla tiene que hacer.
+				LiveLog.info("perfiles.elegido", "id" to elegido.id, "infantil" to elegido.infantil)
+				Toast.makeText(context, elegido.nombre, Toast.LENGTH_SHORT).show()
+			},
+		)
+		return@DevMenu
 	}
 
 	LazyColumn(
@@ -102,6 +133,32 @@ private fun DevMenu() {
 			)
 		}
 		item { Info("degradación activa: ${dev.describe()}", warn = dev.isDegraded) }
+
+		item { Header("Perfiles") }
+		item {
+			// **Es lo único que hoy pide la lista de perfiles al panel.** La
+			// pantalla no está enganchada a la entrada de la app: mientras no se
+			// valide en pantalla, una caja de abonado se comporta igual que
+			// antes (CLAUDE.md §3 y §4.7). Desde aquí se ve de verdad, con el
+			// token real y contra el panel del site, que es lo que hace falta
+			// para juzgarla — una pantalla con datos inventados no dice si los
+			// nombres caben ni si el foco se sigue a tres metros.
+			Row(label = "Ver «¿Quién está viendo?»", value = resumenPerfiles) {
+				alcance.launch {
+					val r = LiveTvCatalog.of(context).cargarPerfiles()
+					val recibida = r.lista
+					perfiles = recibida
+					resumenPerfiles = if (recibida != null) {
+						"${recibida.perfiles.size} perfiles"
+					} else {
+						"${r.acceso.name.lowercase()} (${r.codigo ?: "sin respuesta"})"
+					}
+					if (recibida == null) {
+						Toast.makeText(context, resumenPerfiles, Toast.LENGTH_LONG).show()
+					}
+				}
+			}
+		}
 
 		item { Header("Diagnóstico") }
 		item {

@@ -23,6 +23,8 @@ import org.jellyfin.livetv.config.ConfigRepository
 import org.jellyfin.livetv.config.OperatorMessage
 import org.jellyfin.livetv.config.EpgPointer
 import org.jellyfin.livetv.config.ServiceUrl
+import org.jellyfin.livetv.perfiles.PerfilesRepository
+import org.jellyfin.livetv.perfiles.ResultadoDePerfiles
 import org.jellyfin.livetv.epg.EpgRepository
 import org.jellyfin.livetv.epg.Guia
 import org.jellyfin.livetv.diagnostics.DevOptions
@@ -98,6 +100,7 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 
 	private val repository = ConfigRepository(context)
 	private val epgRepository = EpgRepository(context)
+	private val perfiles = PerfilesRepository(context)
 	private val registro = RegistryRepository(context).apply {
 		appVersion = BuildConfig.VERSION_NAME
 	}
@@ -119,6 +122,23 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 	 * En los dos casos el servidor sirve la lista común, que es la fila del
 	 * contrato que sostiene a la `rc.8` y a las 1.0.0 de Roku y Samsung.
 	 */
+	/**
+	 * Pide la lista de perfiles del contrato (`PERFILES_SCHEMA.md` §3).
+	 *
+	 * Vive aquí y no en la pantalla por una razón concreta: **reusa la misma
+	 * `cabeceraDeAutorizacion` que el `config.json`**, que es la que Edgar validó
+	 * en pantalla el 21-dic con el PR #9. Construirla otra vez en otro sitio es
+	 * exactamente cómo el nombre del cliente acabó mal en tres archivos durante un
+	 * mes.
+	 *
+	 * No cambia nada por sí sola: hoy sólo la llama el menú de desarrollador.
+	 */
+	suspend fun cargarPerfiles(): ResultadoDePerfiles =
+		perfiles.cargar(
+			direccionJellyfin = servidores.currentServer.value?.address,
+			cabecera = cabeceraDeAutorizacion(),
+		)
+
 	private fun cabeceraDeAutorizacion(): String? {
 		if (!dev.authorizationEnabled) return null
 		val sesion = sesiones.currentSession.value ?: return null

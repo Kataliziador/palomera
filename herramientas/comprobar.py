@@ -42,6 +42,10 @@ ROJO, VERDE, GRIS, FIN = "\033[31m", "\033[32m", "\033[90m", "\033[0m"
 PERMITIDO = [
 	# La puerta de la interfaz táctil: es la APK única (CLAUDE.md §4.7).
 	"app/src/main/java/org/jellyfin/androidtv/ui/tactil/",
+	# La pantalla «¿Quién está viendo?» (21-dic, §4.7). No va en ui/livetv/
+	# porque un perfil cambia también películas y series; el lector del
+	# contrato vive en livetv/perfiles/ y esto es sólo pantalla.
+	"app/src/main/java/org/jellyfin/androidtv/ui/perfiles/",
 	# archivos de compilación
 	r"^\.gitignore$",
 	r"^settings\.gradle\.kts$",

@@ -569,6 +569,35 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      porque contradicen** algo validado en pantalla: el generador no los emite
      hasta que Edgar decida. Encender los generadores es trabajo de la fase 5 y
      **exige validación en pantalla**, porque cambia lo que se ve;
+   - **los perfiles del contrato** — `app/.../ui/perfiles/` **(añadido el
+     21-dic)**, y es la segunda vez que esta lista admite una pantalla entera
+     en vez de un enganche. La pantalla «¿Quién está viendo?», con la que un
+     contrato de varios perfiles elige cuál usa esta tele
+     (`PERFILES_SCHEMA.md`).
+
+     **Por qué no vive en `ui/livetv/`, que ya es territorio permitido:**
+     porque no es interfaz de TV en vivo. Un perfil decide también qué
+     bibliotecas de **películas y series** se ven, y entrar a otro pasa por
+     Quick Connect y por el `DeviceId` (§4 y §5 de ese documento). Meterla en
+     la carpeta de TV en vivo para que la comprobación a) pasara habría sido
+     **etiquetarla mal para esquivar la regla**, que es justo lo que el
+     invariante de §4 no es: «no es "no toques estos archivos", es "no cambies
+     ese comportamiento"». Un archivo colocado donde no va no cambia lo que
+     hace; cambia lo que la siguiente persona cree que hace.
+
+     **El lector del contrato no está aquí: está en `livetv/perfiles/`**, con
+     sus pruebas, y es deliberado. Las reglas de qué se descarta y qué tira la
+     respuesta entera son lógica pura, se ejercitan sin panel y sin tele, y son
+     **las mismas que leen Roku y las smart TV**. Aquí arriba queda sólo lo que
+     de verdad es pantalla.
+
+     **Qué exige, y no es negociable:** cambia el camino de entrada que
+     comparten el VOD y los canales, así que vale lo mismo que para la puerta
+     de la sesión — **Edgar valida en pantalla que entrar y ver una película
+     siguen comportándose igual**, no sólo que la pantalla nueva se vea bien.
+     Mientras no lo valide, la pantalla vive **detrás de un interruptor del
+     menú de desarrollador apagado de fábrica**, así que una caja de abonado se
+     comporta exactamente como antes;
    - **utilería fuera de la app** — `herramientas/`, `headend/` y `.claude/`,
      que no se compilan ni viajan en el APK. `.claude/` son las skills y
      agentes del repositorio **(añadido el 10-oct)**: viven aquí y no en la
