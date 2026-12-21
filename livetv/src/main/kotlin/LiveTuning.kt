@@ -114,10 +114,18 @@ object LiveTuning {
 	 * —el canal con más pistas— y cada ▲▼ dentro de él reinicia la cuenta, así
 	 * que el riesgo está en el primer vistazo, no en el recorrido.
 	 *
-	 * De fábrica va apagado: 6 s es lo que Edgar validó en pantalla, y un
-	 * segundo menos sin mirarlo sería cambiar lo validado a ciegas.
+	 * **Validado en pantalla por Edgar el 21-dic y puesto de fábrica ese
+	 * mismo día.** Probó en la Skyworth el caso peor —el menú de audio
+	 * abierto, sin tocar el mando— y sus palabras fueron «5 s alcanza». Nació
+	 * apagado en el mismo PR, porque 6 s era lo validado hasta entonces y un
+	 * segundo menos sin mirarlo habría sido cambiar a ciegas.
+	 *
+	 * **El interruptor se queda aunque ya no haga falta encenderlo**, igual
+	 * que el del tunneled: apagarlo devuelve una caja a 6 s sin recompilar, y
+	 * eso vale el día que un modelo enseñe algo que esta caja no enseña. Es
+	 * una caja, una persona y una sentada — todo lo que hay (`CLAUDE.md` §9).
 	 */
-	const val BARRA_CORTA_DEFAULT = false
+	const val BARRA_CORTA_DEFAULT = true
 
 	/**
 	 * La fracción de lo que queda hasta el directo que hay que tener en el

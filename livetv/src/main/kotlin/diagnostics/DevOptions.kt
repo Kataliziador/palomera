@@ -686,7 +686,7 @@ class DevOptions(context: Context) {
 		if (abrAfinadoEnabled != LiveTuning.ABR_AFINADO_DEFAULT) add("abr afinado")
 		if (authorizationEnabled != LiveTuning.AUTHORIZATION_DEFAULT) add("authorization")
 		if (cmafPreferidoEnabled != LiveTuning.CMAF_PREFERIDO_DEFAULT) add("cmaf")
-		if (barraCortaEnabled != LiveTuning.BARRA_CORTA_DEFAULT) add("barra 5s")
+		if (barraCortaEnabled != LiveTuning.BARRA_CORTA_DEFAULT) add("barra=6s")
 		if (registryUrlOverride != null) add("registro=manual")
 		if (simularDenegacion > 0) add("FINGE DENEGADO=$simularDenegacion")
 		if (simularSuspension > 0) add("FINGE SUSPENDIDO=$simularSuspension")

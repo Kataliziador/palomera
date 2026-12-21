@@ -539,10 +539,12 @@ private fun LivePlayer(channelId: String?, alSalir: () -> Unit) {
 	// se oculta sola y deja limpia la imagen del canal. Quien está leyendo el
 	// menú no la pierde: cada ▲▼ dentro de él cuenta como pulsación y reinicia
 	// los seis segundos.
-	// Cuánto dura es Modo A y va detrás de `barraCortaEnabled`, apagado de
-	// fábrica: 6 s es lo que Edgar validó en pantalla y 5 es lo que acordaron
-	// las cuatro apps (`diseno/tokens.json`). `revision` está en la clave
-	// porque el interruptor tiene que notarse sin reiniciar la app.
+	// Cuánto dura es Modo A y va detrás de `barraCortaEnabled`, **encendido de
+	// fábrica desde el 21-dic**: 5 s es el valor acordado para las cuatro apps
+	// (`diseno/tokens.json`) y lo que Edgar validó en pantalla con el menú de
+	// audio abierto. Apagarlo devuelve esta caja a los 6 s de antes, sin
+	// recompilar. `revision` está en la clave porque el interruptor tiene que
+	// notarse sin reiniciar la app.
 	val duraBarraMs = remember(revision) {
 		if (dev.barraCortaEnabled) CHANNEL_BAR_VISIBLE_CORTA_MS else CHANNEL_BAR_VISIBLE_MS
 	}
