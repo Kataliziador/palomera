@@ -214,9 +214,12 @@ con el paquete, no abonado por abonado: todos los contratos de un plan con
 adultos lo tienen, y ninguno de un plan sin adultos.
 
 **Origen de este dato, porque no es el mismo que el del resto:** llegó
-**relatado por la sesión del panel el 21-dic** como decidido por Edgar el
-20-dic. El documento de la propuesta, en su revisión del 21-dic, todavía lo
-lista entre lo que queda por decidir. Si resultara ser por contrato, el campo no
+**relatado por la sesión del panel el 21-dic**, que lo sitúa en el canal el
+**20-dic a las 23:24 UTC**. No se pudo verificar desde aquí —lo que llegó fue el
+relato, no el mensaje—, y el documento de la propuesta, en su revisión del
+21-dic, todavía lo lista entre lo que queda por decidir. La fecha se escribe
+para que comprobarlo sea mirar un sitio concreto y no reconstruir una
+conversación. Si resultara ser por contrato, el campo no
 cambia —el panel sigue mandando un booleano por contrato (§3)— y lo único que
 cambia es dónde lo edita el operador.
 
