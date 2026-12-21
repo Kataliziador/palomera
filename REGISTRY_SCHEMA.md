@@ -186,6 +186,134 @@ Seguridad de los datos de Play. Es la capa de **diagnóstico técnico** de
 autorización eterna: basta un fallo del registro para que una caja quede
 autorizada para siempre sin que nadie pueda retirarlo.
 
+### La marca, versión 2: más ranuras, mismo contrato
+
+**Acordado el 2026-12-21 (fase 3 de perfiles).** La marca de arriba —tres
+ranuras— sigue siendo válida y **no se toca**: un registro que mande solo
+`displayName`, `accent` y `logoUrl` funciona exactamente igual que hoy, y una
+app que solo entienda esas tres ignora el resto. Todo lo que sigue **se suma**.
+
+```json
+"brand": {
+  "version": 2,
+  "displayName": "RedTV",
+  "accent": "#E8A33D",
+  "logoUrl": "https://<registro>/marca/redtv-abc123.png",
+  "fondo": "neutro",
+  "accent2": "#4F9CD6",
+  "logoAperturaUrl": "https://<registro>/marca/redtv-apertura-def456.png",
+  "animacion": "aparecer",
+  "soporte": { "telefono": "+52 55 1234 5678", "whatsapp": "+52 55 1234 5678" }
+}
+```
+
+| Ranura | Tipo | Estado | Si falta |
+|---|---|---|---|
+| `version` | entero | **acordado** | se asume 1: solo las tres de siempre |
+| `fondo` | texto del catálogo | **acordado** | `neutro` (#101010) |
+| `accent2` | texto `#RRGGBB` | **acordado** | no se usa un segundo acento |
+| `logoAperturaUrl` | texto | **acordado** | la apertura usa `displayName` |
+| `animacion` | texto del catálogo | **acordado** | `ninguna` |
+| `soporte` | objeto | **acordado** | las pantallas de servicio no dan teléfono |
+
+#### Los dos catálogos son cerrados, y por eso existen
+
+`fondo` y `animacion` **no son valores libres**: son nombres de un catálogo que
+la app ya trae. Es `CLAUDE.md` regla 13 otra vez —el servidor **elige entre** lo
+que el APK sabe hacer, nunca entrega capacidades— y aquí tiene una razón
+concreta además de la regla.
+
+| `fondo` | qué es |
+|---|---|
+| `neutro` | `#101010`, el de hoy |
+| `noche` | azul muy oscuro |
+| `vino` | granate muy oscuro |
+| `bosque` | verde muy oscuro |
+
+**Solo fondos oscuros, y solo probados contra todas las pantallas.** Un fondo
+claro rompería los tres grises de texto, que están medidos contra estos
+(`diseno/tokens.json`). Un ISP que mande un `fondo` que la app no conoce recibe
+el neutro, y se registra.
+
+| `animacion` | qué hace |
+|---|---|
+| `ninguna` | el logo aparece y ya |
+| `aparecer` | funde desde negro |
+| `acercar` | entra creciendo |
+| `deslizar` | entra desde un lado |
+| `pulso` | un latido y se queda |
+
+**Las programa cada app con el logo y los colores del ISP.** Nunca es un vídeo
+ni una animación libre: un vídeo por ISP pesa, tarda y en un Roku Express o una
+Samsung vieja puede trabar el arranque, que es el peor sitio donde trabar nada.
+Un vídeo corto queda como opción posterior para el ISP que lo pida, con techo de
+tamaño y salto.
+
+**Techo de 2,5 s y cualquier tecla la salta** (`diseno/tokens.json`,
+`tiempo.aperturaMax`). La marca de un ISP no puede alargar el arranque de la
+caja de su abonado.
+
+#### El logo de apertura tiene límites, y son duros
+
+| | |
+|---|---|
+| tamaño | **1280×720** como máximo |
+| peso | **512 KB** como máximo |
+| formato | PNG con transparencia |
+
+Son los mismos criterios que el logo de la barra (256 KB, 28 dp de alto), por la
+misma razón: la caja lo descarga por la red del ISP y lo guarda. Un archivo que
+pase el límite **se descarta y se registra**; la apertura cae al nombre.
+
+**Nombres inmutables, con hash.** La app cachea por URL y no invalida, igual que
+con los logos de canal (`CONFIG_SCHEMA.md` §4): reemplazar un archivo
+conservando el nombre deja a las cajas enseñando el viejo durante días. Por eso
+el ejemplo lleva `redtv-abc123.png` y no `redtv.png`.
+
+#### `accent2` pasa el mismo control de contraste
+
+**3:1 contra el fondo de la sección**, medido al cargar, igual que `accent`
+(`CONFIG_SCHEMA.md` §6). Y se mide contra el `fondo` **que ese ISP eligió**, no
+contra el neutro: un azul que se lee sobre `#101010` puede desaparecer sobre
+`noche`.
+
+Un `accent2` que no llegue **se descarta solo**; el resto de la marca se
+conserva. Es para detalles pequeños, así que perderlo no deja nada sin pintar.
+
+#### `soporte` se enseña donde el abonado está atascado
+
+En las pantallas de **servicio suspendido** y **sin conexión**, que son
+exactamente aquellas en las que hoy el abonado no tiene a quién llamar. También
+es a donde `PERFILES_SCHEMA.md` §6 manda a quien olvidó su PIN, porque
+restablecerlo solo puede hacerlo el ISP.
+
+Texto y nada más: un teléfono y un WhatsApp. **No es un enlace que la app abra**
+—eso sería comportamiento, no dato— y se recorta en silencio si no cabe.
+
+#### La marca se guarda, y por eso la primera pantalla no parpadea
+
+**Es `CLAUDE.md` §8 llevado a su consecuencia:** la marca neutra es lo que ve
+quien arranca sin red, y eso no es un caso raro.
+
+1. Al arrancar, la app enseña la apertura con **la marca guardada de la última
+   vez**, sin esperar a la red.
+2. En segundo plano pregunta al registro si cambió —de ahí `version` en la
+   marca— y se descarga lo nuevo **para el siguiente arranque**.
+3. En la primera instalación, o si esa caja nunca vio la marca de su site, la
+   apertura es **la neutra de Palomera**.
+
+La marca se indexa **por host**, como la autorización (`CLAUDE.md` §6): una caja
+que cambia de site no hereda la marca del anterior.
+
+#### Lo que no cambia por ISP, y no es negociable
+
+El **nombre y el icono de la tienda**, el del menú de la tele, y **la pantalla
+de carga del sistema** —la que la tele enseña antes de que la app arranque—.
+Son estáticos por construcción: cambiarlos exige publicar una app aparte para
+ese ISP, que es justo lo que `CLAUDE.md` §8 descartó. Una app con marca propia
+en la tienda podría ofrecerse después como servicio aparte para un ISP grande,
+y sería **otra ficha**, con su firma y su revisión.
+
 ### Denegar
 
 ```json

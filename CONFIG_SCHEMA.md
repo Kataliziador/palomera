@@ -300,6 +300,7 @@ revés, que también tiene que cumplirse.
 | `message` | objeto | **implementado** | no |
 | `defaultChannel` | texto | **implementado** | no |
 | `extras` | lista | **implementado** | no |
+| `capacidades` | objeto | **acordado** | no |
 
 **Si falta `version`, el documento se rechaza entero** y la app se queda con su
 caché. Es el único campo de la raíz cuya ausencia es fatal, junto con no tener
@@ -454,6 +455,7 @@ al reorganizar el lineup, o los favoritos del abonado apuntarán a otra cosa.
 | `aliases` | lista de texto | **implementado** | solo se busca por el nombre |
 | `unavailable` | booleano | **implementado** | el canal se trata como normal |
 | `unavailableMessage` | texto | **implementado** | mensaje genérico |
+| `audiencia` | texto | **acordado** | `general` |
 | `rating` | texto | **interpretado** | — |
 | `backupUrl` | texto | **interpretado** | — |
 
@@ -581,6 +583,79 @@ Cómo busca, para que los alias se escriban sabiendo qué hacen:
 motor con validación en pantalla. Están en el contrato porque el sitio natural
 de ese dato es el `config.json`, y meterlos después obligaría a volver a pasar
 por todos los sites.
+
+### `audiencia` — para quién es el canal
+
+**Acordado el 2026-12-21 (fase 3 de perfiles), decidido por Edgar el 20-dic.**
+Un campo por canal, con tres valores y nada más:
+
+| valor | quién lo ve |
+|---|---|
+| `infantil` | todos, **y es lo único que ve un perfil infantil** |
+| `general` | todos. **Es el valor por defecto** |
+| `adultos` | solo un perfil con la sección de adultos desbloqueada |
+
+**Lo pone el panel en su grilla**, da igual por dónde llegue el canal: satélite,
+Kabecera o Flussonic. Un valor que la app no reconozca se trata como `general` y
+se registra — nunca como `adultos`, porque equivocarse hacia el lado restrictivo
+esconde un canal y equivocarse hacia el otro lo enseña a un niño.
+
+#### Quién filtra depende de la cabecera, y no es un detalle
+
+| `Authorization` | quién quita los canales |
+|---|---|
+| **encendida** | **el servicio de canales**: no viajan en el documento |
+| apagada | **la app**, con los perfiles que conozca |
+
+**Con la cabecera encendida es el único filtro que protege de verdad.** Un canal
+que no viaja no se puede ver ni por búsqueda, ni por el último canal guardado,
+ni tecleando su número. Con ella apagada, el filtro de la app es todo lo que
+hay, y vale lo que vale: un fallo de la app lo deja al descubierto.
+
+#### Y el servicio no manda adultos a quien no sabe lo que son
+
+**Aprobado por Edgar el 20-dic**, y es la regla que hace esto seguro de
+desplegar: el servicio de canales **omite los canales `adultos`** cuando la app
+que pregunta **no declara que entiende `audiencia`**.
+
+#### Y cómo lo declara: un parámetro en la petición
+
+```
+GET /config.json?entiende=audiencia
+```
+
+Lista separada por comas, para que quepa lo siguiente sin inventar otro
+mecanismo. **Lo que no esté, no se entiende.**
+
+**Corregido el 21-dic con las revisiones de Roku y Samsung**, y era el hueco más
+grave de esta fase: este documento decía «declara que entiende» sin decir **cómo**,
+y `INTEGRACION_CANALES.md` resolvía que por el `Client` y la `Version` de la
+cabecera. **Eso no funciona, y Samsung lo demostró con su propio código:** su app
+manda `Client="Palomera"` y `Version="3.1.1"`, que es **la versión de Moonfin**,
+no la suya. Una lista de «apps que saben» indexada por ese número habría dado
+permiso a quien no lo tiene.
+
+**Por qué un parámetro y no una cabecera:** la lista común se sirve sin
+`Authorization` y es cacheable, así que dos respuestas distintas —con y sin
+canales de adultos— **no pueden compartir entrada de caché**. Un parámetro cambia
+la URL, y con ella la clave de caché en todos los eslabones: el proxy del site,
+cualquier intermediario y la caché de la propia app, que indexa por URL (§4,
+`logoUrl`). Con una cabecera haría falta un `Vary` correcto en todos ellos, y
+basta que uno se equivoque para servirle canales de adultos a una caja que no
+los pidió.
+
+**Y lo restrictivo sigue siendo el valor por defecto:** sin el parámetro, no se
+mandan. Las versiones ya publicadas no lo mandan y por tanto están cubiertas sin
+tocar nada, que es justo lo que se buscaba.
+
+Sin esa regla, el despliegue tendría un agujero garantizado: las versiones ya
+publicadas —la `rc.8` de Android TV y las `1.0.0` de Roku y Samsung— no saben
+nada de audiencias, así que un site que marcara sus canales de adultos se los
+serviría **sin ningún PIN delante** a cada caja que no se haya actualizado. Y
+ésas son casi todas, durante meses.
+
+Es la misma asimetría que gobierna la cabecera (§1): lo que ya está en campo
+sigue viendo lo de siempre, y lo nuevo solo llega a quien sabe pedirlo.
 
 ### Lo que necesita el motor
 
@@ -919,6 +994,13 @@ de la guía. No repinta la app entera: el VOD conserva el tema de siempre
 tema, una hoja de estilos ni una disposición: el servicio **elige entre** lo que
 la APK ya sabe hacer, nunca entrega capacidades nuevas (regla 13).
 
+**Y desde el 2026-12-21 el registro lleva más ranuras que esto.** La marca v2
+—fondo, segundo acento, logo de apertura, animación y contacto de soporte— vive
+en `REGISTRY_SCHEMA.md` §3, no aquí. El orden que manda es el de `CLAUDE.md`
+§8: **registro, luego site, luego la marca neutra**. Un site puede seguir
+mandando estas tres ranuras y no necesita saber nada de las nuevas; si el
+registro trae marca, la suya gana.
+
 **El contraste se valida al cargar.** Se exige **3:1 contra el negro de la
 sección** —el umbral de WCAG para texto grande y elementos de interfaz, que es
 lo que el acento va a ser—. Un color que no llegue cae al neutro y se registra
@@ -1008,7 +1090,72 @@ pero solo si alguien lo tocó. Un valor sin tocar no es una opinión.
 
 ---
 
-## 8. Resumen para quien escribe el generador
+## 8. `capacidades` — qué sabe hacer este site
+
+**Acordado el 2026-12-21 (fase 3 de perfiles).** Cada ISP actualiza su stack
+cuando le toca, así que una app nueva se va a encontrar sites viejos y al revés.
+En lugar de que la app lo adivine probando, **el site lo dice**:
+
+```json
+"capacidades": {
+  "perfiles": 1,
+  "marca": 2,
+  "audiencia": true,
+  "jellyfin": "12.4.0"
+}
+```
+
+| Campo | Tipo | Estado | Si falta |
+|---|---|---|---|
+| `perfiles` | entero | **acordado** | **no hay perfiles**: la app no enseña el selector |
+| `marca` | entero | **acordado** | **1**: solo las tres ranuras de siempre |
+| `audiencia` | booleano | **acordado** | **`false`** |
+| `jellyfin` | texto | **acordado** | no se comprueba |
+
+**Todos los valores por defecto son el comportamiento de hoy.** Un site que no
+publique nada de esto se comporta exactamente como se comporta ahora, que es lo
+que hace que este campo se pueda añadir sin romper nada.
+
+### Qué hace la app con cada uno
+
+- **`perfiles` ausente o 0** → la app **esconde los perfiles enteros**: una sola
+  cuenta, sin selector, como hoy. No enseña un menú que no lleva a ningún sitio,
+  que es el fallo que este campo evita.
+- **`marca`** → cuántas ranuras entiende el site. No cambia lo que la app pide
+  al registro (`REGISTRY_SCHEMA.md` §3); sirve para el `brand` del propio
+  `config.json` (§6).
+- **`audiencia`** → si el site sabe clasificar sus canales. **La app no lo usa
+  para decidir si filtra**: eso lo decide la cabecera (§4). Sirve para saber que
+  un site sin audiencias no tiene canales de adultos que esconder.
+- **`jellyfin`** → la versión del Jellyfin del site, para el diagnóstico.
+  **Tal cual la devuelve `/System/Info/Public`**, sin normalizar. Las dos
+  numeraciones conviven: **medido el 21-dic**, la oficina devuelve `12.0.0` y el
+  site que prueba Roku es un `10.11.11`. «12.4» de este documento es literal, no
+  una forma corta de 10.12.4 — lo preguntó la revisión de Roku, y leído sin esta
+  nota el campo se compara mal.
+
+### Jellyfin 12.4 es el mínimo, y ya hacía falta
+
+**Medido el 21-dic por la sesión del panel**, en servidores vacíos y aparte: en
+Jellyfin **12.0** el arranque de la app crece con el número de usuarios del
+**servidor entero**, no del que pregunta —0,9 s con 3 usuarios, 13 s con 1 000,
+67 s con 5 000—. La causa está **leída del código**: al armar el menú, 12.0
+carga a todos los usuarios de la base para comprobar si el que pregunta tiene TV
+en vivo. Desde **12.1** mira solo a ese usuario, y en **12.4** con 5 000
+usuarios el arranque vuelve a **0,23 s**.
+
+**Esto no lo trae el perfil: ya pasa hoy.** Con un usuario por contrato, un ISP
+de 1 000 abonados en 12.0 abre la app en unos 13 s. Así que la plantilla de
+instalación de los sites fija **12.4 o más nuevo**, y los sites en 12.0 o en
+10.x se actualizan **antes** de encender perfiles.
+
+El detalle completo, con las dos reglas que lo acompañan —el panel no pide nunca
+la lista completa de usuarios, y los escaneos de biblioteca van de noche— está
+en `PERFILES_SCHEMA.md` §10.
+
+---
+
+## 9. Resumen para quien escribe el generador
 
 Lo mínimo para que un site funcione completo:
 

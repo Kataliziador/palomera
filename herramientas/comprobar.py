@@ -143,6 +143,9 @@ PERMITIDO = [
 	# 08-nov). Comparte `:livetv` por ruta de Gradle, no por copia.
 	r"^movil/",
 	# utilería fuera de la app
+	# la fuente de diseño de las cuatro apps (21-dic, §4.7): no se compila ni
+	# viaja en el APK; de ella se generan los tokens de cada plataforma
+	r"^diseno/",
 	r"^herramientas/",
 	r"^headend/",
 	r"^\.claude/",
