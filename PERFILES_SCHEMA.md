@@ -209,8 +209,16 @@ Lo decide el **plan o el contrato**, no el abonado: es lo que el ISP vendió. Si
 está en `false`, esa biblioteca **nunca** se habilita para ningún perfil del
 contrato y la opción no aparece en ninguna pantalla de ninguna app.
 
-Queda por decidir si va por plan o por contrato (§11); el contrato sirve para
-las dos, porque en los dos casos el panel manda un booleano por contrato.
+**Va por plan**, y así lo escribe el panel. Eso significa que el ISP lo vende
+con el paquete, no abonado por abonado: todos los contratos de un plan con
+adultos lo tienen, y ninguno de un plan sin adultos.
+
+**Origen de este dato, porque no es el mismo que el del resto:** llegó
+**relatado por la sesión del panel el 21-dic** como decidido por Edgar el
+20-dic. El documento de la propuesta, en su revisión del 21-dic, todavía lo
+lista entre lo que queda por decidir. Si resultara ser por contrato, el campo no
+cambia —el panel sigue mandando un booleano por contrato (§3)— y lo único que
+cambia es dónde lo edita el operador.
 
 ---
 
@@ -532,7 +540,7 @@ No se escribe como si estuviera cerrado, porque no lo está:
 
 | pendiente | de quién |
 |---|---|
-| si `adultosIncluidos` va por **plan** o por **contrato** | Edgar |
+| confirmar que `adultosIncluidos` va por **plan** — escrito así en §3, pero llegó relatado, no de palabras suyas | Edgar |
 | cómo se cobran los perfiles | Edgar |
 | si Kabecera cuenta teles por usuario y hay que pasarlo a contrato | **sin confirmar**: nadie preguntó a Kabecera |
 
