@@ -100,6 +100,34 @@ object LiveTuning {
 	const val CMAF_PREFERIDO_DEFAULT = false
 
 	/**
+	 * Que la barra del canal se esconda a los **5 s** en vez de a los 6.
+	 *
+	 * Es el valor que acordaron las cuatro apps en `diseno/tokens.json`
+	 * (`tiempo.barraVisible`), y hoy las tres que existen usan 6 s: Android TV
+	 * aquí, Roku en `BARRA_CANAL_VISIBLE_S` y Samsung en `sintonia.js` —ésta
+	 * con 10 s cuando hay controles abiertos—. El token fija el acuerdo; este
+	 * interruptor es lo que permite mirarlo en una tele antes de cambiarlo.
+	 *
+	 * **Es Modo A aunque sea un número**, y lo que hay que juzgar en pantalla
+	 * no es si la barra se va antes: es si **da tiempo a leer el menú de audio
+	 * con tres idiomas** sin que se esconda encima. Ese menú es el caso peor
+	 * —el canal con más pistas— y cada ▲▼ dentro de él reinicia la cuenta, así
+	 * que el riesgo está en el primer vistazo, no en el recorrido.
+	 *
+	 * **Validado en pantalla por Edgar el 21-dic y puesto de fábrica ese
+	 * mismo día.** Probó en la Skyworth el caso peor —el menú de audio
+	 * abierto, sin tocar el mando— y sus palabras fueron «5 s alcanza». Nació
+	 * apagado en el mismo PR, porque 6 s era lo validado hasta entonces y un
+	 * segundo menos sin mirarlo habría sido cambiar a ciegas.
+	 *
+	 * **El interruptor se queda aunque ya no haga falta encenderlo**, igual
+	 * que el del tunneled: apagarlo devuelve una caja a 6 s sin recompilar, y
+	 * eso vale el día que un modelo enseñe algo que esta caja no enseña. Es
+	 * una caja, una persona y una sentada — todo lo que hay (`CLAUDE.md` §9).
+	 */
+	const val BARRA_CORTA_DEFAULT = true
+
+	/**
 	 * La fracción de lo que queda hasta el directo que hay que tener en el
 	 * buffer para **subir** de calidad. De fábrica 0,75.
 	 *
