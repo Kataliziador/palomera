@@ -173,6 +173,42 @@ DICEN_JELLYFIN = {
 # Lo mismo para los literales del código. Los dos que hay son valores de
 # diagnóstico —un `motivo` y una `procedencia` del latido—, no texto de
 # pantalla, y nombran el servidor del que sale el host.
+# **Y la minúscula tenía su propia rendija**, abierta a propósito y más ancha
+# de la cuenta. El barrido de abajo sólo mira `Jellyfin` con mayúscula, y su
+# motivo escrito era que «en minúscula es el paquete, el `namespace` y las URLs
+# del upstream, que §8 no toca». Eso vale para `org.jellyfin.androidtv`, que
+# lleva **puntos** — pero no para `jellyfin-androidtv`, que lleva **guion** y no
+# es un paquete: es el nombre del proyecto del que salió este fork.
+#
+# Encontrado el 21-dic leyendo el registro de un arranque, no por esta
+# herramienta: la app le pide al Jellyfin del ISP
+# `GET /DisplayPreferences/livetv?client=jellyfin-androidtv`. O sea **la app
+# llamándose jellyfin-androidtv al servidor del ISP**, que es lo que §8
+# prohíbe, y un cuarto sitio además de los tres que se arreglaron el 27-oct.
+# Las nueve comprobaciones salían en verde con eso dentro.
+#
+# El guion es lo que hace el barrido posible sin ahogarse en falsos positivos:
+# distingue el nombre del proyecto del paquete y del `namespace`, que son los
+# que aparecen dos mil veces.
+NOMBRE_EN_MINUSCULA = {
+	'jellyfin-androidtv ${BuildConfig.VERSION_NAME} ${BuildConfig.BUILD_TYPE}': (
+		"about.kt: el identificador técnico del fork en la fila de versión. "
+		"Decidido y escrito ahí: es lo que hace falta para diagnosticar y lo "
+		"que la GPL-2.0 exige reconocer"
+	),
+	'Derivada de jellyfin-androidtv, bajo GPL-2.0. Incluye libVLC de VideoLAN, bajo LGPL-2.1. Código fuente: %1$s y videolan.org': (
+		"livetv_legal_licenses: nombra el proyecto del que deriva, que es "
+		"justo lo que §8 manda decir. No es la app llamándose así"
+	),
+	"jellyfin-androidtv": (
+		"DisplayPreferencesStore.kt: **esto sí es el defecto**, y está aquí "
+		"anotado y no arreglado — pendiente 87. Ese texto no es una etiqueta: "
+		"es parte de la clave con la que el servidor guarda las preferencias, "
+		"así que cambiarlo no las renombra, las deja huérfanas, y eso incluye "
+		"las del VOD. Archivo fuera de §4.7 y en camino compartido"
+	),
+}
+
 LITERALES_JELLYFIN = {
 	"sin host de Jellyfin que consultar": "motivo de diagnóstico, no se pinta",
 	"derivada de Jellyfin": "procedencia de la URL en el latido",
@@ -505,11 +541,19 @@ def nadie_mas_se_llama_jellyfin(inf: Informe) -> None:
 	)
 	culpables = []
 	literales = 0
+	minusculas = 0
 	for ruta in fuentes:
-		for literal in re.findall(r'"([^"\n]*Jellyfin[^"\n]*)"', ruta.read_text(errors="ignore")):
+		texto = ruta.read_text(errors="ignore")
+		for literal in re.findall(r'"([^"\n]*Jellyfin[^"\n]*)"', texto):
 			literales += 1
 			if literal not in LITERALES_JELLYFIN:
 				culpables.append(f'{ruta.relative_to(RAIZ)}: "{literal}"')
+		# El guion, no el punto: `jellyfin-androidtv` es el nombre del proyecto;
+		# `org.jellyfin.androidtv` es el paquete y no se toca (§8).
+		for literal in re.findall(r'"([^"\n]*jellyfin-androidtv[^"\n]*)"', texto):
+			minusculas += 1
+			if literal not in NOMBRE_EN_MINUSCULA:
+				culpables.append(f'{ruta.relative_to(RAIZ)}: "{literal}" (en minúscula)')
 
 	usos = "\n".join(
 		p.read_text(errors="ignore")
@@ -527,13 +571,20 @@ def nadie_mas_se_llama_jellyfin(inf: Informe) -> None:
 		if nodo.tag != "string" or not nodo.get("name"):
 			continue
 		clave = nodo.get("name")
-		if "Jellyfin" not in "".join(nodo.itertext()):
+		texto = "".join(nodo.itertext())
+		mayuscula = "Jellyfin" in texto
+		minuscula = "jellyfin-androidtv" in texto
+		if not mayuscula and not minuscula:
 			continue
 		if f"R.string.{clave}" not in usos and f"@string/{clave}" not in usos:
 			continue  # huérfana: nadie la pinta
 		vivas += 1
-		if clave not in DICEN_JELLYFIN:
+		if mayuscula and clave not in DICEN_JELLYFIN:
 			culpables.append(f"values/strings.xml: {clave}")
+		if minuscula:
+			minusculas += 1
+			if texto not in NOMBRE_EN_MINUSCULA:
+				culpables.append(f"values/strings.xml: {clave} (en minúscula)")
 
 	if culpables:
 		inf.mal(
@@ -547,7 +598,8 @@ def nadie_mas_se_llama_jellyfin(inf: Informe) -> None:
 	else:
 		inf.bien(
 			f"g) los {literales} literales y las {vivas} cadenas vivas que dicen "
-			f"Jellyfin hablan del servidor del ISP"
+			f"Jellyfin hablan del servidor del ISP, y los {minusculas} "
+			f"«jellyfin-androidtv» tienen motivo escrito"
 		)
 
 
