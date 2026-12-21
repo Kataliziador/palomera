@@ -247,6 +247,14 @@ autorice para el perfil elegido.
 | `perfil` | **sí** | a cuál se entra |
 | `pin` | solo si el perfil `tienePin` | se valida contra el hash del panel |
 | `deviceId` | **sí** | el `DeviceId` con el que la app hablará como ese perfil (§5) |
+
+**Y ese mismo `DeviceId` va en `QuickConnect/Initiate`, no sólo después.**
+Jellyfin liga el token al `DeviceId` de la cabecera con la que se **recoge**, así
+que iniciar con el id de la caja y recoger con el del perfil reproduce la
+expulsión doble que se midió el 20-dic. Las tres llamadas —iniciar, preguntar y
+recoger— van con el `DeviceId` del perfil al que se entra. **Lo encontró la
+revisión de Roku del 21-dic**, y es el tipo de detalle que, sin escribirlo,
+cada app resuelve distinto.
 | `caja` | **sí** | con qué se cuentan las teles (§5) |
 
 El panel, en este orden:
@@ -263,6 +271,13 @@ El panel, en este orden:
 La app entonces recoge su token nuevo de Jellyfin y **cierra la sesión
 anterior** (`POST /Sessions/Logout`) **antes** de olvidar el token viejo —
 después ya no habría con qué autenticar la llamada.
+
+**Si ese cierre falla, se sigue adelante igual.** Por red, o con un 401 porque el
+token viejo ya venció: se registra y se entra al perfil nuevo. **No se reintenta
+en bucle y nunca se retiene al abonado** — es la misma regla que ya rige en
+Android TV desde el 09-nov (`LiberadorDeTele`): una caja que no deja cambiar de
+perfil no la desbloquea nadie, y una sesión huérfana la limpia el panel en su
+revisión (§5). Lo pidieron las revisiones de Roku y de Samsung del 21-dic.
 
 ### Por qué así, y no con una contraseña
 
@@ -312,11 +327,27 @@ Si los `DeviceId` son distintos por perfil, contarlos daría **5 teles para una
 sola caja**. Por eso el campo `caja` de §4 existe: es el identificador del
 aparato, uno por caja y común a todos sus perfiles.
 
+#### Qué es `caja`, exactamente
+
+**Un identificador opaco y estable por instalación.** Ni el número de serie, ni
+el DUID en claro, ni nada que identifique el aparato fuera de este contrato.
+
+Y lleva una consecuencia que hay que decir porque no se puede evitar: **al
+reinstalar la app, `caja` cambia**. En Roku el identificador de canal cambia si
+se reinstala o se restablece la caja, y en Samsung/LG es uno por instalación
+guardado al azar. Así que una reinstalación **cuenta como tele nueva** y el
+abonado chocaría contra el 409 por haber reinstalado.
+
+**Por eso el panel libera solo las cajas que llevan tiempo sin conectarse**, y
+ese plazo es suyo: sin esa limpieza, el límite de teles se degrada solo con el
+uso normal. Lo encontraron las dos revisiones del 21-dic, cada una desde su
+plataforma.
+
 | momento | qué cuenta el panel |
 |---|---|
 | al activar una caja | cajas distintas del contrato, no sesiones |
 | al entrar a un perfil | lo mismo |
-| en su revisión periódica | lo mismo |
+| en su revisión periódica | lo mismo, **y limpia las sesiones huérfanas** que dejó un cierre fallido (§4) |
 
 **«Quitar tele» cierra las sesiones de esa caja en todos los perfiles**, que es
 lo que el abonado cree que hace.
@@ -342,6 +373,18 @@ Se confunden con facilidad y hacen cosas distintas:
 | ¿quién lo pone? | quien usa el perfil, o el titular | el titular |
 | ¿dónde se guarda? | panel, como **hash** | panel, como **hash** |
 
+### La forma del PIN: cuatro cifras, sólo números
+
+**Lo fija el contrato y el panel rechaza cualquier otra cosa.** No es un detalle
+de interfaz: cada app tiene que pintar su propio teclado numérico, porque **la
+mayoría de los controles de Roku no tienen cifras** y en Tizen y webOS el
+teclado del sistema tapa media pantalla y no se maneja con el mando.
+
+Con una longitud fija de 4, el teclado de cada plataforma puede entrar solo al
+cuarto dígito y manejarse con las flechas, y Roku puede usar su `PinPad`, que
+necesita saber la longitud de antemano. Lo pidieron las dos revisiones del
+21-dic, cada una con el mismo número.
+
 **Los dos se guardan como hash y los dos los valida el panel**, nunca la app.
 Una comprobación en la app es una pantalla que se salta apagando y encendiendo.
 
@@ -355,6 +398,11 @@ que un abonado que se equivoca tres veces no se quede fuera media tarde.
 
 El bloqueo es **por perfil y por contrato**, no por caja: si no, bastaría con
 cambiar de aparato.
+
+**Y mientras dure, la app no vuelve a ofrecer el teclado.** Enseñarlo otra vez
+invita a teclear algo que ya no se va a validar, y el abonado cree que falló él.
+Los segundos que faltan llegan en la respuesta (§9), así que la pantalla puede
+decir cuánto queda en vez de pedir otro intento.
 
 ### Quién lo restablece
 
@@ -393,10 +441,40 @@ Tres estados por perfil, en `adultos` (§3):
 El panel valida el PIN y **agrega la biblioteca `Adultos` a la política de
 Jellyfin de ese perfil** durante **2 horas**. Se vuelve a bloquear:
 
-- al vencer el plazo;
+- al vencer el plazo. **Es lo único que manda**: los otros tres son ayudas;
 - al cambiar de perfil;
-- al cerrar la app;
-- con el botón «Bloquear».
+- **al cerrar la app, si la plataforma avisa.** En Tizen no hay aviso
+  garantizado al pulsar Inicio o apagar la tele, así que esto es «si se puede» y
+  no una garantía. Lo señaló la revisión de Samsung del 21-dic, y conviene que
+  esté escrito: una app que no pueda cumplirlo no está incumpliendo el contrato;
+- con el botón «Bloquear», que necesita su propia ruta:
+
+```
+POST /v1/perfiles/adultos/bloquear
+```
+
+Sin cuerpo. Vuelve a quitar la biblioteca de la política. **Faltaba**, y lo
+encontró la revisión de Samsung: el contrato pedía un botón «Bloquear» y sólo
+tenía ruta para desbloquear.
+
+#### Al desbloquear, la app tiene que olvidar que la biblioteca estaba vedada
+
+**Lo encontró la revisión de Samsung del 21-dic, mirando su propio código.**
+Moonfin marca una carpeta como denegada cuando da 401 o 403 al listarla, y esa
+marca **dura hasta el próximo inicio de sesión**. Así que tras un desbloqueo la
+biblioteca `Adultos` seguiría escondida hasta cambiar de perfil o reiniciar — el
+PIN correcto y nada que enseñar.
+
+Así que: **al desbloquear, cada app limpia su propia caché de accesos
+denegados** antes de recargar. Vale para las cuatro, porque las cuatro tienen
+alguna forma de ese recuerdo.
+
+#### Y qué ve el abonado cuando el desbloqueo vence con la sección abierta
+
+**Vuelve al inicio con un aviso, no se queda en una pantalla vacía.** Lo pidió la
+revisión de Roku, y es justo: a los 120 minutos Jellyfin deja de entregar esos
+títulos, así que la pantalla que estaba abierta se queda sin contenido. Sin esta
+regla, cada app elegiría entre una lista vacía, un error o un cierre de sesión.
 
 **Un cambio de política se aplica al momento, medido el 20-dic** por la sesión
 del panel. Y como lo aplica el servidor, **no hay fugas por otras pantallas**:
@@ -446,11 +524,62 @@ exactamente lo que este documento viene a impedir.
 | código | qué significa | qué hace la app |
 |---|---|---|
 | **200** | hecho | seguir |
-| **401** | la sesión no vale | volver a la pantalla del código de activación |
-| **403** | contrato **suspendido**, o el perfil no es de este contrato | «Servicio suspendido». Un código nuevo no lo arregla |
-| **409** | **límite de teles** alcanzado | decir cuántas teles tiene el plan y ofrecer quitar una |
-| **423** | **PIN bloqueado** | decir cuántos minutos faltan. No volver a pedir el PIN |
-| **503** | el panel no contesta | **seguir con el perfil activo**, con un aviso discreto |
+| **401** | **el token no vale**, y nada más que eso | volver a la pantalla del código de activación |
+| **403** | el contrato está **suspendido** | «Servicio suspendido». Un código nuevo no lo arregla |
+| **404** | **ese perfil no existe** en este contrato | volver a pedir la lista y enseñarla otra vez |
+| **409** | **límite de teles** alcanzado | enseñar las teles y ofrecer quitar una (§9.bis) |
+| **423** | **PIN bloqueado** | decir cuánto falta, con `Retry-After`. **No volver a ofrecer el teclado** |
+| **503** | el panel **no pudo decidir** | **seguir con el perfil activo**, con un aviso discreto |
+
+**Tres de estas filas cambiaron el 21-dic con las revisiones de Roku y
+Samsung**, y las tres mandaban al abonado a la pantalla equivocada. Conviene
+decir cada una, porque el error era el mismo: un código que significaba dos
+cosas.
+
+#### El 403 ya no significa «perfil desconocido»: eso es un 404
+
+Un perfil que el titular borró desde el panel mientras una tele tenía la lista en
+caché daba **403**, y la app enseñaba **«Servicio suspendido» a un abonado al
+día**. Las dos revisiones lo encontraron por separado.
+
+Ahora es **404**, y no revela nada que quien pregunta no sepa ya: su token ya
+demostró que es de ese contrato. La app vuelve a pedir la lista, que es lo que
+de verdad ha pasado — se quedó vieja.
+
+#### El 401 es sólo «el token no vale»
+
+**Si el panel no puede preguntar a su Jellyfin, contesta 503, no 401.** Lo
+pidió Roku, y el daño que evita es grande: con un 401, una caída del Jellyfin del
+site mandaría **a todas las teles del ISP a pedir un código nuevo** a la vez, y
+ninguna lo necesitaba.
+
+Es además lo que ya hace el servicio de canales con el `config.json`
+(`CONFIG_SCHEMA.md` §1): ahí «el panel no contesta, o Jellyfin no contesta» es un
+503 desde el 17-dic. Este contrato decía otra cosa, y era una incoherencia entre
+dos documentos hermanos.
+
+#### Y «no pudo decidir» es más que un 503 literal
+
+Cuentan igual, y las cuatro apps hacen lo mismo con todos: **503, 502, 504, una
+conexión rechazada y un tiempo de espera agotado**. Lo pidieron las dos
+revisiones, y por la razón de siempre: sin escribirlo, cada app lo resolvería
+distinto y sólo se notaría el día que un panel se caiga.
+
+El tiempo de espera es el mismo que para el `config.json`: **5 s para conectar,
+10 s para leer**.
+
+#### El 423 lleva los segundos en una cabecera, no sólo en el cuerpo
+
+```
+423 Locked
+Retry-After: 840
+```
+
+**Y también en el cuerpo**, para quien ya lo lea. La cabecera está porque **en
+Roku leer el cuerpo de una respuesta de error obliga a configurarlo aparte** y es
+fácil perderlo: una app que no lo lea no puede decir cuánto falta, y acaba
+pidiendo el PIN otra vez — justo lo que §6 prohíbe. `Retry-After` es la cabecera
+estándar para esto.
 
 **El 401 y el 403 no se confunden**, por la misma razón que en
 `CONFIG_SCHEMA.md` §1: con un 401 la salida del abonado es pedir un código; con
@@ -473,6 +602,39 @@ por haber entrado a una carpeta.
 La regla, para las cuatro: **ante un 401 al listar una biblioteca, preguntar
 `GET /Users/Me`**. Si contesta 200, la sesión está viva: se vuelve al inicio sin
 cerrar nada. Solo si `/Users/Me` también falla se trata como sesión vencida.
+
+---
+
+## 9.bis Las teles: `GET /v1/teles` y `DELETE /v1/teles/{caja}`
+
+**Faltaban, y lo encontraron las dos revisiones del 21-dic.** §9 pedía que ante
+un 409 la app «ofreciera quitar una tele», y no había forma de saber cuáles hay
+ni de quitar ninguna. Sin esto, cada app inventaría su propia pantalla o, peor,
+mandaría al abonado a llamar al ISP para algo que puede hacer él.
+
+```json
+{
+  "maxTeles": 2,
+  "teles": [
+    { "caja": "b_7f2a", "nombre": "Sala", "ultimaConexion": "2026-12-21T09:40:00Z", "esta": true },
+    { "caja": "b_19c4", "nombre": "Recámara", "ultimaConexion": "2026-11-02T21:05:00Z", "esta": false }
+  ]
+}
+```
+
+| Campo | Obligatorio | Para qué |
+|---|---|---|
+| `caja` | **sí** | lo que se manda al quitarla |
+| `nombre` | no | lo que el abonado reconoce; si falta, el modelo |
+| `ultimaConexion` | no | **es lo que deja elegir**: sin ella, todas las teles se parecen |
+| `esta` | no | si es la caja desde la que se pregunta. La app la marca y **no la ofrece para quitar** |
+
+`DELETE /v1/teles/{caja}` **cierra las sesiones de esa caja en todos los
+perfiles** (§5) y libera el hueco. Devuelve **404** si esa caja no es del
+contrato.
+
+**La app no deja quitar la caja desde la que se está mirando.** Es un pie en el
+que el abonado se dispararía solo: se quedaría fuera en el momento en que pulsa.
 
 ---
 
@@ -505,6 +667,14 @@ ningún sitio.
 ### Jellyfin 12.4 o más nuevo
 
 Este contrato **exige Jellyfin 12.4** en el site. No es un capricho de perfiles:
+
+**Y «12.4» es literal, no una abreviatura de 10.12.4.** Lo preguntó la revisión
+de Roku el 21-dic, porque el Jellyfin que ellos prueban es un **10.11.11** y las
+dos numeraciones conviven en campo. **Medido el 21-dic** contra el Jellyfin de la
+oficina: `/System/Info/Public` devuelve `Version=12.0.0`, así que la línea 12.x
+existe y es la que se compara en `capacidades.jellyfin` (`CONFIG_SCHEMA.md` §8).
+**Un site en 10.x está en la línea vieja y se actualiza**, no se le aplica una
+equivalencia.
 
 **Medido el 21-dic por la sesión del panel**, en servidores vacíos y aparte, el
 arranque de la app en Jellyfin **12.0** crece con el número de usuarios del
@@ -544,6 +714,8 @@ No se escribe como si estuviera cerrado, porque no lo está:
 | pendiente | de quién |
 |---|---|
 | confirmar que `adultosIncluidos` va por **plan** — escrito así en §3, pero llegó relatado, no de palabras suyas | Edgar |
+| qué **pesos de Roboto** se empaquetan en Roku, Tizen y webOS, o si en esas tres se acepta la letra del sistema | Edgar |
+| cuántos días sin conectarse antes de que el panel libere una `caja` (§5) | Edgar, con el panel |
 | cómo se cobran los perfiles | Edgar |
 | si Kabecera cuenta teles por usuario y hay que pasarlo a contrato | **sin confirmar**: nadie preguntó a Kabecera |
 
@@ -559,6 +731,13 @@ No se escribe como si estuviera cerrado, porque no lo está:
   tenga ese id.
 - **No entrega código, ni plantillas, ni hojas de estilo.** `CLAUDE.md` regla
   13: el servidor elige entre lo que la app ya sabe hacer.
+- **No cifra nada por su cuenta.** El PIN viaja en el cuerpo de una petición
+  que, en un site sin TLS, es **HTTP en claro por la LAN del ISP** — como ya
+  viajan el token de Jellyfin y las URLs de los canales. Lo señaló la revisión
+  de Samsung del 21-dic y se escribe aquí para que nadie lo descubra después: un
+  site con TLS lo protege, uno sin TLS no, y el esquema lo elige el site
+  (`CLAUDE.md` §6). El PIN no es una credencial de acceso al contenido: es un
+  control parental dentro de una casa.
 - **No sirve para entrar desde fuera de la red del ISP.** Hoy todo esto es LAN.
   Los perfiles no dependen de la IP —usan el token de cada perfil—, así que el
   día que se abra el acceso desde fuera seguirán sirviendo sin cambios.
@@ -600,6 +779,10 @@ pintar la cuadrícula de elección con los recursos que la app ya trae.
    vencidos **al arrancar**.
 6. No autorices nada en un contrato suspendido.
 7. No devuelvas nunca nombres de usuario de Jellyfin ni contraseñas.
-8. Sirve `/v1/` aunque ya exista `/v2/`.
-9. Anuncia `perfiles` en las capacidades del site (`CONFIG_SCHEMA.md` §8), o las
+8. Sirve también `POST /v1/perfiles/adultos/bloquear`, `GET /v1/teles` y
+   `DELETE /v1/teles/{caja}` (§7 y §9.bis).
+9. Manda `Retry-After` en el 423, y un **404** —no un 403— cuando el perfil no
+   existe.
+10. Sirve `/v1/` aunque ya exista `/v2/`.
+11. Anuncia `perfiles` en las capacidades del site (`CONFIG_SCHEMA.md` §8), o las
    apps no lo enseñarán.

@@ -616,7 +616,37 @@ hay, y vale lo que vale: un fallo de la app lo deja al descubierto.
 
 **Aprobado por Edgar el 20-dic**, y es la regla que hace esto seguro de
 desplegar: el servicio de canales **omite los canales `adultos`** cuando la app
-que pregunta **no declara que entiende `audiencia`** (§8).
+que pregunta **no declara que entiende `audiencia`**.
+
+#### Y cómo lo declara: un parámetro en la petición
+
+```
+GET /config.json?entiende=audiencia
+```
+
+Lista separada por comas, para que quepa lo siguiente sin inventar otro
+mecanismo. **Lo que no esté, no se entiende.**
+
+**Corregido el 21-dic con las revisiones de Roku y Samsung**, y era el hueco más
+grave de esta fase: este documento decía «declara que entiende» sin decir **cómo**,
+y `INTEGRACION_CANALES.md` resolvía que por el `Client` y la `Version` de la
+cabecera. **Eso no funciona, y Samsung lo demostró con su propio código:** su app
+manda `Client="Palomera"` y `Version="3.1.1"`, que es **la versión de Moonfin**,
+no la suya. Una lista de «apps que saben» indexada por ese número habría dado
+permiso a quien no lo tiene.
+
+**Por qué un parámetro y no una cabecera:** la lista común se sirve sin
+`Authorization` y es cacheable, así que dos respuestas distintas —con y sin
+canales de adultos— **no pueden compartir entrada de caché**. Un parámetro cambia
+la URL, y con ella la clave de caché en todos los eslabones: el proxy del site,
+cualquier intermediario y la caché de la propia app, que indexa por URL (§4,
+`logoUrl`). Con una cabecera haría falta un `Vary` correcto en todos ellos, y
+basta que uno se equivoque para servirle canales de adultos a una caja que no
+los pidió.
+
+**Y lo restrictivo sigue siendo el valor por defecto:** sin el parámetro, no se
+mandan. Las versiones ya publicadas no lo mandan y por tanto están cubiertas sin
+tocar nada, que es justo lo que se buscaba.
 
 Sin esa regla, el despliegue tendría un agujero garantizado: las versiones ya
 publicadas —la `rc.8` de Android TV y las `1.0.0` de Roku y Samsung— no saben
@@ -1098,6 +1128,11 @@ que hace que este campo se pueda añadir sin romper nada.
   para decidir si filtra**: eso lo decide la cabecera (§4). Sirve para saber que
   un site sin audiencias no tiene canales de adultos que esconder.
 - **`jellyfin`** → la versión del Jellyfin del site, para el diagnóstico.
+  **Tal cual la devuelve `/System/Info/Public`**, sin normalizar. Las dos
+  numeraciones conviven: **medido el 21-dic**, la oficina devuelve `12.0.0` y el
+  site que prueba Roku es un `10.11.11`. «12.4» de este documento es literal, no
+  una forma corta de 10.12.4 — lo preguntó la revisión de Roku, y leído sin esta
+  nota el campo se compara mal.
 
 ### Jellyfin 12.4 es el mínimo, y ya hacía falta
 

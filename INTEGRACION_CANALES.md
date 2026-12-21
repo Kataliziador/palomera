@@ -691,9 +691,26 @@ versiones ya publicadas —la `rc.8` de Android TV y las `1.0.0` de Roku y
 Samsung, que son casi todo el parque— reciban esos canales **sin ningún PIN
 delante** en cuanto un site marque su grilla.
 
-Cómo sabéis si la entiende: por el `Client` y la `Version` de la cabecera
-`Authorization` (§2), que es lo que ya recibís. Mientras una app no esté en la
-lista de las que saben, **se le omiten**.
+**Cómo sabéis si la entiende: lo dice en la petición**, con un parámetro:
+
+```
+GET /config.json?entiende=audiencia
+```
+
+Lista separada por comas; lo que no esté, no se entiende. Sin el parámetro,
+**omitidlos**.
+
+**Corregido el 21-dic, y antes decía otra cosa:** que lo dedujerais del `Client`
+y la `Version` de la cabecera. **No sirve**, y lo demostró la revisión de la app
+de Samsung mirando su propio código: manda `Client="Palomera"` y
+`Version="3.1.1"`, que es la versión de **Moonfin**, la base sobre la que está
+hecha, no la de Palomera. Una lista de «apps que saben» por ese número le habría
+dado permiso a quien no lo tiene, y ése es el único sitio de esta fase donde
+equivocarse enseña contenido de adultos sin PIN.
+
+**No hace falta que mantengáis ninguna lista**, que es la otra ventaja: la
+pregunta deja de ser «¿qué versión es ésta y qué sabe?» y pasa a ser «¿trae el
+parámetro?».
 
 ### `capacidades`: decidlo, aunque todavía no sirva de nada
 
