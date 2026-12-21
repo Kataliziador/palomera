@@ -539,9 +539,16 @@ private fun LivePlayer(channelId: String?, alSalir: () -> Unit) {
 	// se oculta sola y deja limpia la imagen del canal. Quien está leyendo el
 	// menú no la pierde: cada ▲▼ dentro de él cuenta como pulsación y reinicia
 	// los seis segundos.
-	LaunchedEffect(pulsacion, enVivo) {
+	// Cuánto dura es Modo A y va detrás de `barraCortaEnabled`, apagado de
+	// fábrica: 6 s es lo que Edgar validó en pantalla y 5 es lo que acordaron
+	// las cuatro apps (`diseno/tokens.json`). `revision` está en la clave
+	// porque el interruptor tiene que notarse sin reiniciar la app.
+	val duraBarraMs = remember(revision) {
+		if (dev.barraCortaEnabled) CHANNEL_BAR_VISIBLE_CORTA_MS else CHANNEL_BAR_VISIBLE_MS
+	}
+	LaunchedEffect(pulsacion, enVivo, duraBarraMs) {
 		if (!enVivo) return@LaunchedEffect
-		delay(CHANNEL_BAR_VISIBLE_MS)
+		delay(duraBarraMs)
 		barraVisible = false
 		menuAbierto = null
 		enControles = false
@@ -918,6 +925,12 @@ private const val CHANNEL_BAR_STALL_MS = 2_000L
 
 /** Lo que dura la barra en pantalla cuando el canal va bien. */
 private const val CHANNEL_BAR_VISIBLE_MS = 6_000L
+
+/**
+ * Lo mismo, con `barraCortaEnabled` encendido: el valor que acordaron las
+ * cuatro apps (`diseno/tokens.json`, `tiempo.barraVisible`).
+ */
+private const val CHANNEL_BAR_VISIBLE_CORTA_MS = 5_000L
 
 /** Opciones del temporizador. El 0 apaga el temporizador, no la tele. */
 private val MINUTOS_DE_APAGADO = listOf(0, 30, 60, 90, 120)

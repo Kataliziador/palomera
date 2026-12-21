@@ -292,6 +292,17 @@ class DevOptions(context: Context) {
 		set(v) = put { putBoolean(K_CMAF_PREFERIDO, v) }
 
 	/**
+	 * La barra del canal se esconde a los 5 s en vez de a los 6.
+	 *
+	 * Es el valor acordado para las cuatro apps (`diseno/tokens.json`). Modo A:
+	 * lo que hay que mirar en pantalla es si da tiempo a leer el menú de audio
+	 * de un canal con tres idiomas (`LiveTuning.BARRA_CORTA_DEFAULT`).
+	 */
+	var barraCortaEnabled: Boolean
+		get() = prefs.getBoolean(K_BARRA_CORTA, LiveTuning.BARRA_CORTA_DEFAULT)
+		set(v) = put { putBoolean(K_BARRA_CORTA, v) }
+
+	/**
 	 * Que ▲▼ sigan cambiando de canal en las pantallas de aviso.
 	 *
 	 * Apagarlo reproduce el pendiente 82: desde «canal no disponible» solo se
@@ -675,6 +686,7 @@ class DevOptions(context: Context) {
 		if (abrAfinadoEnabled != LiveTuning.ABR_AFINADO_DEFAULT) add("abr afinado")
 		if (authorizationEnabled != LiveTuning.AUTHORIZATION_DEFAULT) add("authorization")
 		if (cmafPreferidoEnabled != LiveTuning.CMAF_PREFERIDO_DEFAULT) add("cmaf")
+		if (barraCortaEnabled != LiveTuning.BARRA_CORTA_DEFAULT) add("barra 5s")
 		if (registryUrlOverride != null) add("registro=manual")
 		if (simularDenegacion > 0) add("FINGE DENEGADO=$simularDenegacion")
 		if (simularSuspension > 0) add("FINGE SUSPENDIDO=$simularSuspension")
@@ -741,6 +753,7 @@ class DevOptions(context: Context) {
 		const val K_ABR_AFINADO = "abrAfinadoEnabled"
 		const val K_AUTHORIZATION = "authorizationEnabled"
 		const val K_CMAF_PREFERIDO = "cmafPreferidoEnabled"
+		const val K_BARRA_CORTA = "barraCortaEnabled"
 		const val K_ZAPEO_AVISO = "zapeoEnAvisoEnabled"
 		const val K_VIGILAR_SUSPENSION = "vigilarSuspensionEnabled"
 		const val K_SIM_SUSPENDIDO = "simularSuspension"
@@ -768,8 +781,7 @@ class DevOptions(context: Context) {
 			K_PREP_SUPERFICIE, K_RESYNC_CALC, K_RESYNC_ADELANTA, K_RESYNC_MARGEN,
 			K_ZAPEO_AVISO, K_ABR_AFINADO, K_VIGILAR_SUSPENSION, K_SIM_SUSPENDIDO,
 			K_AUTHORIZATION,
-			K_VIGILANTE_DESTINO,
-			K_VIGILANTE_DESTINO, K_CMAF_PREFERIDO,
+			K_VIGILANTE_DESTINO, K_CMAF_PREFERIDO, K_BARRA_CORTA,
 		)
 
 		const val OVERLAY_OCULTO = 0

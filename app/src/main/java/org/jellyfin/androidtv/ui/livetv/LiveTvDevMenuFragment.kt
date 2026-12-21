@@ -204,6 +204,17 @@ private fun DevMenu() {
 
 		item {
 			Row(
+				label = "Barra del canal a los 5 s",
+				value = if (dev.barraCortaEnabled) "ACTIVO (5 s)" else "apagado (6 s, fábrica)",
+				changed = dev.barraCortaEnabled,
+			) { change { dev.barraCortaEnabled = !dev.barraCortaEnabled } }
+		}
+		item {
+			Info("Es el valor acordado para las cuatro apps (diseno/tokens.json); hoy las tres que existen usan 6 s. Lo que hay que mirar no es si la barra se va antes: abre el menú de audio de un canal con tres idiomas y comprueba que da tiempo a leerlo sin tocar nada. Cada ▲▼ dentro del menú reinicia la cuenta, así que el riesgo está en el primer vistazo. Pendiente de validación.")
+		}
+
+		item {
+			Row(
 				label = "ABR afinado para directo",
 				value = if (dev.abrAfinadoEnabled) "ACTIVO" else "apagado (fábrica)",
 				changed = dev.abrAfinadoEnabled,
