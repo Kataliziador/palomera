@@ -71,6 +71,29 @@ class AccesoAPerfilesTest : StringSpec({
 		AccesoAPerfiles.desde(302) shouldBe AccesoAPerfiles.NO_SE_SUPO
 	}
 
+	// ---- el 404 significa dos cosas, según a qué conteste ----------------
+
+	"en la lista, un 404 es un panel que todavía no sirve perfiles" {
+		// **Medido el 21-dic**, no supuesto: el servicio de canales de la
+		// oficina contesta 200 a `/config.json` y **404 a `/v1/perfiles`**. Con
+		// la lectura de la tabla de §9 eso sería «ese perfil ya no existe → pide
+		// la lista otra vez», y la lista volvería a dar 404: un bucle.
+		//
+		// La petición de la lista **no lleva ningún perfil dentro**, así que un
+		// 404 ahí no puede hablar de ninguno. Habla de la ruta.
+		AccesoAPerfiles.deLaLista(404) shouldBe AccesoAPerfiles.SIN_PERFILES
+	}
+
+	"en lo demás, la lista decide igual que la tabla" {
+		for (codigo in listOf(200, 401, 403, 409, 423, 503, 500, 418)) {
+			AccesoAPerfiles.deLaLista(codigo) shouldBe AccesoAPerfiles.desde(codigo)
+		}
+	}
+
+	"un panel sin perfiles no saca al abonado de donde está" {
+		AccesoAPerfiles.SIN_PERFILES.cierraLaSesion shouldBe false
+	}
+
 	"sólo dos códigos mandan a la pantalla del código o a la de suspensión" {
 		val cierran = (100..599).filter { AccesoAPerfiles.desde(it).cierraLaSesion }
 		cierran shouldBe listOf(401, 403)

@@ -137,7 +137,7 @@ class PerfilesRepository(context: Context) {
 
 		try {
 			val codigo = conexion.responseCode
-			val acceso = AccesoAPerfiles.desde(codigo)
+			val acceso = AccesoAPerfiles.deLaLista(codigo)
 			if (acceso != AccesoAPerfiles.OK) {
 				return Bajada(null, acceso, codigo, reintentarEnS(conexion))
 			}

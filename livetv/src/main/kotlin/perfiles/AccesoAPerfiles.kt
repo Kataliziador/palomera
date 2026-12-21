@@ -42,6 +42,18 @@ enum class AccesoAPerfiles {
 	PIN_BLOQUEADO,
 
 	/**
+	 * **Este panel no sirve perfiles.** No es un fallo: es un site que todavía
+	 * no los tiene, y el contrato dice qué hacer — **esconderlos enteros** y
+	 * comportarse como hasta hoy, con una sola cuenta y sin selector (§10).
+	 *
+	 * Sale de un **404 a la lista**, y existe porque leerlo con la tabla de §9
+	 * era un bucle: «ese perfil ya no existe» manda a pedir la lista otra vez, y
+	 * la lista volvía a dar 404. **Medido el 21-dic** contra el servicio de la
+	 * oficina, que contesta 200 a `/config.json` y 404 a `/v1/perfiles`.
+	 */
+	SIN_PERFILES,
+
+	/**
 	 * Cualquier otra cosa: el panel no pudo decidir, o no contestó.
 	 *
 	 * **Se sigue con el perfil activo**, con un aviso discreto. Aquí caen el
@@ -60,6 +72,11 @@ enum class AccesoAPerfiles {
 	val cierraLaSesion: Boolean get() = this == TOKEN_NO_VALE || this == SUSPENDIDO
 
 	companion object {
+		/**
+		 * Lo que dijo el panel sobre **un perfil concreto**: entrar, el PIN,
+		 * desbloquear adultos. Es la tabla de §9 tal cual, y es la que
+		 * comparten las cuatro apps.
+		 */
 		fun desde(codigo: Int): AccesoAPerfiles = when (codigo) {
 			200 -> OK
 			401 -> TOKEN_NO_VALE
@@ -72,5 +89,16 @@ enum class AccesoAPerfiles {
 				NO_SE_SUPO
 			}
 		}
+
+		/**
+		 * Lo mismo, pero para `GET /v1/perfiles`, **y sólo cambia el 404**.
+		 *
+		 * La petición de la lista no lleva ningún perfil dentro, así que un 404
+		 * ahí no puede estar hablando de uno: habla de la ruta, o sea de un
+		 * panel que todavía no sirve perfiles. Todo lo demás decide igual, y hay
+		 * una prueba que lo fija para que las dos no se separen sin querer.
+		 */
+		fun deLaLista(codigo: Int): AccesoAPerfiles =
+			if (codigo == 404) SIN_PERFILES else desde(codigo)
 	}
 }
