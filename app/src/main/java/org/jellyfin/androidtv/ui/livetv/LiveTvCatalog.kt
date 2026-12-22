@@ -141,7 +141,27 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 		perfiles.cargar(
 			direccionJellyfin = servidores.currentServer.value?.address,
 			cabecera = cabeceraDeAutorizacion(),
+			baseDelServicio = baseDelServicio(),
 		)
+
+	/**
+	 * De dónde salen **las demás rutas** del servicio de canales.
+	 *
+	 * Es la base de la URL de la que salió la lista, con la misma precedencia que
+	 * [destino]: override del menú, luego el registro, y si no hay ninguno se
+	 * deja que cada ruta derive por convención.
+	 *
+	 * **Existe porque las dos derivaciones se pueden separar sin que nada avise.**
+	 * Medido el 22-dic en la oficina: `/config.json` lo contestan el 8095 y el
+	 * 8097, pero `/v1/perfiles` **sólo el 8095** —el otro da 404—. Una caja
+	 * apuntada a mano al 8095 pedía la lista ahí y los perfiles al 8097, y leía
+	 * «este site no sirve perfiles» teniéndolos. Y es el peor síntoma posible,
+	 * porque la respuesta del puerto equivocado **es una respuesta válida del
+	 * contrato**: nada parece roto.
+	 */
+	private fun baseDelServicio(): String? = ServiceUrl.baseDeUrl(
+		dev.configUrlOverride ?: autorizacion?.takeIf { it.authorized }?.channelsUrl
+	)
 
 	/**
 	 * Desbloquea la biblioteca de adultos con el PIN del contrato (§7).
@@ -155,6 +175,7 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 			direccionJellyfin = servidores.currentServer.value?.address,
 			cabecera = cabeceraDeAutorizacion(),
 			pin = pin,
+			baseDelServicio = baseDelServicio(),
 		)
 
 	/** Vuelve a quitarla. Sin cuerpo (§7). */
@@ -162,6 +183,7 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 		acciones.bloquearAdultos(
 			direccionJellyfin = servidores.currentServer.value?.address,
 			cabecera = cabeceraDeAutorizacion(),
+			baseDelServicio = baseDelServicio(),
 		)
 
 	/**
@@ -189,6 +211,7 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 			pin = pin,
 			deviceId = caja,
 			caja = caja,
+			baseDelServicio = baseDelServicio(),
 		)
 	}
 

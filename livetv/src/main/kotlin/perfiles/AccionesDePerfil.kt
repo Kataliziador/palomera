@@ -74,6 +74,7 @@ class AccionesDePerfil(context: Context) {
 		pin: String?,
 		deviceId: String,
 		caja: String,
+		baseDelServicio: String? = null,
 	): RespuestaDelPanel {
 		val cuerpo = buildString {
 			append("""{"secret":""").append(json(secreto))
@@ -83,7 +84,7 @@ class AccionesDePerfil(context: Context) {
 			append(""","caja":""").append(json(caja))
 			append('}')
 		}
-		return postear(direccionJellyfin, cabecera, RUTA_ENTRAR, cuerpo, "entrar")
+		return postear(direccionJellyfin, cabecera, RUTA_ENTRAR, cuerpo, "entrar", baseDelServicio)
 	}
 
 	/**
@@ -99,24 +100,28 @@ class AccionesDePerfil(context: Context) {
 		direccionJellyfin: String?,
 		cabecera: String?,
 		pin: String,
+		baseDelServicio: String? = null,
 	): RespuestaDelPanel = postear(
 		direccionJellyfin,
 		cabecera,
 		RUTA_DESBLOQUEAR,
 		"""{"pin":${json(pin)}}""",
 		"adultos.desbloquear",
+		baseDelServicio,
 	)
 
 	/** Vuelve a quitar la biblioteca de adultos. Sin cuerpo (§7). */
 	suspend fun bloquearAdultos(
 		direccionJellyfin: String?,
 		cabecera: String?,
+		baseDelServicio: String? = null,
 	): RespuestaDelPanel = postear(
 		direccionJellyfin,
 		cabecera,
 		RUTA_BLOQUEAR,
 		null,
 		"adultos.bloquear",
+		baseDelServicio,
 	)
 
 	private suspend fun postear(
@@ -125,17 +130,19 @@ class AccionesDePerfil(context: Context) {
 		ruta: String,
 		cuerpo: String?,
 		que: String,
+		baseDelServicio: String?,
 	): RespuestaDelPanel = withContext(Dispatchers.IO) {
 		if (cabecera.isNullOrBlank()) {
 			LiveLog.warn("perfiles.sinCabecera", "accion" to que)
 			return@withContext RespuestaDelPanel(AccesoAPerfiles.NO_SE_SUPO)
 		}
 
-		val url = ServiceUrl.configDesdeServidor(
-			direccionJellyfin,
-			LiveTuning.CHANNEL_SERVICE_PORT,
-			ruta,
-		) ?: run {
+		val url = baseDelServicio?.let { it + ruta }
+			?: ServiceUrl.configDesdeServidor(
+				direccionJellyfin,
+				LiveTuning.CHANNEL_SERVICE_PORT,
+				ruta,
+			) ?: run {
 			LiveLog.warn("perfiles.sinUrl", "accion" to que, "direccion" to direccionJellyfin)
 			return@withContext RespuestaDelPanel(AccesoAPerfiles.NO_SE_SUPO)
 		}

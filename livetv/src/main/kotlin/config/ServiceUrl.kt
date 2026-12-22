@@ -40,6 +40,48 @@ object ServiceUrl {
 		return base + ruta
 	}
 
+	/**
+	 * La base de una URL completa: `esquema://host[:puerto]`, sin barra final.
+	 *
+	 * Sirve para que **las demás rutas del servicio de canales sigan al mismo
+	 * sitio del que salió la lista**, en vez de volver a derivarse del host de
+	 * Jellyfin con el puerto de la convención.
+	 *
+	 * **Hace falta porque el servicio puede no estar en 8097**, y entonces las
+	 * dos derivaciones se separan sin que nada avise. Medido el 22-dic en la
+	 * oficina: `/config.json` lo contestan el 8095 y el 8097, y `/v1/perfiles`
+	 * **sólo el 8095** —el otro da 404—. Una caja apuntada a mano al 8095 pedía
+	 * la lista ahí y los perfiles al 8097, y leía «este site no sirve perfiles»
+	 * teniéndolos. El síntoma es el peor de los posibles: la respuesta del
+	 * puerto equivocado es una respuesta válida del contrato.
+	 *
+	 * No se inventa puerto si la URL no lo trae: un site con proxy en el 443 no
+	 * tiene por qué decirlo, y añadirle uno lo rompería.
+	 */
+	fun baseDeUrl(url: String?): String? {
+		val cruda = url?.trim()
+		if (cruda.isNullOrEmpty()) return null
+
+		// Sin esquema no es una URL de las nuestras, y adivinarlo es lo que §6
+		// de `CLAUDE.md` prohíbe: asumir mal deja la sección muerta.
+		if (!cruda.startsWith("http://", true) && !cruda.startsWith("https://", true)) {
+			LiveLog.warn("url.sinEsquema", "direccion" to cruda)
+			return null
+		}
+
+		val trasEsquema = cruda.indexOf("://") + 3
+		val finAutoridad = cruda.indexOfFirst(trasEsquema) { it == '/' || it == '?' || it == '#' }
+		val base = if (finAutoridad < 0) cruda else cruda.substring(0, finAutoridad)
+
+		// `http://` a secas no es nada.
+		return base.takeIf { it.length > trasEsquema }
+	}
+
+	private inline fun String.indexOfFirst(desde: Int, predicado: (Char) -> Boolean): Int {
+		for (i in desde until length) if (predicado(this[i])) return i
+		return -1
+	}
+
 	/** `esquema://host:puerto`, sin barra final. Visible para poder probarlo. */
 	fun baseDesdeServidor(direccionJellyfin: String?, puerto: Int): String? {
 		val cruda = direccionJellyfin?.trim()

@@ -60,17 +60,25 @@ class PerfilesRepository(context: Context) {
 	suspend fun cargar(
 		direccionJellyfin: String?,
 		cabecera: String?,
+		/**
+		 * `esquema://host:puerto` del servicio del que salió la lista de
+		 * canales, si se sabe. **Precede a la derivación por convención**, para
+		 * que las dos rutas no acaben en servicios distintos: medido el 22-dic,
+		 * en la oficina `/v1/perfiles` lo sirve el 8095 y el 8097 da 404.
+		 */
+		baseDelServicio: String? = null,
 	): ResultadoDePerfiles = withContext(Dispatchers.IO) {
 		if (cabecera.isNullOrBlank()) {
 			LiveLog.warn("perfiles.sinCabecera")
 			return@withContext ResultadoDePerfiles(null, AccesoAPerfiles.NO_SE_SUPO)
 		}
 
-		val url = ServiceUrl.configDesdeServidor(
-			direccionJellyfin,
-			LiveTuning.CHANNEL_SERVICE_PORT,
-			RUTA,
-		)
+		val url = baseDelServicio?.let { it + RUTA }
+			?: ServiceUrl.configDesdeServidor(
+				direccionJellyfin,
+				LiveTuning.CHANNEL_SERVICE_PORT,
+				RUTA,
+			)
 		if (url == null) {
 			LiveLog.warn("perfiles.sinUrl", "direccion" to direccionJellyfin)
 			return@withContext ResultadoDePerfiles(null, AccesoAPerfiles.NO_SE_SUPO)
