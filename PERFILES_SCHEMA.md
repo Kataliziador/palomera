@@ -475,7 +475,13 @@ esto. Ninguna app puede restablecer un PIN: el que puede quitarlo sin saberlo no
 es un PIN.
 
 Cambiarlo, activarlo o quitarlo desde «Ajustes → Control parental» de cualquier
-app **pide el actual**.
+app **pide el actual**, y **la ruta que lo hace es `POST /v1/perfiles/adultos/pin`
+(§7.bis)**.
+
+**Esa ruta faltaba hasta el 22-dic**, y era una contradicción escrita: este
+párrafo mandaba a las cuatro apps ofrecer un cambio de PIN para el que no había
+con qué. Queda anotado en vez de corregido en silencio, porque alguna app pudo
+haberlo leído y no haber encontrado dónde llamar.
 
 ---
 
@@ -557,6 +563,173 @@ contenido seguiría alcanzable por búsqueda, que es justo lo que no puede pasar
 Si el panel se cae con un perfil desbloqueado, la biblioteca **queda abierta**
 hasta que vuelva. Por eso la tarea que revierte tiene que **revisar al arrancar
 los desbloqueos vencidos**, no solo esperar su temporizador.
+
+---
+
+## 7.bis Administrar perfiles desde la app
+
+**Hasta el 22-dic este contrato no tenía con qué.** Definía seis rutas —listar,
+entrar, los dos botones de adultos y las dos de teles— y **ninguna** para crear,
+editar o borrar un perfil, ni para cambiar el PIN de adultos. No estaban
+aparcadas en §11 ni excluidas en §12: faltaban. Así que «el abonado administra
+sus perfiles desde la app» no se podía implementar en ninguna de las cuatro, y
+los perfiles de prueba del contrato 2 los tuvo que crear el panel.
+
+**Va en `7.bis` y no como sección nueva numerada a propósito**, igual que `9.bis`:
+renumerar obligaría a corregir cada referencia cruzada en cuatro proyectos a la
+vez, que es justo el coste que §10 existe para evitar.
+
+### Procedencia, antes que nada
+
+| qué | de dónde sale |
+|---|---|
+| que el abonado administre sus perfiles desde la app, y el operador desde el panel | **decisión de Edgar del 20-dic**, relatada por otra sesión. No la he visto escrita por él |
+| que el tope de perfiles salga del plan y lo haga cumplir el panel | lo mismo |
+| que restablecer un PIN olvidado siga siendo sólo del ISP | **ya estaba** en §6 y no cambia |
+| **las rutas, los cuerpos, los códigos y quién puede llamarlas** | **propuesta mía del 22-dic.** Nadie las ha confirmado |
+
+Esa última fila es la importante: lo de abajo está en **«acordado»** en el
+sentido de §0 —decidido en su forma, sin cliente todavía— pero **su forma la
+decidí yo**. Antes de que Panel-Abonados escriba una línea, conviene que Edgar
+diga si la quiere así; cambiarla después cuesta cuatro proyectos.
+
+### Quién puede llamarlas
+
+| perfil | qué puede administrar |
+|---|---|
+| **principal** | cualquier perfil del contrato, y el PIN de adultos |
+| cualquier otro | **sólo su propio PIN de perfil** |
+| **infantil** | **nada.** Ni perfiles ni PIN |
+
+**Un perfil infantil no administra nada, y eso se defiende dos veces.** La app no
+le enseña la opción —sabe que es `infantil` por §3—, y el panel la rechaza
+igualmente. La primera defensa es la que ve el niño; la segunda es la que importa,
+porque una app vieja o reescrita no cuenta como control parental.
+
+### Crear: `POST /v1/perfiles`
+
+```json
+{ "nombre": "Ana", "avatar": "zorro", "infantil": false, "pin": "1234" }
+```
+
+| Campo | Obligatorio | Notas |
+|---|---|---|
+| `nombre` | **sí** | recortado, 1–24 caracteres |
+| `avatar` | no | uno de los 24 del catálogo (§13). Si no, el respaldo de iniciales |
+| `infantil` | no | por defecto `false` |
+| `pin` | no | cuatro cifras (§6). Sin él, el perfil no pide PIN |
+
+Devuelve **201** con el perfil ya creado, en la forma de §3, para que la app no
+tenga que volver a pedir la lista entera.
+
+### Editar: `PATCH /v1/perfiles/{id}`
+
+**`PATCH` y no `PUT`, y no es cosmético:** con `PUT` un cliente que no conociera
+un campo nuevo lo borraría al guardar, que es exactamente el fallo contra el que
+§10 protege —una APK vieja conviviendo con un panel nuevo durante meses—.
+
+```json
+{ "nombre": "Ana María", "avatar": "lince" }
+```
+
+Sólo viajan los campos que cambian. Se pueden cambiar `nombre`, `avatar`,
+`infantil` y `pin`.
+
+**Cambiar o quitar un `pin` que ya existe pide el actual**, en el mismo cuerpo:
+
+```json
+{ "pin": "5678", "pinActual": "1234" }
+```
+
+Para quitarlo, `"pin": null` con su `pinActual`. **Poner uno por primera vez no
+pide nada**, porque no hay nada que saber. Un `pinActual` equivocado es un
+**422** con sus intentos, igual que en todas partes (§6).
+
+**Marcar un perfil como `infantil` le quita los adultos a la fuerza**: §7 dice que
+un perfil infantil está siempre en `oculto` y el panel no acepta otra cosa, así
+que el cambio arrastra eso sin preguntar. Y **el perfil principal no puede
+volverse infantil** — se quedaría un contrato sin nadie que lo administre.
+
+### Borrar: `DELETE /v1/perfiles/{id}`
+
+Devuelve **204**. El panel borra también el usuario de Jellyfin y **cierra sus
+sesiones**, o la tele de otra habitación se quedaría viendo con un perfil que ya
+no existe.
+
+**El perfil principal no se borra.** No es una regla de cortesía: es el único que
+puede administrar los demás y el que ancla el contrato, así que borrarlo dejaría
+un contrato sin administrador y sin forma de recuperarlo desde ninguna app.
+Para cambiar quién es el principal hace falta el panel del ISP. **Queda escrito
+como lo que es: un hueco deliberado**, porque la alternativa —traspasar el
+principal desde la app— es una decisión de Edgar que nadie ha tomado.
+
+**Borrar el perfil que estás usando sí se puede**, y entonces la app vuelve a
+«¿Quién está viendo?». Es lo que pasaría de todas formas al cerrarse su sesión.
+
+### El PIN de adultos: `POST /v1/perfiles/adultos/pin`
+
+Uno por contrato (§6), así que no lleva id de perfil.
+
+```json
+{ "nuevo": "5678", "actual": "1234" }
+```
+
+- **ponerlo por primera vez**: sólo `nuevo`;
+- **cambiarlo**: los dos;
+- **quitarlo**: `"nuevo": null` con `actual`.
+
+Un `actual` equivocado es **422** con sus intentos, y cinco fallos lo bloquean
+quince minutos igual que en cualquier otro sitio (§6) — si no, este sería el
+agujero por el que probar un PIN sin límite.
+
+**Quitarlo no abre la biblioteca**: deja los perfiles que estaban en `conPin` tal
+cual, y el titular tiene que ponerlos en `visible` a mano si eso es lo que quiere.
+Un botón que de paso destapa los adultos en todas las teles de la casa es
+exactamente lo que un control parental no puede hacer.
+
+**Restablecer un PIN olvidado sigue siendo sólo del ISP, desde el panel** (§6).
+Esta ruta pide el actual **siempre**, así que no sirve para olvidarlo: el que se
+puede quitar sin saberlo no es un PIN.
+
+### Los errores de estas cuatro rutas
+
+Valen los de §9, con una fila propia:
+
+| código | qué significa | qué hace la app |
+|---|---|---|
+| **409** | **el panel no permite ese cambio** | enseñar el motivo y **no cambiar nada** |
+
+El cuerpo dice cuál:
+
+```json
+{ "error": "limiteDePerfiles", "maxPerfiles": 5 }
+```
+
+Los valores de `error`: `limiteDePerfiles`, `noSeBorraElPrincipal`,
+`elPrincipalNoEsInfantil`, `perfilInfantilNoAdministra`, `nombreNoValido`,
+`avatarDesconocido`.
+
+**Por qué un solo código con un motivo dentro, cuando este documento lleva todo
+el día separando códigos que significaban dos cosas.** Porque lo que hace daño no
+es que un código signifique dos cosas: es que la app tenga que **hacer cosas
+distintas** y no pueda saber cuál. Los tres casos del 21-dic mandaban al abonado
+a tres pantallas distintas —el código de activación, «Servicio suspendido», la
+lista otra vez—. Aquí la acción es **la misma en los seis**: decir qué pasó y
+dejarlo todo como estaba. Un `error` que la app no conozca se enseña como un
+mensaje genérico y se registra, igual que todo lo demás que no conoce (§10).
+
+**El 409 de aquí no es el de §9.** Allí es «no quedan teles» y la app ofrece
+quitar una; aquí es «no se puede hacer eso». **Lo distingue la ruta**, que es la
+misma solución que §3 usa para los dos 404: `GET /v1/teles` habla de teles y
+`POST /v1/perfiles` habla de perfiles, y ninguna app tiene que adivinar.
+
+### El tope de perfiles lo hace cumplir el panel
+
+Sale del **plan**, igual que `adultosIncluidos` (§3), y viaja en `maxPerfiles`.
+La app lo usa para **no ofrecer** el botón de crear cuando ya no caben, pero
+**quien lo hace cumplir es el panel**: el tope es por contrato y dos teles pueden
+estar creando a la vez, así que una comprobación hecha sólo en la app se salta
+con dos mandos.
 
 ---
 
@@ -803,6 +976,9 @@ No se escribe como si estuviera cerrado, porque no lo está:
 | cómo se cobran los perfiles | Edgar |
 | si Kabecera cuenta teles por usuario y hay que pasarlo a contrato | **sin confirmar**: nadie preguntó a Kabecera |
 | si Jellyfin devuelve **401 en `QuickConnect/Initiate`** con Quick Connect desactivado | **sin medir**: en la oficina está activado, y verlo pedía cambiar ese servidor |
+| **si la forma de las cuatro rutas de §7.bis es la que quiere** | **Edgar.** Las escribí yo el 22-dic; nadie las ha confirmado y las leen cuatro proyectos |
+| **si el principal se puede traspasar desde la app** | **Edgar.** Hoy §7.bis lo deja fuera a propósito: cambiarlo pide el panel del ISP |
+| si borrar un perfil debe conservar algo suyo —favoritos, seguir viendo— | **Edgar.** Hoy §7.bis borra el usuario de Jellyfin entero |
 
 **Tres salieron de esta lista el 21-dic**, preguntadas y contestadas por Edgar:
 adultos va por plan (§3), el panel libera una caja a los **30 días** (§5) y
@@ -874,6 +1050,11 @@ pintar la cuadrícula de elección con los recursos que la app ya trae.
    `DELETE /v1/teles/{caja}` (§7 y §9.bis).
 9. Manda `Retry-After` en el 423 y **nunca** en el 422, y un **404** —no un
    403— cuando el perfil no existe.
-10. Sirve `/v1/` aunque ya exista `/v2/`.
-11. Anuncia `perfiles` en las capacidades del site (`CONFIG_SCHEMA.md` §8), o las
+10. Sirve también las cuatro de administración (§7.bis): `POST /v1/perfiles`,
+   `PATCH /v1/perfiles/{id}`, `DELETE /v1/perfiles/{id}` y
+   `POST /v1/perfiles/adultos/pin`. Haz cumplir **tú** el tope de perfiles —la
+   app sólo esconde el botón— y rechaza que un perfil infantil administre nada.
+   Al borrar un perfil, borra su usuario de Jellyfin y **cierra sus sesiones**.
+11. Sirve `/v1/` aunque ya exista `/v2/`.
+12. Anuncia `perfiles` en las capacidades del site (`CONFIG_SCHEMA.md` §8), o las
    apps no lo enseñarán.
