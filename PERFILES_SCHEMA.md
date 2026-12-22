@@ -199,6 +199,36 @@ Y por perfil:
 que para los canales (`CONFIG_SCHEMA.md` §4): perder un perfil por una errata
 sería malo, perder la televisión entera es peor.
 
+### Un **404 a esta llamada** quiere decir «este site no tiene perfiles»
+
+**No es el 404 de §9**, y confundirlos cuesta un bucle infinito. Son dos cosas
+con el mismo código y remedios opuestos:
+
+| dónde | qué significa | qué hace la app |
+|---|---|---|
+| `GET /v1/perfiles` (**aquí**) | el site no sirve perfiles | **entrar como hoy**, sin pantalla de perfiles, y no volver a preguntar en esta sesión |
+| `GET`/`POST` de **un** perfil (§9) | ese perfil no existe en este contrato | volver a pedir **esta** lista y enseñarla otra vez |
+
+Si una app aplica aquí la regla de §9, pide la lista, recibe 404, vuelve a pedir
+la lista, recibe 404 — y así para siempre. **Medido el 21-dic** contra el
+servicio de canales de un site sin panel de perfiles: el 8097 contesta **404** a
+`/v1/perfiles`, que es lo que va a contestar **todo site que no haya desplegado
+el panel todavía** — o sea la mayoría, durante meses.
+
+Esto no es una excepción: es el caso **normal** mientras los sites se van
+actualizando, y es el mismo principio que §10 ya fija para las versiones viejas
+—una app nueva convive con servidores viejos—. Un site sin perfiles tiene que
+comportarse como el día antes de que existieran.
+
+**Vale igual para un `204`, para un `perfiles` vacío y para una respuesta que no
+se puede leer:** todos significan «no hay perfiles que enseñar», se registran, y
+la app entra como hoy. Lo que **no** se hace nunca es dejar al abonado delante
+de una pantalla de perfiles vacía ni retenerlo reintentando.
+
+**Un 401 o un 403 sí son otra cosa** y siguen mandando lo que dice §9: el token
+no vale o el contrato está suspendido, y eso cierra la sesión. La diferencia es
+que esos dos hablan del **abonado**, y el 404 de aquí habla del **site**.
+
 **Los valores por defecto son todos los restrictivos.** Si el panel no dice
 `adultosIncluidos`, no hay adultos; si no dice `maxPerfiles`, no se puede crear
 nada. Un campo ausente nunca abre una puerta.
@@ -528,7 +558,7 @@ exactamente lo que este documento viene a impedir.
 | **200** | hecho | seguir |
 | **401** | **el token no vale**, y nada más que eso | volver a la pantalla del código de activación |
 | **403** | el contrato está **suspendido** | «Servicio suspendido». Un código nuevo no lo arregla |
-| **404** | **ese perfil no existe** en este contrato | volver a pedir la lista y enseñarla otra vez |
+| **404** | **ese perfil no existe** en este contrato | volver a pedir la lista y enseñarla otra vez — **salvo si el 404 lo dio la lista misma**, que es «este site no sirve perfiles» (§3) |
 | **409** | **límite de teles** alcanzado | enseñar las teles y ofrecer quitar una (§9.bis) |
 | **423** | **PIN bloqueado** | decir cuánto falta, con `Retry-After`. **No volver a ofrecer el teclado** |
 | **503** | el panel **no pudo decidir** | **seguir con el perfil activo**, con un aviso discreto |
