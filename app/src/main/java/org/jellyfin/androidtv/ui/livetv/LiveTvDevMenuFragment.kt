@@ -188,9 +188,15 @@ private fun DevMenu() {
 						AccesoAPerfiles.PIN_BLOQUEADO -> {
 							pinBloqueado = true
 							errorDePin = r.reintentarEnS?.let { s ->
+								// **Minutos escritos, nunca un reloj tipo 15:00**
+								// (decisión de Edgar, 22-dic): un reloj en una
+								// pantalla que no tiene reloj obliga a restar.
+								//
 								// Hacia arriba: decir «0 minutos» a quien tiene
 								// que esperar cuarenta segundos es mentir.
-								context.getString(R.string.livetv_pin_bloqueado, (s + 59) / 60)
+								val minutos = ((s + 59) / 60).coerceAtLeast(1)
+								if (minutos == 1) context.getString(R.string.livetv_pin_bloqueado, 1)
+								else context.getString(R.string.livetv_pin_bloqueado_pl, minutos)
 							} ?: context.getString(R.string.livetv_pin_bloqueado_sin_tiempo)
 						}
 						else -> {

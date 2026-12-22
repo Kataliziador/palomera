@@ -92,8 +92,13 @@
     <string name="livetv_pin_incorrecto" translatable="false">PIN incorrecto</string>
     <string name="livetv_pin_incorrecto_intentos" translatable="false">PIN incorrecto. Te queda %1$d intento</string>
     <string name="livetv_pin_incorrecto_intentos_pl" translatable="false">PIN incorrecto. Te quedan %1$d intentos</string>
-    <string name="livetv_pin_bloqueado" translatable="false">Demasiados intentos. Vuelve a probar en %1$d minutos</string>
-    <string name="livetv_pin_bloqueado_sin_tiempo" translatable="false">Demasiados intentos. Vuelve a probar más tarde</string>
+    <!-- El tiempo va en minutos escritos, nunca en formato reloj tipo 15:00
+         (decisión de Edgar, 22-dic). Un reloj en una pantalla sin reloj obliga
+         al abonado a restar; y redondeando hacia arriba, porque decir «0
+         minutos» a quien espera cuarenta segundos es mentir. -->
+    <string name="livetv_pin_bloqueado" translatable="false">Demasiados intentos. Podrás volver a intentarlo en %1$d minuto</string>
+    <string name="livetv_pin_bloqueado_pl" translatable="false">Demasiados intentos. Podrás volver a intentarlo en %1$d minutos</string>
+    <string name="livetv_pin_bloqueado_sin_tiempo" translatable="false">Demasiados intentos. Podrás volver a intentarlo más tarde</string>
     <string name="livetv_adultos_desbloqueado" translatable="false">Adultos desbloqueado por 2 horas</string>
     <string name="livetv_adultos_bloqueado" translatable="false">Adultos bloqueado</string>
     <string name="livetv_acceso_suspendido_titulo" translatable="false">Servicio suspendido</string>
