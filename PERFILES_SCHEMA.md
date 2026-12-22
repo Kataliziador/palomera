@@ -145,6 +145,7 @@ Es la primera llamada de cualquier app que vaya a enseñar «¿Quién está vien
   "maxTeles": 2,
   "telesEnUso": 1,
   "adultosIncluidos": true,
+  "tienePinAdultos": true,
   "perfiles": [
     {
       "id": "p_1",
@@ -179,6 +180,7 @@ Es la primera llamada de cualquier app que vaya a enseñar «¿Quién está vien
 | `maxTeles` | entero | no | no se enseña el contador de teles |
 | `telesEnUso` | entero | no | no se enseña el contador |
 | `adultosIncluidos` | booleano | no | **`false`**: la sección de adultos no existe |
+| `tienePinAdultos` | booleano | no | **`false`**: se ofrece *poner* PIN, no cambiarlo |
 | `perfiles` | lista | **sí**, con al menos uno | se descarta |
 
 Y por perfil:
@@ -232,6 +234,24 @@ que esos dos hablan del **abonado**, y el 404 de aquí habla del **site**.
 **Los valores por defecto son todos los restrictivos.** Si el panel no dice
 `adultosIncluidos`, no hay adultos; si no dice `maxPerfiles`, no se puede crear
 nada. Un campo ausente nunca abre una puerta.
+
+### `tienePinAdultos`: si ya hay PIN puesto
+
+**Añadido el 22-dic**, y lo pidió el panel de oficina al implementar §7.bis.
+Dice si el contrato **ya tiene** PIN de adultos, no cuál es.
+
+Hace falta porque sin él la app no puede dibujar bien la pantalla: poner un PIN
+por primera vez **no** pide el actual y cambiarlo **sí** (§7.bis), así que la app
+tiene que saber en cuál de los dos casos está **antes** de pedir nada. Sin este
+campo sólo le quedaba intentarlo y leer el error, que es pedirle al abonado que
+teclee un PIN para descubrir que no hacía falta.
+
+**Va en la raíz y no por perfil, por lo mismo que `adultosIncluidos`**: el PIN de
+adultos es **uno por contrato**, no uno por persona. Ponerlo dentro de cada perfil
+habría sugerido que cada uno tiene el suyo, y la primera app que lo leyera así
+habría construido una pantalla que el panel no puede sostener.
+
+**No dice cuál es el PIN, y no debe.** Un booleano no se puede probar; un hash sí.
 
 ### Por qué `adultosIncluidos` va aquí y no por perfil
 
@@ -721,8 +741,22 @@ El cuerpo dice cuál:
 ```
 
 Los valores de `error`: `limiteDePerfiles`, `noSeBorraElPrincipal`,
-`elPrincipalNoEsInfantil`, `perfilInfantilNoAdministra`, `nombreNoValido`,
+`elPrincipalNoEsInfantil`, `soloElPrincipalAdministra`, `nombreNoValido`,
 `avatarDesconocido`.
+
+**`soloElPrincipalAdministra` sustituye a `perfilInfantilNoAdministra`**, que
+estuvo escrito aquí unas horas el 22-dic y lo propuso el panel de oficina al
+implementarlo. Es mejor, y no por estilo: el mío decía que un perfil **infantil**
+no administra, y la regla de verdad —la de Edgar del 20-dic— es que **administra
+el principal**. Entre las dos queda un hueco por el que cabe un perfil adulto que
+no es el principal: con mi enunciado podía borrar a sus hermanos, y nada lo
+impedía. El del panel no tiene ese hueco y cubre al infantil de paso, porque un
+infantil tampoco es el principal.
+
+Se cambia en vez de añadirse **porque las dos piden a la app exactamente lo
+mismo** —decir qué pasó y no tocar nada—, y dos motivos para una acción son dos
+ramas que se separan. Nadie había implementado el mío: cuesta cero ahora y
+costaría cuatro proyectos en enero.
 
 **Por qué un solo código con un motivo dentro, cuando este documento lleva todo
 el día separando códigos que significaban dos cosas.** Porque lo que hace daño no
