@@ -27,6 +27,7 @@ import org.jellyfin.livetv.perfiles.AccesoAPerfiles
 import org.jellyfin.livetv.perfiles.AccionesDePerfil
 import org.jellyfin.livetv.perfiles.RespuestaDelPanel
 import org.jellyfin.livetv.perfiles.PerfilesRepository
+import org.jellyfin.livetv.perfiles.SitiosConPerfiles
 import org.jellyfin.livetv.perfiles.ResultadoDePerfiles
 import org.jellyfin.livetv.epg.EpgRepository
 import org.jellyfin.livetv.epg.Guia
@@ -104,6 +105,7 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 	private val repository = ConfigRepository(context)
 	private val epgRepository = EpgRepository(context)
 	private val perfiles = PerfilesRepository(context)
+	private val sitios = SitiosConPerfiles(context)
 	private val acciones = AccionesDePerfil(context)
 	private val registro = RegistryRepository(context).apply {
 		appVersion = BuildConfig.VERSION_NAME
@@ -137,12 +139,28 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 	 *
 	 * No cambia nada por sí sola: hoy sólo la llama el menú de desarrollador.
 	 */
-	suspend fun cargarPerfiles(): ResultadoDePerfiles =
-		perfiles.cargar(
+	suspend fun cargarPerfiles(): ResultadoDePerfiles {
+		val resultado = perfiles.cargar(
 			direccionJellyfin = servidores.currentServer.value?.address,
 			cabecera = cabeceraDeAutorizacion(),
 			baseDelServicio = baseDelServicio(),
 		)
+
+		// Apunta si este site sirve perfiles, para que la pantalla de cuentas
+		// pueda saberlo **antes** de que haya sesión con la que preguntarlo
+		// (`ElectorDeCuentas`, y el porqué de la circularidad está ahí).
+		//
+		// Sólo con una respuesta que se entendió: `NO_SE_SUPO` es «no
+		// contesta», no «no hay perfiles», y confundirlos devolvería la
+		// pantalla cada vez que la red tosiera.
+		when (resultado.acceso) {
+			AccesoAPerfiles.OK -> sitios.recuerda(servidores.currentServer.value?.id?.toString(), true)
+			AccesoAPerfiles.SIN_PERFILES -> sitios.recuerda(servidores.currentServer.value?.id?.toString(), false)
+			else -> Unit
+		}
+
+		return resultado
+	}
 
 	/**
 	 * De dónde salen **las demás rutas** del servicio de canales.
