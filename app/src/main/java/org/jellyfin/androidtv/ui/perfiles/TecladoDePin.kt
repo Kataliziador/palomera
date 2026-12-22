@@ -4,7 +4,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.livetv.LiveTvPaleta
+import org.jellyfin.livetv.perfiles.MarcadoDePin
 
 /**
  * El teclado del PIN: cuatro cifras, manejado con la cruceta.
@@ -80,11 +80,6 @@ fun TecladoDePin(
 	var marcado by remember { mutableStateOf("") }
 	val primera = remember { FocusRequester() }
 
-	// Un PIN rechazado se borra solo. Dejarlo puesto obliga a borrar cuatro
-	// veces antes de reintentar, y con un mando eso son cuatro pulsaciones que
-	// no sirven para nada.
-	LaunchedEffect(mensajeDeError) { if (mensajeDeError != null) marcado = "" }
-
 	LaunchedEffect(bloqueado) { if (!bloqueado) runCatching { primera.requestFocus() } }
 
 	Box(
@@ -105,7 +100,7 @@ fun TecladoDePin(
 			// Los cuatro puntos. Van siempre los cuatro para que el abonado vea
 			// cuántos faltan, no sólo cuántos lleva.
 			Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-				repeat(LARGO) { i ->
+				repeat(MarcadoDePin.LARGO) { i ->
 					Box(
 						modifier = Modifier
 							.size(16.dp)
@@ -135,13 +130,40 @@ fun TecladoDePin(
 			if (!bloqueado) {
 				// Tres filas de tres y una última con 0, borrar y aceptar. Es la
 				// disposición del teléfono, que es la que todo el mundo ya sabe.
+				// Una cifra: se marca y, **si con ella se completan las cuatro, se
+				// manda sola**. La regla vive en `MarcadoDePin`, con pruebas,
+				// porque equivocarse gasta intentos del abonado y §6 sólo le da
+				// cinco.
+				val marcar: (Char) -> Unit = { c ->
+					if (!esperando) {
+						val paso = MarcadoDePin.marca(marcado, c)
+						if (paso.envia) {
+							// **Se vacía al mandarlo, no al volver el error**, y
+							// eso evita un atasco: si el panel no manda
+							// `intentosRestantes`, el texto del error es el mismo
+							// las cinco veces, así que un borrado disparado por
+							// el cambio de ese texto no se dispararía la segunda
+							// vez y el teclado se quedaría con cuatro dígitos
+							// puestos y ninguna tecla que hiciera nada.
+							//
+							// Vaciar aquí tiene además el sentido que se ve en la
+							// tele: los puntos apagándose **son** la señal de que
+							// se mandó.
+							marcado = ""
+							onAceptar(paso.texto)
+						} else {
+							marcado = paso.texto
+						}
+					}
+				}
+
 				listOf("123", "456", "789").forEachIndexed { fila, cifras ->
 					Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 						cifras.forEachIndexed { col, c ->
 							TeclaDePin(
 								etiqueta = c.toString(),
-								habilitada = !esperando,
-								onClick = { if (marcado.length < LARGO) marcado += c },
+								apagada = esperando,
+								onClick = { marcar(c) },
 								modifier = if (fila == 0 && col == 0) {
 									Modifier.focusRequester(primera)
 								} else {
@@ -153,24 +175,23 @@ fun TecladoDePin(
 					Spacer(Modifier.height(12.dp))
 				}
 
+				// **Sin tecla de aceptar.** Con cuatro dígitos puestos no queda
+				// ninguna decisión que confirmar, y bajar hasta la palomita con
+				// la cruceta eran tres o cuatro pulsaciones de más. Lo pidió
+				// Edgar el 22-dic y es lo que §6 describe.
 				Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 					TeclaDePin(
-						etiqueta = "⌫",
-						habilitada = !esperando && marcado.isNotEmpty(),
-						onClick = { marcado = marcado.dropLast(1) },
-					)
-					TeclaDePin(
 						etiqueta = "0",
-						habilitada = !esperando,
-						onClick = { if (marcado.length < LARGO) marcado += '0' },
+						apagada = esperando,
+						onClick = { marcar('0') },
 					)
 					TeclaDePin(
-						etiqueta = "✓",
-						// **Sólo con los cuatro dígitos.** El panel rechaza
-						// cualquier otra longitud (§6), así que mandar tres
-						// gastaría un intento del abonado por nada.
-						habilitada = !esperando && marcado.length == LARGO,
-						onClick = { onAceptar(marcado) },
+						etiqueta = "⌫",
+						// Nunca se apaga aunque no haya nada que borrar: una
+						// tecla apagada deja de ser enfocable y el foco saltaría
+						// fuera de la rejilla justo al vaciarla.
+						apagada = esperando,
+						onClick = { if (!esperando) marcado = MarcadoDePin.borra(marcado).texto },
 					)
 				}
 			}
@@ -181,7 +202,12 @@ fun TecladoDePin(
 @Composable
 private fun TeclaDePin(
 	etiqueta: String,
-	habilitada: Boolean,
+	/**
+	 * Si se pinta apagada. **No deja de ser pulsable ni enfocable por esto**: lo
+	 * único que cambia es el color, y quien decide si la pulsación hace algo es
+	 * el `onClick`. Apagarla de verdad la sacaría del recorrido del foco.
+	 */
+	apagada: Boolean,
 	onClick: () -> Unit,
 	modifier: Modifier = Modifier,
 ) {
@@ -197,9 +223,18 @@ private fun TeclaDePin(
 				if (enfocada) Modifier.border(BorderStroke(2.dp, Color.White), RoundedCornerShape(10.dp))
 				else Modifier
 			)
-			.focusable(enabled = true, interactionSource = interactions)
+			// **Sólo `clickable`, nunca también `focusable`.** `clickable` ya es
+			// enfocable por sí mismo, así que los dos juntos apilan dos destinos
+			// de foco: el primer clic del mando mueve el foco del exterior al
+			// interior y **sólo el segundo pulsa**. Edgar lo vio en la Skyworth
+			// el 22-dic —«había que presionarlo 2 veces seguidas»— y la causa se
+			// encontró por contraste: la ficha de `PantallaDePerfiles` lleva sólo
+			// `clickable` y responde a la primera.
+			//
+			// Y va **siempre habilitado**, con la guarda dentro de `onClick`: un
+			// `clickable(enabled = false)` deja de ser enfocable, así que apagar
+			// una tecla mueve el foco a otra bajo el dedo del abonado.
 			.clickable(
-				enabled = habilitada,
 				interactionSource = interactions,
 				indication = null,
 				onClick = onClick,
@@ -211,12 +246,9 @@ private fun TeclaDePin(
 			text = etiqueta,
 			// Una tecla apagada se sigue viendo, pero no se lee a plena tinta:
 			// esconderla movería la rejilla y el foco con ella.
-			color = if (habilitada) LiveTvPaleta.tinta else LiveTvPaleta.tintaSutil,
+			color = if (apagada) LiveTvPaleta.tintaSutil else LiveTvPaleta.tinta,
 			fontSize = 24.sp,
 			fontWeight = FontWeight.Medium,
 		)
 	}
 }
-
-/** Lo fija el contrato: cuatro cifras, sólo números (§6). */
-private const val LARGO = 4

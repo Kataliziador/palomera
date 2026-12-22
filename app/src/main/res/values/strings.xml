@@ -90,8 +90,6 @@
     <string name="livetv_pin_incorrecto_intentos_pl" translatable="false">PIN incorrecto. Te quedan %1$d intentos</string>
     <string name="livetv_pin_bloqueado" translatable="false">Demasiados intentos. Vuelve a probar en %1$d minutos</string>
     <string name="livetv_pin_bloqueado_sin_tiempo" translatable="false">Demasiados intentos. Vuelve a probar más tarde</string>
-    <string name="livetv_pin_borrar" translatable="false">Borrar</string>
-    <string name="livetv_pin_aceptar" translatable="false">Aceptar</string>
     <string name="livetv_adultos_desbloqueado" translatable="false">Adultos desbloqueado por 2 horas</string>
     <string name="livetv_adultos_bloqueado" translatable="false">Adultos bloqueado</string>
     <string name="livetv_acceso_suspendido_titulo" translatable="false">Servicio suspendido</string>
