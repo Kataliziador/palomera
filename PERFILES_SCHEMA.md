@@ -722,6 +722,35 @@ cual, y el titular tiene que ponerlos en `visible` a mano si eso es lo que quier
 Un botón que de paso destapa los adultos en todas las teles de la casa es
 exactamente lo que un control parental no puede hacer.
 
+### Cambiar un PIN no son dos pantallas sueltas
+
+**Añadido el 22-dic, y lo encontró Edgar probando en Samsung**: metió a propósito
+un PIN actual equivocado, la app **pasó igual a la pantalla del PIN nuevo**, y
+allí se quedó atascado — ya no podía hacer nada.
+
+**El contrato no permite comprobarlo antes, y es a propósito.** `actual` y `nuevo`
+viajan en la **misma** petición, así que no hay un momento intermedio en el que
+preguntar. Las dos rutas que sí validan un PIN —`adultos/desbloquear` y
+`perfiles/entrar`— **tienen efecto**: una destapa los adultos y la otra cambia de
+perfil. Usarlas para comprobar sería hacer algo que el abonado no pidió.
+
+**Y no se añade una ruta para comprobar.** Sería un sitio más donde probar PINes
+sin consecuencia, que es justo lo que §6 limita con sus cinco intentos; tendría
+que llevar su propio contador y entonces son dos contadores que pueden
+desincronizarse. El coste de no tenerla es que un `actual` equivocado obliga a
+teclear el nuevo otra vez, y eso es barato.
+
+**Así que la regla es de las apps, y vale para las cuatro:**
+
+- las dos pantallas son **un solo trámite**: nada se manda hasta tener los dos;
+- un **422** por `actual` equivocado devuelve a la pantalla del **PIN actual**,
+  con el mensaje y los intentos que quedan. **Nunca deja al abonado parado en la
+  del PIN nuevo**, que es el fallo que se vio;
+- un **423** cierra el trámite entero y no vuelve a ofrecer teclado (§6).
+
+Lo mismo vale para el PIN de un perfil (`PATCH /v1/perfiles/{id}`), que tiene la
+forma idéntica con `pinActual`.
+
 **Restablecer un PIN olvidado sigue siendo sólo del ISP, desde el panel** (§6).
 Esta ruta pide el actual **siempre**, así que no sirve para olvidarlo: el que se
 puede quitar sin saberlo no es un PIN.
