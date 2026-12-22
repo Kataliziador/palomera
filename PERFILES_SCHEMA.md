@@ -962,6 +962,32 @@ fácil perderlo: una app que no lo lea no puede decir cuánto falta, y acaba
 pidiendo el PIN otra vez — justo lo que §6 prohíbe. `Retry-After` es la cabecera
 estándar para esto.
 
+#### Cuánto falta se dice en minutos escritos, nunca en formato reloj
+
+**Decisión de Edgar del 22-dic, y vale para las cuatro apps.** La fila del 423
+dice «decir cuánto falta» y no decía cómo, así que cada app lo resolvía por su
+cuenta —que es justo lo que este documento existe para evitar—.
+
+Se dice **«Podrás volver a intentarlo en 15 minutos»**. No se dice **«15:00»**.
+
+**Por qué:** esa pantalla no tiene reloj. Un «15:00» obliga al abonado a
+averiguar si son quince minutos de espera o las tres de la tarde, y las dos
+lecturas son razonables. Un número con su palabra al lado no tiene esa duda.
+
+Tres reglas que van con ella, y las tres salieron de defectos reales:
+
+- **se redondea hacia arriba, y nunca a cero.** `Retry-After: 40` son «1
+  minuto», no «0 minutos»: decirle cero a quien tiene que esperar cuarenta
+  segundos lo manda a teclear otra vez y a gastar el intento;
+- **el singular se escribe aparte.** «en 1 minutos» es el defecto que tenía la
+  app de Android TV hasta ese día, por tener una sola frase en plural;
+- **sin `Retry-After` no se inventa un número.** Se dice «más tarde». Un plazo
+  inventado que se queda corto es peor que no darlo: el abonado vuelve, falla y
+  cree que el aparato miente.
+
+**El límite de intentos no se cuenta en el cliente** (§6): quien sabe cuánto
+falta es el panel, y la app sólo traduce su número a una frase.
+
 **El 401 y el 403 no se confunden**, por la misma razón que en
 `CONFIG_SCHEMA.md` §1: con un 401 la salida del abonado es pedir un código; con
 un 403 es llamar a pagar. Mandarlo a pedir un código cuando debe pagar lo deja
