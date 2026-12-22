@@ -6,7 +6,7 @@ import org.jellyfin.androidtv.auth.model.AuthenticatedState
 import org.jellyfin.androidtv.auth.model.AuthenticatingState
 import org.jellyfin.androidtv.auth.model.QuickConnectAuthenticateMethod
 import org.jellyfin.androidtv.auth.model.SalidaDeCuenta
-import org.jellyfin.androidtv.auth.model.dispositivoDeQuickConnect
+import org.jellyfin.androidtv.auth.model.dispositivoDePerfil
 import org.jellyfin.androidtv.auth.repository.AuthenticationRepository
 import org.jellyfin.androidtv.auth.repository.LiberadorDeTele
 import org.jellyfin.androidtv.auth.repository.ServerRepository
@@ -14,6 +14,7 @@ import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.ui.livetv.LiveTvCatalog
 import org.jellyfin.livetv.diagnostics.LiveLog
 import org.jellyfin.livetv.perfiles.CambioDePerfil
+import org.jellyfin.livetv.perfiles.PerfilDeLaCaja
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.extensions.quickConnectApi
 import org.jellyfin.sdk.model.DeviceInfo
@@ -50,6 +51,7 @@ class EntradaAPerfil(
 	private val autenticacion: AuthenticationRepository,
 	private val liberador: LiberadorDeTele,
 	private val catalogo: LiveTvCatalog,
+	private val perfilDeLaCaja: PerfilDeLaCaja,
 ) {
 
 	/**
@@ -126,6 +128,12 @@ class EntradaAPerfil(
 		}
 		cambio = CambioDePerfil.recogido(cambio, token = "recogido")
 
+		// **Se apunta en cuanto el token es nuestro**, no al final: desde aquí
+		// la caja ya está en este perfil, aunque el paso 4 —cerrar la sesión
+		// anterior— falle. Es el mismo punto de no retorno que marca
+		// `CambioDePerfil.recogido`.
+		perfilDeLaCaja.recuerda(servidor.id.toString(), perfilId)
+
 		// Paso 4. **Si falla, se entra igual.** Una caja que no deja cambiar de
 		// perfil no la desbloquea nadie; un cupo atascado sí lo desbloquea el
 		// proveedor desde el panel (`LiberadorDeTele`, 09-nov).
@@ -160,7 +168,7 @@ class EntradaAPerfil(
 		val servidor = servidores.getServer(servidorId) ?: return false
 		return withTimeoutOrNull(PLAZO_DE_ENTRADA_MS) {
 			autenticacion
-				.authenticate(servidor, QuickConnectAuthenticateMethod(secreto, dispositivo))
+				.authenticate(servidor, QuickConnectAuthenticateMethod(secreto, dispositivo, esPerfil = true))
 				.first { it !is AuthenticatingState } is AuthenticatedState
 		} ?: false
 	}
@@ -173,8 +181,6 @@ class EntradaAPerfil(
 	 * perfil como semilla, que es lo que distingue un perfil de otro dentro de la
 	 * misma caja.
 	 */
-	private fun dispositivoDePerfil(base: DeviceInfo, perfilId: String): DeviceInfo =
-		dispositivoDeQuickConnect(base, base.id + "-" + perfilId)
 
 	private companion object {
 		/** Lo que se espera a Jellyfin antes de dar la entrada por no recogida. */

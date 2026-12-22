@@ -509,6 +509,23 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      que cerrar sesión y borrar un servidor siguen comportándose bien, y que el
      dispositivo desaparece solo de Jellyfin;
 
+     **Y entrar a un perfil guardaba una cuenta de más, visible** (añadidos el
+     22-dic `auth/repository/ServerUserRepository.kt` y
+     `ui/perfiles/EntradaAPerfil.kt`). Desde que elegir perfil cambia la sesión
+     de verdad, cada perfil al que se entra deja un token guardado — hace falta,
+     porque si no la caja pediría PIN en cada arranque—, y **ese token salía en
+     la lista de cuentas** con el nombre interno que el panel le dio en Jellyfin,
+     `prueba.api.oficina.perfil.2`. Medido ese día en el Android TV virtual: la
+     pantalla pasó de dos entradas a tres y la nueva era el perfil infantil.
+
+     **Lo grave no es el nombre feo: es que desde ahí se entra sin PIN.** La
+     lista de cuentas no pregunta nada, así que un peque que vuelva a esa
+     pantalla elige el perfil del titular y entra. `AuthenticationStoreUser`
+     gana un `esPerfil` opcional —lo guardado antes se sigue leyendo— y
+     `ServerUserRepository` no lo enseña. Es texto y un filtro, ninguna lógica de
+     VOD, pero vive en la puerta compartida y **exige que Edgar compruebe en
+     pantalla** que su lista de cuentas sigue teniendo las de siempre;
+
      **Y la misma puerta abría dos sesiones por caja** (añadidos el 05-dic
      `auth/model/DispositivoDeSesion.kt`, `auth/model/AuthenticationStoreUser.kt`,
      `auth/model/AuthenticateMethod.kt` y `ui/startup/UserLoginViewModel.kt`).

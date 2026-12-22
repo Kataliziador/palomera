@@ -82,6 +82,10 @@
     <string name="livetv_perfiles_teles" translatable="false">%1$d de %2$d televisiones en uso</string>
     <string name="livetv_perfiles_infantil" translatable="false">Infantil</string>
     <string name="livetv_perfiles_con_pin" translatable="false">Pide PIN</string>
+    <!-- El panel no contestó, o contestó algo que esta versión no entiende. -->
+    <!-- El contrato ya tiene todas sus teles en uso. Lo arregla el abonado. -->
+    <string name="livetv_perfiles_sin_teles">Ya se están usando todas las televisiones de tu plan. Apaga otra y vuelve a intentar.</string>
+    <string name="livetv_perfiles_no_se_pudo">No se pudo entrar al perfil. Intenta de nuevo.</string>
     <string name="livetv_pin_titulo_perfil" translatable="false">PIN de %1$s</string>
     <string name="livetv_pin_titulo_adultos" translatable="false">PIN de adultos</string>
     <string name="livetv_pin_ayuda" translatable="false">Marca las cuatro cifras con las flechas y ACEPTAR</string>

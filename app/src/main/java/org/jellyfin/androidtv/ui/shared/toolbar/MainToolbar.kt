@@ -38,6 +38,9 @@ import org.jellyfin.androidtv.ui.base.button.IconButtonDefaults
 import org.jellyfin.androidtv.ui.navigation.ActivityDestinations
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import androidx.compose.ui.platform.LocalContext
+import org.jellyfin.livetv.perfiles.SitiosConPerfiles
+import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.apiclient.primaryImage
@@ -77,6 +80,11 @@ private fun MainToolbar(
 ) {
 	val focusRequester = remember { FocusRequester() }
 	val navigationRepository = koinInject<NavigationRepository>()
+	// Si este site sirve perfiles: lo dejó escrito la última carga de la lista
+	// (`SitiosConPerfiles`), así que aquí no hay que preguntarle a nadie.
+	val contexto = LocalContext.current
+	val sitiosConPerfiles = remember(contexto) { SitiosConPerfiles(contexto) }
+	val currentServerId = koinInject<ServerRepository>().currentServer.collectAsState().value?.id?.toString()
 	val mediaManager = koinInject<MediaManager>()
 	val sessionRepository = koinInject<SessionRepository>()
 	val activity = LocalActivity.current
@@ -98,12 +106,30 @@ private fun MainToolbar(
 				IconButton(
 					onClick = {
 						if (activeButton != MainToolbarActiveButton.User) {
-							mediaManager.clearAudioQueue()
-							sessionRepository.destroyCurrentSession()
+							// **En un site con perfiles este botón es «cambiar de
+							// perfil», no «cerrar sesión».** Lo vio Edgar en una
+							// tele el 22-dic: pulsarlo llevaba a la pantalla de
+							// cuentas de Jellyfin —que se titula «¿Quién está
+							// viendo?» igual que la de perfiles, y por eso
+							// parecía la correcta— con los nombres internos de
+							// las cuentas y un botón «Agregar cuenta».
+							//
+							// **No se destruye la sesión**, y es la diferencia
+							// que importa: cambiar de perfil la cambia él solo,
+							// por Quick Connect y cerrando la anterior
+							// (`CambioDePerfil`). Tirarla antes dejaría a la caja
+							// sin con qué pedirle al panel la lista de perfiles,
+							// que es justo lo que hay que enseñar.
+							if (sitiosConPerfiles.sirve(currentServerId)) {
+								navigationRepository.navigate(Destinations.perfiles)
+							} else {
+								mediaManager.clearAudioQueue()
+								sessionRepository.destroyCurrentSession()
 
-							// Open login activity
-							activity?.startActivity(ActivityDestinations.startup(activity))
-							activity?.finishAfterTransition()
+								// Open login activity
+								activity?.startActivity(ActivityDestinations.startup(activity))
+								activity?.finishAfterTransition()
+							}
 						}
 					},
 					colors = if (activeButton == MainToolbarActiveButton.User) activeButtonColors else ButtonDefaults.colors(),

@@ -130,6 +130,8 @@ PERMITIDO = [
 	# para que la sesión no ocupe el cupo de teles (CLAUDE.md §4.7, 09-nov)
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/LiberarTele\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/repository/LiberadorDeTele\.kt$",
+	# El filtro que esconde los perfiles de la lista de cuentas (22-dic, §4.7).
+	r"^app/src/main/java/org/jellyfin/androidtv/auth/repository/ServerUserRepository\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/di/AuthModule\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/startup/preference/EditUserScreen\.kt$",
 	# y la misma puerta abría dos sesiones por caja: el token salía con un

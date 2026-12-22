@@ -1,0 +1,194 @@
+package org.jellyfin.androidtv.ui.perfiles
+
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
+import org.jellyfin.androidtv.R
+import androidx.compose.runtime.collectAsState
+import org.jellyfin.androidtv.auth.repository.ServerRepository
+import org.jellyfin.androidtv.ui.livetv.LiveTvCatalog
+import org.jellyfin.livetv.diagnostics.LiveLog
+import org.jellyfin.livetv.perfiles.AccesoAPerfiles
+import org.jellyfin.livetv.perfiles.CambioDePerfil
+import org.jellyfin.livetv.perfiles.ListaDePerfiles
+import org.jellyfin.livetv.perfiles.PerfilDeLaCaja
+import org.jellyfin.livetv.perfiles.RespuestaDelPanel
+import org.koin.compose.koinInject
+
+/**
+ * «¿Quién está viendo?» entero: cargar, elegir, teclear el PIN y cambiar de
+ * sesión (`PERFILES_SCHEMA.md` §4).
+ *
+ * **Está aquí y no dentro de una pantalla** porque desde el 22-dic hay dos
+ * caminos que llevan al mismo sitio —el arranque y el botón de la persona— y
+ * una copia por camino es como las reglas del PIN se desvían sin que nadie
+ * avise.
+ *
+ * Lo que **no** hace es decidir: el orden de los cinco pasos vive en
+ * [CambioDePerfil] y qué significa cada código en [AccesoAPerfiles], los dos con
+ * pruebas. Aquí se pinta y se navega.
+ *
+ * @param onSinPerfiles el site no sirve perfiles. **No es un error**: es la
+ *   mayoría de los sites mientras su panel no esté puesto, y quien llama decide
+ *   si eso es quitarse de en medio o enseñar un aviso.
+ * @param onHecho se entró a un perfil y la sesión ya es la nueva.
+ */
+@Composable
+fun EleccionDePerfil(
+	onSinPerfiles: () -> Unit,
+	onHecho: () -> Unit,
+) {
+	val context = LocalContext.current
+	val alcance = rememberCoroutineScope()
+	val perfilDeLaCaja = remember(context) { PerfilDeLaCaja(context) }
+	val servidorId = koinInject<ServerRepository>().currentServer.collectAsState().value?.id?.toString()
+
+	var lista by remember { mutableStateOf<ListaDePerfiles?>(null) }
+	var pidiendoPin by remember { mutableStateOf<PeticionDePin?>(null) }
+	var errorDePin by remember { mutableStateOf<String?>(null) }
+	var pinBloqueado by remember { mutableStateOf(false) }
+	var esperandoAlPanel by remember { mutableStateOf(false) }
+
+	val entrada = EntradaAPerfil(
+		jellyfin = koinInject(),
+		servidores = koinInject(),
+		sesiones = koinInject(),
+		autenticacion = koinInject(),
+		liberador = koinInject(),
+		catalogo = LiveTvCatalog.of(context),
+		perfilDeLaCaja = perfilDeLaCaja,
+	)
+
+	suspend fun cambiarDePerfil(perfilId: String, pin: String?): RespuestaDelPanel {
+		val cambio = entrada.entrar(perfilId, pin)
+		if (cambio.paso == CambioDePerfil.Paso.HECHO) onHecho()
+		return RespuestaDelPanel(
+			acceso = when (cambio.paso) {
+				CambioDePerfil.Paso.HECHO -> AccesoAPerfiles.OK
+				else -> when (cambio.fallo) {
+					CambioDePerfil.Fallo.PIN_INCORRECTO -> AccesoAPerfiles.PIN_INCORRECTO
+					CambioDePerfil.Fallo.PIN_BLOQUEADO -> AccesoAPerfiles.PIN_BLOQUEADO
+					// El cupo de teles del contrato: lo arregla el abonado
+					// apagando otra, así que no puede llegar como «no se supo».
+					CambioDePerfil.Fallo.SIN_TELES -> AccesoAPerfiles.LIMITE_DE_TELES
+					else -> AccesoAPerfiles.NO_SE_SUPO
+				}
+			},
+			codigo = null,
+		)
+	}
+
+	LaunchedEffect(Unit) {
+		val r = LiveTvCatalog.of(context).cargarPerfiles()
+		lista = r.lista
+		if (r.lista == null) onSinPerfiles()
+	}
+
+	pidiendoPin?.let { peticion ->
+		TecladoDePin(
+			titulo = peticion.titulo,
+			mensajeDeError = errorDePin,
+			bloqueado = pinBloqueado,
+			esperando = esperandoAlPanel,
+			onAceptar = { marcado ->
+				esperandoAlPanel = true
+				alcance.launch {
+					val r = peticion.enviar(marcado)
+					esperandoAlPanel = false
+					when (r.acceso) {
+						AccesoAPerfiles.OK -> {
+							pidiendoPin = null
+							errorDePin = null
+						}
+						AccesoAPerfiles.PIN_INCORRECTO -> {
+							// Con intentos si el panel los dijo, y sin ellos si
+							// no: inventar el número es peor que no darlo.
+							errorDePin = when (val quedan = r.intentosRestantes) {
+								null -> context.getString(R.string.livetv_pin_incorrecto)
+								1 -> context.getString(R.string.livetv_pin_incorrecto_intentos, 1)
+								else -> context.getString(R.string.livetv_pin_incorrecto_intentos_pl, quedan)
+							}
+						}
+						AccesoAPerfiles.PIN_BLOQUEADO -> {
+							pinBloqueado = true
+							errorDePin = r.reintentarEnS?.let { s ->
+								context.getString(R.string.livetv_pin_bloqueado, (s + 59) / 60)
+							} ?: context.getString(R.string.livetv_pin_bloqueado_sin_tiempo)
+						}
+						else -> {
+							Toast.makeText(context, R.string.livetv_perfiles_no_se_pudo, Toast.LENGTH_LONG).show()
+							errorDePin = context.getString(R.string.livetv_perfiles_no_se_pudo)
+						}
+					}
+				}
+			},
+		)
+		return
+	}
+
+	lista?.let { l ->
+		PantallaDePerfiles(
+			lista = l,
+			onElegir = { elegido ->
+				LiveLog.info("perfiles.elegido", "id" to elegido.id, "infantil" to elegido.infantil)
+				if (elegido.id == perfilDeLaCaja.actual(servidorId)) {
+					// **Ya estás en éste: no se pide PIN ni se cambia nada.**
+					//
+					// Y el PIN se salta **porque no hay nada que proteger**: la
+					// sesión de la caja ya es la de este perfil, así que teclear
+					// no daría acceso a nada nuevo. Pedirlo y no comprobarlo
+					// contra el panel sería lo peligroso — un PIN que siempre
+					// abre enseña a confiar en un trámite que no valida.
+					//
+					// Sin esto daba «no se pudo entrar»: la sesión no cambia, y
+					// `SessionRepository.switchCurrentSession` contesta
+					// `NotAttempted` cuando el usuario pedido ya es el actual.
+					LiveLog.info("perfiles.yaEraEste", "id" to elegido.id)
+					onHecho()
+				} else if (elegido.tienePin) {
+					errorDePin = null
+					pinBloqueado = false
+					pidiendoPin = PeticionDePin(
+						titulo = context.getString(R.string.livetv_pin_titulo_perfil, elegido.nombre),
+						exito = elegido.nombre,
+						enviar = { pin -> cambiarDePerfil(elegido.id, pin) },
+					)
+				} else {
+					// **Sin PIN, el fallo también se dice.** Hasta el 22-dic este
+					// camino se quedaba mudo: con el contrato en 5 de 5 teles el
+					// panel contestaba 409 y la pantalla no se movía ni decía
+					// nada. Y desde ese día ésta es la primera pantalla que ve el
+					// abonado al abrir la app, así que un error callado ahí es
+					// una caja que no arranca sin explicación.
+					alcance.launch {
+						val r = cambiarDePerfil(elegido.id, pin = null)
+						if (r.acceso != AccesoAPerfiles.OK) {
+							Toast.makeText(context, textoDelFallo(context, r.acceso), Toast.LENGTH_LONG).show()
+						}
+					}
+				}
+			},
+		)
+	}
+}
+
+/**
+ * Qué se le dice al abonado cuando entrar no sale.
+ *
+ * **Cada caso tiene su frase porque cada uno se arregla de otra forma**: el del
+ * cupo lo desbloquea él apagando otra tele, y el del panel no lo arregla nadie
+ * desde el sillón. Un «no se pudo» para los dos manda a llamar a soporte por
+ * algo que se resuelve solo.
+ */
+private fun textoDelFallo(context: Context, acceso: AccesoAPerfiles): String = when (acceso) {
+	AccesoAPerfiles.LIMITE_DE_TELES -> context.getString(R.string.livetv_perfiles_sin_teles)
+	else -> context.getString(R.string.livetv_perfiles_no_se_pudo)
+}

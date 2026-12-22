@@ -45,6 +45,7 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.perfiles.EntradaAPerfil
 import org.jellyfin.androidtv.ui.perfiles.PantallaDePerfiles
 import org.jellyfin.livetv.perfiles.CambioDePerfil
+import org.jellyfin.livetv.perfiles.PerfilDeLaCaja
 import org.jellyfin.livetv.perfiles.RespuestaDelPanel
 import org.koin.compose.koinInject
 import org.jellyfin.androidtv.ui.perfiles.PeticionDePin
@@ -115,6 +116,7 @@ private fun DevMenu() {
 		autenticacion = koinInject(),
 		liberador = koinInject(),
 		catalogo = LiveTvCatalog.of(context),
+		perfilDeLaCaja = PerfilDeLaCaja(context),
 	)
 
 	// Devuelve lo que el teclado del PIN espera, para que el camino con PIN y el

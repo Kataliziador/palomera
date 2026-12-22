@@ -6,6 +6,7 @@ import io.kotest.matchers.shouldNotBe
 import kotlinx.serialization.json.Json
 import org.jellyfin.androidtv.auth.model.AuthenticationStoreUser
 import org.jellyfin.androidtv.auth.model.dispositivoDeQuickConnect
+import org.jellyfin.androidtv.auth.model.dispositivoDePerfil
 import org.jellyfin.androidtv.auth.model.dispositivoDeSesion
 import org.jellyfin.androidtv.util.sdk.forUser
 import org.jellyfin.sdk.model.DeviceInfo
@@ -71,5 +72,45 @@ class DispositivoDeSesionTests : FunSpec({
 		val u = AuthenticationStoreUser(name = "maria", accessToken = "t", deviceId = "caja-base")
 		val leido = Json.decodeFromString<AuthenticationStoreUser>(Json.encodeToString(AuthenticationStoreUser.serializer(), u))
 		leido.deviceId shouldBe "caja-base"
+	}
+
+	// ## El fallo del 22-dic: el sufijo se aplicaba dos veces
+	//
+	// `EntradaAPerfil` derivaba el dispositivo del perfil a partir de
+	// `sesiones.dispositivo.value`, que **ya es el del perfil** en cuanto se ha
+	// entrado a uno. Entrar otra vez al mismo perfil daba `base-p_4-p_4`, o sea
+	// un aparato **nuevo** para Jellyfin.
+	//
+	// Medido ese dia en el Android TV virtual: dos dispositivos `AOSP TV on x86`
+	// del mismo perfil con 44 s de diferencia, y el contrato en 5 de 5 teles.
+	// Cada vez que el abonado vuelve a su perfil, una tele menos.
+
+	test("el dispositivo de un perfil se deriva de la instalacion, no de la sesion") {
+		dispositivoDePerfil(DeviceInfo(id = "caja1", name = "Caja"), "p_4").id shouldBe "caja1--perfil-p_4"
+	}
+
+	test("volver al mismo perfil da el mismo dispositivo, no uno nuevo") {
+		val instalacion = DeviceInfo(id = "caja1", name = "Caja")
+		dispositivoDePerfil(instalacion, "p_4").id shouldBe dispositivoDePerfil(instalacion, "p_4").id
+	}
+
+	test("aplicarlo sobre un dispositivo que ya es de perfil no encadena sufijos") {
+		val yaDePerfil = dispositivoDePerfil(DeviceInfo(id = "caja1", name = "Caja"), "p_4")
+		dispositivoDePerfil(yaDePerfil, "p_4").id shouldBe "caja1--perfil-p_4"
+	}
+
+	test("una id de instalacion con guiones no se parte") {
+		val conGuiones = DeviceInfo(id = "a1b2-c3d4-e5f6", name = "Caja")
+		dispositivoDePerfil(conGuiones, "p_4").id shouldBe "a1b2-c3d4-e5f6--perfil-p_4"
+	}
+
+	test("dos perfiles de la misma caja son dos dispositivos") {
+		val instalacion = DeviceInfo(id = "caja1", name = "Caja")
+		dispositivoDePerfil(instalacion, "p_2").id shouldNotBe dispositivoDePerfil(instalacion, "p_4").id
+	}
+
+	test("cambiar de perfil desde otro perfil no arrastra el anterior") {
+		val enPeques = dispositivoDePerfil(DeviceInfo(id = "caja1", name = "Caja"), "p_4")
+		dispositivoDePerfil(enPeques, "p_2").id shouldBe "caja1--perfil-p_2"
 	}
 })
