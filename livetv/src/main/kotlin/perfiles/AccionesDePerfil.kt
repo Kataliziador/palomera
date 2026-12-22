@@ -124,6 +124,98 @@ class AccionesDePerfil(context: Context) {
 		baseDelServicio,
 	)
 
+	/**
+	 * Crear un perfil (`POST /v1/perfiles`, §7.bis).
+	 *
+	 * El tope lo hace cumplir **el panel**, con su 409 `limiteDePerfiles`: la app
+	 * esconde el botón cuando ya se llegó, pero esconder no es impedir — dos teles
+	 * a la vez ven las dos el mismo hueco libre.
+	 */
+	suspend fun crear(
+		direccionJellyfin: String?,
+		cabecera: String?,
+		nombre: String,
+		avatar: String?,
+		infantil: Boolean,
+		baseDelServicio: String? = null,
+	): RespuestaDelPanel {
+		val cuerpo = buildString {
+			append("""{"nombre":""").append(json(nombre.trim()))
+			if (!avatar.isNullOrBlank()) append(""","avatar":""").append(json(avatar))
+			append(""","infantil":""").append(infantil)
+			append('}')
+		}
+		return postear(direccionJellyfin, cabecera, RUTA_PERFILES, cuerpo, "crear", baseDelServicio)
+	}
+
+	/**
+	 * Editar un perfil (`PATCH /v1/perfiles/{id}`, §7.bis).
+	 *
+	 * El cuerpo lo arma [CuerpoDeEdicion], que manda **sólo lo que cambia**. Un
+	 * cuerpo nulo no se envía: una petición que no cambia nada gasta una conexión
+	 * y deja en el registro del site una línea que parece un cambio.
+	 */
+	suspend fun editar(
+		direccionJellyfin: String?,
+		cabecera: String?,
+		perfilId: String,
+		cuerpo: String?,
+		baseDelServicio: String? = null,
+	): RespuestaDelPanel {
+		if (cuerpo == null) {
+			LiveLog.info("perfiles.sinCambios", "perfil" to perfilId)
+			return RespuestaDelPanel(AccesoAPerfiles.OK, codigo = 204)
+		}
+		return postear(
+			direccionJellyfin, cabecera, "$RUTA_PERFILES/$perfilId", cuerpo,
+			"editar", baseDelServicio, metodo = "PATCH",
+		)
+	}
+
+	/**
+	 * Borrar un perfil (`DELETE /v1/perfiles/{id}`, §7.bis).
+	 *
+	 * **Se va todo lo suyo**, favoritos y «seguir viendo» incluidos (decisión de
+	 * Edgar del 22-dic), así que quien llama a esto tiene que haber enseñado antes
+	 * un aviso que **nombre al perfil** y diga que es definitivo. No se puede
+	 * deshacer desde ninguna de las cuatro apps.
+	 */
+	suspend fun borrar(
+		direccionJellyfin: String?,
+		cabecera: String?,
+		perfilId: String,
+		baseDelServicio: String? = null,
+	): RespuestaDelPanel = postear(
+		direccionJellyfin, cabecera, "$RUTA_PERFILES/$perfilId", null,
+		"borrar", baseDelServicio, metodo = "DELETE",
+	)
+
+	/**
+	 * Poner, cambiar o quitar el PIN de adultos (`POST /v1/perfiles/adultos/pin`).
+	 *
+	 * Uno por contrato (§6), así que no lleva id de perfil. `nuevo` nulo lo quita,
+	 * y entonces `actual` es obligatorio: «el que se puede quitar sin saberlo no
+	 * es un PIN».
+	 */
+	suspend fun pinDeAdultos(
+		direccionJellyfin: String?,
+		cabecera: String?,
+		nuevo: String?,
+		actual: String?,
+		baseDelServicio: String? = null,
+	): RespuestaDelPanel {
+		val cuerpo = buildString {
+			append("""{"nuevo":""")
+			append(if (nuevo == null) "null" else json(nuevo))
+			if (!actual.isNullOrBlank()) append(""","actual":""").append(json(actual))
+			append('}')
+		}
+		return postear(
+			direccionJellyfin, cabecera, RUTA_PIN_ADULTOS, cuerpo,
+			"pinDeAdultos", baseDelServicio,
+		)
+	}
+
 	private suspend fun postear(
 		direccionJellyfin: String?,
 		cabecera: String?,
@@ -131,6 +223,7 @@ class AccionesDePerfil(context: Context) {
 		cuerpo: String?,
 		que: String,
 		baseDelServicio: String?,
+		metodo: String = "POST",
 	): RespuestaDelPanel = withContext(Dispatchers.IO) {
 		if (cabecera.isNullOrBlank()) {
 			LiveLog.warn("perfiles.sinCabecera", "accion" to que)
@@ -147,7 +240,7 @@ class AccionesDePerfil(context: Context) {
 			return@withContext RespuestaDelPanel(AccesoAPerfiles.NO_SE_SUPO)
 		}
 
-		runCatching { enviar(url, cabecera, cuerpo) }.getOrElse { fallo ->
+		runCatching { enviar(url, cabecera, cuerpo, metodo) }.getOrElse { fallo ->
 			// **No se reintenta.** Con un PIN dentro, un reintento automático
 			// gasta un intento del abonado sin que él haya tecleado nada.
 			LiveLog.warn(
@@ -168,12 +261,50 @@ class AccionesDePerfil(context: Context) {
 		}
 	}
 
-	private fun enviar(url: String, cabecera: String, cuerpo: String?): RespuestaDelPanel {
+	private fun enviar(
+		url: String,
+		cabecera: String,
+		cuerpo: String?,
+		metodo: String = "POST",
+	): RespuestaDelPanel {
 		val conexion = (URL(url).openConnection() as HttpURLConnection).apply {
 			RegistryTrust.aplicarA(this, contexto)
 			connectTimeout = LiveTuning.CONFIG_CONNECT_TIMEOUT_MS
 			readTimeout = LiveTuning.CONFIG_READ_TIMEOUT_MS
-			requestMethod = "POST"
+			// **`PATCH` no lo acepta `setRequestMethod`**: su lista está fija en
+			// `java.net.HttpURLConnection` y no lo incluye, así que lanza.
+			//
+			// **Lo primero que probé fue `X-HTTP-Method-Override`, y está
+			// medido que no sirve**: el 22-dic, contra el panel de la oficina,
+			// `PATCH` directo contesta **401** —la ruta existe y pide
+			// autorización— y `POST` con esa cabecera contesta **405**. O sea
+			// que el atajo habría fallado en producción sin que nadie lo viera
+			// hasta que un abonado intentara cambiarse el nombre.
+			//
+			// Y el contrato **no se cambia para esto**: el panel hace `PATCH`
+			// nativo y Roku y las smart TV no tienen este problema. Es un
+			// defecto de una clase de Java, no del diseño.
+			//
+			// Se escribe el campo heredado a mano. La alternativa era traer
+			// OkHttp al módulo —ya está en el classpath por Media3—, pero eso
+			// obliga a rehacer el camino de `RegistryTrust`, que es justo lo
+			// que vigila la comprobación `e)`, y por una ruta no compensa.
+			if (metodo == "PATCH") {
+				requestMethod = "POST"
+				val puesto = runCatching {
+					java.net.HttpURLConnection::class.java
+						.getDeclaredField("method")
+						.apply { isAccessible = true }
+						.set(this, "PATCH")
+				}.isSuccess
+				// **Nunca se manda un POST creyendo que es un PATCH.** Si el
+				// campo no se deja escribir, se abandona: en esa ruta un POST
+				// es otra cosa, y hacerlo en silencio cambiaría algo que nadie
+				// pidió. Medido que hoy funciona; esto es para el día que no.
+				if (!puesto) throw java.net.ProtocolException("PATCH no disponible")
+			} else {
+				requestMethod = metodo
+			}
 			setRequestProperty("Accept", "application/json")
 			setRequestProperty("Authorization", cabecera)
 			// Un POST sin cuerpo es legítimo aquí: `/adultos/bloquear` no lleva
@@ -239,6 +370,8 @@ class AccionesDePerfil(context: Context) {
 	}
 
 	private companion object {
+		const val RUTA_PERFILES = "/v1/perfiles"
+		const val RUTA_PIN_ADULTOS = "/v1/perfiles/adultos/pin"
 		const val RUTA_ENTRAR = "/v1/perfiles/entrar"
 		const val RUTA_DESBLOQUEAR = "/v1/perfiles/adultos/desbloquear"
 		const val RUTA_BLOQUEAR = "/v1/perfiles/adultos/bloquear"
