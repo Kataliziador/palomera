@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -114,9 +117,39 @@ fun PantallaDePerfiles(
 
 			Spacer(Modifier.height(44.dp))
 
+			// **Al abrirse no hay nada elegido**, medido el 22-dic en el Android
+			// TV virtual contra el contrato 2: ninguna de las dos fichas tiene su
+			// borde blanco hasta que se pulsa ABAJO **dos veces**, y ACEPTAR antes
+			// de eso activa «Inicio» de la barra y se sale de la pantalla.
+			//
+			// **Lo que no es:** la pantalla no es inoperable — con dos pulsaciones
+			// se llega y el borde aparece. Lo escribí así primero y era falso; la
+			// captura que lo desmiente es la de dos ABAJO.
+			//
+			// **Y el defecto no es de aquí**: el propio menú de desarrollador abre
+			// igual, sin ninguna fila marcada. O sea que lo que falta es que el
+			// contenedor ceda el foco, y hoy esta pantalla vive dentro de él. Por
+			// eso este `requestFocus` **no se puede dar por validado**: se pidió,
+			// se instaló y el borde seguía sin salir al abrir. Queda porque es lo
+			// que va a hacer falta cuando la pantalla tenga su propio anfitrión
+			// —que es como la monta el camino de verdad, no el menú—, y porque no
+			// empeora nada: si la petición falla, se queda como estaba.
+			//
+			// `runCatching` porque pedir el foco a un nodo que aún no está en el
+			// árbol lanza, y la lista llega de la red.
+
+			val primeraFicha = remember { FocusRequester() }
+			LaunchedEffect(lista.perfiles.size) {
+				if (lista.perfiles.isNotEmpty()) runCatching { primeraFicha.requestFocus() }
+			}
+
 			Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
-				lista.perfiles.forEach { perfil ->
-					FichaDePerfil(perfil = perfil, onClick = { onElegir(perfil) })
+				lista.perfiles.forEachIndexed { indice, perfil ->
+					FichaDePerfil(
+						perfil = perfil,
+						onClick = { onElegir(perfil) },
+						modifier = if (indice == 0) Modifier.focusRequester(primeraFicha) else Modifier,
+					)
 				}
 			}
 		}
