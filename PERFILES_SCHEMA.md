@@ -189,8 +189,8 @@ Y por perfil:
 |---|---|---|---|
 | `id` | texto | **sí** | **el perfil se descarta** |
 | `nombre` | texto | **sí** | **el perfil se descarta** |
-| `avatar` | texto | no | iniciales del nombre |
-| `avatarUrl` | texto | no | se arma con el `id` del usuario, o iniciales |
+| `avatar` | texto | no | **se ignora** desde el 22-dic (§13): la imagen es la inicial |
+| `avatarUrl` | texto | no | **se ignora** desde el 22-dic (§13) |
 | `orden` | entero | no | ordena por nombre |
 | `principal` | booleano | no | `false` |
 | `infantil` | booleano | no | `false` |
@@ -1135,26 +1135,47 @@ como si llevara semanas asentado.
 
 ---
 
-## 13. Avatares
+## 13. La imagen de un perfil es su inicial
 
-**24 avatares de catálogo, y nunca una foto.**
+**Decisión de Edgar del 22-dic, y vale para las cuatro apps.** La imagen de cada
+perfil es **la letra inicial de su nombre**, sobre el círculo, como ya se veía al
+abrir la app. Sus palabras: «más adecuada y simple a la vista».
 
-| | |
-|---|---|
-| cuántos | 24, con un grupo pensado para niños |
-| qué son | ilustraciones propias: animales, formas y colores |
-| formato | SVG de origen, PNG cuadrado de 300×300 |
-| fondo | sólido, para que se recorten contra el fondo oscuro |
-| respaldo | la inicial del nombre sobre un color fijo por perfil |
+**Esta sección decía otra cosa hasta hoy**, y conviene que quede escrito qué
+decía: 24 avatares de catálogo —ilustraciones propias de animales, formas y
+colores—, que el panel subiría a Jellyfin como imagen del usuario, y la inicial
+como **respaldo** para quien no eligiera ninguno. Se retiran los 24. La inicial
+deja de ser el respaldo y pasa a ser lo único.
 
-**Originales, sin personajes de marcas conocidas.** No es estética: es lo que
-evita que una tienda rechace la app por derechos de un tercero.
+Lo que se gana no es sólo trabajo de dibujo: eran 24 ilustraciones que había que
+producir, revisar por derechos de terceros —«originales, sin personajes de marcas
+conocidas», decía esta misma sección—, empaquetar en cuatro apps y mantener
+iguales en las cuatro. La inicial no hay que producirla, no infringe nada y ya
+está escrita.
 
-Cómo llega a la tele: el panel guarda el catálogo y, al elegir uno, lo sube como
-imagen del usuario de Jellyfin (`POST /Users/{id}/Images/Primary`). Las apps la
-leen de Jellyfin como ya hacen hoy. **Ninguna app descarga el catálogo
-completo**, y por eso `avatar` (§3) es un identificador y no una URL: sirve para
-pintar la cuadrícula de elección con los recursos que la app ya trae.
+### El campo `avatar` no se borra, se deja de mirar
+
+**Sigue viajando en la lista (§3) y las apps lo ignoran.** No es pereza, son dos
+razones:
+
+- **los contratos sólo crecen hacia atrás compatible** (`CLAUDE.md` §1): quitar
+  un campo que los paneles ya emiten obliga a desplegar panel y app a la vez en
+  todos los sites, que es justo lo que este documento existe para no tener que
+  hacer;
+- **lo que ya está guardado se queda guardado.** El panel no borra los valores
+  que tenga: borrarlos sería una migración destructiva para no ganar nada, y el
+  día que se quiera una imagen de verdad —una foto, no un animal— el hueco
+  sigue ahí.
+
+**Lo que el panel sí hace es dejar de ofrecerlo**: la pantalla de crear y la de
+editar de las cuatro apps **no enseñan selector de avatar**, y un `PATCH` no
+manda `avatar` nunca. El 409 `avatarDesconocido` se queda en la lista de motivos
+por lo mismo que el campo, y ninguna app debería provocarlo.
+
+**`avatarUrl` corre la misma suerte**: si el panel lo da, hoy no se pinta. Nadie
+ha construido la subida de imágenes todavía, así que esto no quita nada que
+exista — pero queda dicho, porque «el panel lo manda» no es razón suficiente
+para que una app lo enseñe.
 
 ---
 
