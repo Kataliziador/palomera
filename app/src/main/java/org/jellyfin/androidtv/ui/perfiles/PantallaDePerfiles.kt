@@ -190,10 +190,19 @@ private fun FichaDePerfil(
 				),
 			contentAlignment = Alignment.Center,
 		) {
-			// **Las iniciales son el respaldo, no el plan.** El avatar lo sube
-			// el panel a Jellyfin como imagen del usuario (§13), y hasta que
-			// esta pantalla sepa cargarla, las iniciales son lo que se ve.
-			// Se dibujan igual para el caso real de un perfil sin avatar.
+			// **La inicial es el plan, no el respaldo** — cambiado el 22-dic por
+			// decisión de Edgar, y vale para las cuatro apps. Antes aquí decía
+			// que las iniciales eran lo que se veía «hasta que esta pantalla
+			// sepa cargar» el avatar del catálogo de 24 (§13).
+			//
+			// Ya no hay nada que cargar: los avatares de animales se retiran
+			// porque la inicial es «más adecuada y simple a la vista», que es
+			// exactamente lo que se ve al abrir la app hoy.
+			//
+			// El campo `avatar` **sigue viajando y se sigue ignorando**: el
+			// contrato sólo crece hacia atrás compatible, y los paneles ya
+			// tienen valores guardados. Borrarlos sería una migración
+			// destructiva para no ganar nada.
 			Text(
 				text = perfil.iniciales,
 				color = LiveTvPaleta.tinta,
