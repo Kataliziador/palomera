@@ -213,7 +213,12 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 	 * porque el panel lo comprueba en su paso 3, antes de usar el `secret` en el
 	 * paso 5.
 	 */
-	suspend fun entrarAPerfil(perfilId: String, pin: String?, secreto: String): RespuestaDelPanel {
+	suspend fun entrarAPerfil(
+		perfilId: String,
+		pin: String?,
+		secreto: String,
+		deviceId: String? = null,
+	): RespuestaDelPanel {
 		// **La caja y el `deviceId` son el mismo valor hoy, y es a propósito**:
 		// §5 cuenta teles por caja, y hasta que exista un `DeviceId` por perfil
 		// —que es la otra mitad de §4— esta caja es una sola tele. Mandar dos
@@ -227,7 +232,12 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 			secreto = secreto,
 			perfil = perfilId,
 			pin = pin,
-			deviceId = caja,
+			// **Desde el 22-dic el `deviceId` es el del perfil y la `caja` sigue
+			// siendo la de la caja**, que es lo que §5 pide: Jellyfin cierra
+			// sesiones por `DeviceId` —con uno compartido, «quitar tele» echa a
+			// los dos perfiles, medido el 20-dic— y las teles se cuentan por
+			// `caja`, que si no daría cinco teles para un solo aparato.
+			deviceId = deviceId ?: caja,
 			caja = caja,
 			baseDelServicio = baseDelServicio(),
 		)

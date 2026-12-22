@@ -42,7 +42,11 @@ import org.jellyfin.livetv.diagnostics.LiveLog
 import org.jellyfin.livetv.perfiles.AccesoAPerfiles
 import org.jellyfin.livetv.perfiles.ListaDePerfiles
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.ui.perfiles.EntradaAPerfil
 import org.jellyfin.androidtv.ui.perfiles.PantallaDePerfiles
+import org.jellyfin.livetv.perfiles.CambioDePerfil
+import org.jellyfin.livetv.perfiles.RespuestaDelPanel
+import org.koin.compose.koinInject
 import org.jellyfin.androidtv.ui.perfiles.PeticionDePin
 import org.jellyfin.androidtv.ui.perfiles.TecladoDePin
 
@@ -101,6 +105,34 @@ private fun DevMenu() {
 	var esperandoAlPanel by remember { mutableStateOf(false) }
 	var resumenAdultos by remember { mutableStateOf("sin probar") }
 	val alcance = rememberCoroutineScope()
+
+	// **Las piezas del cambio de sesión.** Viven en Koin porque son las mismas
+	// que usa la pantalla de acceso: no hay una segunda forma de autenticarse.
+	val entrada = EntradaAPerfil(
+		jellyfin = koinInject(),
+		servidores = koinInject(),
+		sesiones = koinInject(),
+		autenticacion = koinInject(),
+		liberador = koinInject(),
+		catalogo = LiveTvCatalog.of(context),
+	)
+
+	// Devuelve lo que el teclado del PIN espera, para que el camino con PIN y el
+	// camino sin PIN sean el mismo.
+	suspend fun cambiarDePerfil(perfilId: String, pin: String?): RespuestaDelPanel {
+		val cambio = entrada.entrar(perfilId, pin)
+		return RespuestaDelPanel(
+			acceso = when (cambio.paso) {
+				CambioDePerfil.Paso.HECHO -> AccesoAPerfiles.OK
+				else -> when (cambio.fallo) {
+					CambioDePerfil.Fallo.PIN_INCORRECTO -> AccesoAPerfiles.PIN_INCORRECTO
+					CambioDePerfil.Fallo.PIN_BLOQUEADO -> AccesoAPerfiles.PIN_BLOQUEADO
+					else -> AccesoAPerfiles.NO_SE_SUPO
+				}
+			},
+			codigo = null,
+		)
+	}
 	fun change(block: () -> Unit) { block(); tick++ }
 
 	val videoDecoders = remember(tick) {
@@ -186,12 +218,18 @@ private fun DevMenu() {
 					pidiendoPin = PeticionDePin(
 						titulo = context.getString(R.string.livetv_pin_titulo_perfil, elegido.nombre),
 						exito = elegido.nombre,
-						enviar = { pin ->
-							LiveTvCatalog.of(context).entrarAPerfil(elegido.id, pin, secreto = "")
-						},
+						// **El PIN y el cambio de sesión son la misma llamada**, no
+						// dos: §4 valida el PIN en el paso 3 del mismo `entrar`
+						// que autoriza el código del paso 5. Hacerlo en dos
+						// viajes gastaría dos intentos del abonado por cada uno
+						// que teclea.
+						enviar = { pin -> cambiarDePerfil(elegido.id, pin) },
 					)
 				} else {
-					Toast.makeText(context, elegido.nombre, Toast.LENGTH_SHORT).show()
+					// **Sin PIN se entra directamente, y «entrar» ya es entrar de
+					// verdad desde el 22-dic**: hasta ese día aquí sólo salía un
+					// aviso con el nombre, y la sesión de Jellyfin no se movía.
+					alcance.launch { cambiarDePerfil(elegido.id, pin = null) }
 				}
 			},
 		)
