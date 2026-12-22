@@ -671,6 +671,49 @@ un perfil infantil está siempre en `oculto` y el panel no acepta otra cosa, as�
 que el cambio arrastra eso sin preguntar. Y **el perfil principal no puede
 volverse infantil** — se quedaría un contrato sin nadie que lo administre.
 
+### Si hay un perfil infantil, el principal tiene que tener PIN
+
+**Decisión de Edgar del 22-dic**, y la pidió él después de que Samsung y Android
+TV vieran lo mismo el mismo día: desde «Peques» se entraba a «Oficina» sin que
+nadie pidiera nada.
+
+**Las dos apps estaban bien.** Las dos respetan `tienePin` y piden el teclado
+cuando el perfil lo tiene. Lo que pasaba es que **el perfil principal no tenía
+PIN**, y nada en este documento obligaba a que lo tuviera. Con eso, todo lo que
+§7 dice sobre un perfil infantil —que no ve adultos, que no administra, que está
+siempre en `oculto`— **no es exigible**: el peque sale del suyo en dos
+pulsaciones y entra en uno que lo ve todo.
+
+Es el agujero clásico del control parental: la puerta del cuarto cerrada y la de
+la calle abierta.
+
+**La regla, y son dos mitades que no se separan:**
+
+1. el panel **no crea** un perfil infantil, ni marca `infantil` uno que ya
+   existe, mientras el principal no tenga PIN → **409
+   `elPrincipalNecesitaPin`**;
+2. el panel **no quita** el PIN del principal mientras exista algún perfil
+   infantil → el mismo 409, en el `PATCH` que manda `"pin": null`.
+
+Sin la segunda, la primera no vale nada: se pone el PIN, se crea el peque y se
+quita el PIN a los diez segundos.
+
+**Qué hacen las apps.** La de crear un infantil **lleva primero a poner el PIN
+del principal** y sólo después crea, en un trámite seguido — no un 409 que el
+abonado tiene que interpretar. El 409 es la red por debajo, para el caso de dos
+teles a la vez.
+
+**Y los contratos que ya están mal no se rompen.** Hoy mismo hay uno así: el de
+la oficina tiene «Peques» infantil y «Oficina» sin PIN. El panel aplica la regla
+a lo que **cambia**, no a lo que ya existe, porque romper la lista dejaría a esa
+casa sin poder ver nada. Lo que sí hacen las apps es **decirlo**: con un infantil
+en la lista y el principal en `tienePin: false`, la pantalla de administrar
+avisa de que el control parental no está cerrado y ofrece cerrarlo. Un aviso que
+se puede resolver en el sitio donde aparece, no un error.
+
+**El dato ya está en la lista** (`tienePin` por perfil, §3), así que esto no
+añade ningún campo: lo que añade es quién tiene que mirarlo.
+
 ### Borrar: `DELETE /v1/perfiles/{id}`
 
 Devuelve **204**. El panel borra también el usuario de Jellyfin y **cierra sus
@@ -771,7 +814,7 @@ El cuerpo dice cuál:
 
 Los valores de `error`: `limiteDePerfiles`, `noSeBorraElPrincipal`,
 `elPrincipalNoEsInfantil`, `soloElPrincipalAdministra`, `nombreNoValido`,
-`avatarDesconocido`.
+`avatarDesconocido`, `elPrincipalNecesitaPin`.
 
 **`soloElPrincipalAdministra` sustituye a `perfilInfantilNoAdministra`**, que
 estuvo escrito aquí unas horas el 22-dic y lo propuso el panel de oficina al
