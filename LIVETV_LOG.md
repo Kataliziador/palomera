@@ -384,6 +384,8 @@ declararla.
 | ~~85~~ | ~~**El velo de la barra de canal subía encima del texto**~~ | — | **el enunciado original era falso y se corrige aquí: decía «no lleva velo», y sí lo llevaba.** Lo que pasaba es que el degradado repartía la subida por el 45 % de la altura de la barra, que es exactamente donde van el número, el nombre y las horas. Medido el 30-oct sobre la captura de la ficha, en una banda sin letras y tomando el máximo de la franja para que el patrón móvil no la falseara: el velo valía 0,71 donde va el nombre del canal. Proyectado a vídeo blanco a pantalla completa —alcanzable: nieve, un plató, unos créditos— el nombre salía a **2,03:1** y las horas a **1,66** y **1,58**. Cerrado el 30-oct con dos cambios: el desvanecido se agota dentro del relleno superior (0 → 0,72 en el 18 % de arriba, y de ahí plano hasta 0,90), y **las dos tintas secundarias dejan de ser grises fijos sobre vídeo**, porque ningún velo razonable sube un `#9DA1A6` a 4,5:1 contra blanco sin convertir la barra en una caja negra. Las siete filas de texto pasan ahora su suelo WCAG, la peor con 5,49 contra 4,5 |
 | ~~86~~ | ~~**La demo de OVH tenía tres canales y ningún logo**~~ | — | cerrado el 30-oct: ocho canales en tres grupos, con logo, corriendo en la demo de OVH. **Lo medido allí, que es lo que vale:** antes del cambio Flussonic iba a 1040-1050 % de 1600 y la demo a 0,88 núcleos; después, Flussonic a 1000-1061 % —no se le quitó nada— y la demo a **213 % para los ocho, 0,267 núcleos por canal**, contra los 0,29 estimados con tres. El total es **77,8 % de CPU usado y 22,2 % ocioso**, medido con deltas de `/proc/stat` en 15 s, sin ningún proceso en estado D. **La carga media engañaba**: marcaba 18,3 sobre 16 núcleos y parecía saturación, pero contaba hilos ejecutables de ráfaga corta; el instrumento bueno aquí es `/proc/stat`, no `loadavg`. El despliegue destapó dos cosas que sólo aparecen fuera de la máquina de desarrollo, las dos en `palco-demo` `92ac32f`: el anfitrión de OVH **no tiene ffmpeg** (vive en el contenedor) y `emitir.sh` apuntaba la tipografía a una ruta inexistente sin que nada fallara, porque `drawtext` cae a fontconfig en silencio |
 | 87 | **La app se llama `jellyfin-androidtv` al Jellyfin del ISP** | propia | cuarto sitio además de los tres del 27-oct, y §8 lo prohíbe. **Encontrado el 21-dic leyendo el registro de un arranque**, no por el comprobador: `GET /DisplayPreferences/livetv?client=jellyfin-androidtv`. Sale de `DisplayPreferencesStore.kt:20`, un valor por defecto del upstream. **No se arregla de paso, y el motivo es el coste:** ese texto no es una etiqueta, es **parte de la clave** con la que el servidor guarda las preferencias, así que cambiarlo no las renombra — las deja huérfanas, y eso incluye las del VOD (orden y tipo de vista de las bibliotecas). Archivo **fuera de §4.7** y en camino compartido, o sea Modo A con validación del VOD en pantalla. **Lo que lo hace menos urgente que el caso del 27-oct:** `DisplayPreferences` no sale en la lista de sesiones, que es lo que el panel de abonados le enseña al operador al confirmar un alta; esto sólo se ve mirando el registro o la base del servidor. La salida limpia, el día que toque, es **leer con la clave vieja y escribir con la nueva** durante una versión, no un cambio seco. Mientras tanto queda registrado en `NOMBRE_EN_MINUSCULA` con este número, así que el comprobador no lo olvida |
+| 88 | **El rescate de tunneled no salta mientras el reproductor almacena** | **A** | su guarda es `exo.isPlaying`, así que con `estado=almacenando` no cuenta: medido el 22-dic en el 301 tardó **18,1 s** en reaccionar en vez de los 8 de `TUNNELED_NO_IMAGE_MS`, y el 21-dic en el 3035 de Kabecera **no saltó nunca** —59 latidos almacenando, `frames=0`, sin imagen en 3 de 3 aperturas—. La función de al lado de `Media3LiveEngine.kt` lleva escrita la lección contraria para el otro mecanismo: «ninguna de ellas es “estar reproduciendo”» |
+| 89 | **Un canal con dos audios expone a veces uno solo** | **A** | medido el 22-dic en el 301: `tracks.crudo grupos=6` en una apertura y `grupos=3` en la otra, mismo canal y mismo playlist, así que el reproductor **vio de verdad** un audio. No es del registro. Pesa porque §6 dice que la etiqueta de idioma miente en algunos satélites y la pista de inglés es la única salida del abonado. **Sospecha, no medida:** el TS sirve `tracks-v1a1` con el español multiplexado dentro y los dos audios además aparte; si la lista del audio aparte tarda, Media3 se quedaría con el multiplexado |
 | ~~88~~ | ~~**La barra del canal duraba 6 s y el acuerdo de las cuatro apps era 5**~~ | — | **cerrado el 21-dic, validado en pantalla.** `diseno/tokens.json` fijó 5 s para las cuatro apps (`tiempo.barraVisible`) y las tres que existen estaban en 6 — aquí, Roku en `BARRA_CANAL_VISIBLE_S` y Samsung en `sintonia.js`, ésta con 10 s cuando hay controles abiertos—. Entró detrás de `barraCortaEnabled` **apagado**, porque 6 s era lo validado hasta ese día y un segundo menos sin mirarlo habría sido cambiar a ciegas. Edgar lo probó en la Skyworth con el **menú de audio abierto**, que es el caso peor: «los segundos que tiene configurados ahora mismo para esconder la barra es perfecto, da el tiempo suficiente». **Y el estado del instrumento se comprobó, que es lo que faltó la primera vez:** ese día hubo un primer «5 s alcanza» que se anotó sin mirar la caja, y la caja lo desmentía —`livetv.dev.xml` no existía, así que el interruptor nunca se encendió y lo que esa tele enseñaba eran los 6 s de siempre, y ninguna preferencia se había escrito desde el día anterior—. La buena se midió: APK con los 5 s ya de fábrica (`433f45b0…`, por huella), `livetv.dev.xml` con **sólo** `cmafPreferidoEnabled` y **sin** clave de barra —o sea que los 5 s salieron del valor de fábrica y no de una preferencia—, y `livetv.ultimo.xml` reescrito ese mismo día a las 11:05 con `prueba-3-audios`, que prueba que hubo canal sintonizado y menú que mirar. **El menú de audio no salía con tres idiomas, y eso costó media hora:** el canal de prueba publica el TS con **cero** `EXT-X-MEDIA` de audio —los tres van multiplexados— y sólo el fMP4 los declara, así que hizo falta encender `cmafPreferidoEnabled`. Es la trampa que §6 tiene escrita desde el 02-oct, y conviene saber que **un canal de prueba de varios audios no demuestra nada con el CMAF apagado**, que es como viene de fábrica. **Lo que había que mirar no era si la barra se va antes:** era si da tiempo a leer tres idiomas en el primer vistazo, porque cada ▲▼ dentro del menú reinicia la cuenta. **Una caja, una persona y una sentada** (§9), que es todo lo que hay y es el instrumento bueno para esto. El interruptor se queda, como el del tunneled: apagarlo devuelve una caja a 6 s sin recompilar. **No mide a las otras tres apps**: cada una necesita su propia mirada en su propia tele, y Samsung sobre todo, que hoy da casi el doble de tiempo justo en el caso que se probó |
 | ~~25~~ | ~~**`engine.attach` se llama ~2 veces por segundo mientras reproduce**~~ | — | el `update` del `AndroidView` corre en cada recomposición y las estadísticas recomponen cada 500 ms. 206 llamadas en 115 s. Rota el buffer de logcat en menos de un minuto. Solo `AspectoDeVideo.aplicar` necesita las estadísticas; `attach` debería correr cuando cambia la vista. **cerrado 06-oct, validado en pantalla por Edgar y activo de fábrica.** De 115 llamadas en 60 s a **0**, y el log de la sección de 259 líneas a 28. Tres cambios de canal dan tres `attach` y tres `frames.first` a 1.5–1.7 s. El interruptor se queda para reproducir el comportamiento anterior |
 | ~~24~~ | ~~**El decodificador AVC de Amlogic ignora el pulldown de H.264**~~ | — | saca 2 campos por imagen = 48 fps en contenido de cine, −17.5 % del ideal. El de MPEG-2 lo respeta (−0.2 %). Afecta igual a libVLC (47.99), así que **no se arregla en el cliente**. Decisión de Edgar: aceptarlo o tratar el canal en el headend **Cerrado 08-oct: se acepta, y el tunneled es la mitigación.** Decisión de Edgar tras 24 min de `hbohd` en pantalla: «el stream se ve limpio mientras está de corrido». No se arregla en el cliente —libVLC falla igual, 47.99— y el tunneled, que es de fábrica, se adoptó precisamente porque elimina esos microcortes. **No es medible en la configuración que se publica** y eso no tiene arreglo de método: hace falta ver la entrega de fotogramas, y con tunneled no la ven ni el contador propio ni `SurfaceFlinger --latency` (§6); sin tunneled el canal se cae cada 4 s. Volverá a importar el día que una caja obligue a apagar el tunneled |
@@ -9676,3 +9678,109 @@ que crearía una sesión nueva de más.
 `app/build/outputs/bundle/release/palomera-v0.1.0-rc.8-release.aab`
 (`versionCode 10008`, clave de producción). **Sustituye al rc.7**: el rc.7
 tiene este fallo y no debería salir a abonados.
+
+
+## Los tres canales del Flussonic de oficina, y dos fallos intermitentes del 301 — 2026-12-22
+
+**Qué se midió.** Los tres canales que el 8095 de oficina sirve desde el
+Flussonic de la oficina —**201 HBO HD**, **301 Discovery HD** (`interlaced:
+true`) y **3040 Food PURO 1080p**—, **tres aperturas por canal y dos minutos
+cada una**, en la Skyworth con la APK del PR #13. **Una apertura = un arranque
+de app**, no un zapeo, y eso es deliberado: el 21-dic quedó medido que
+sintonizar justo detrás de otro canal infla el primer cuadro hasta 8 s por el
+relevo del decodificador, así que midiendo así el número es del canal.
+
+| Canal | Apertura | 1er cuadro | Al vivo | Cortes | Audios |
+|---|---|---|---|---|---|
+| **201** HBO HD | 1 / 2 / 3 | 2 284 / 2 097 / 2 064 ms | 16,3 / 16,5 / 15,8 s | 0 / 0 / 0 | 2 — `spa`+`eng` en las tres |
+| | **mediana** | **2 097 ms** | | | |
+| **301** Discovery HD | 1 | **26 565 ms** | 19,1 s | **5** (4 en régimen) | 2 — `spa`+`eng` |
+| | 2 | 2 026 ms | 17,5 s | 0 | **1 — solo `spa`** |
+| | 3 | — perdida — | | | |
+| **3040** Food PURO | 1 / 2 / 3 | 1 967 / 2 179 / 2 157 ms | 17,7 / 16,9 / 17,0 s | 0 / 0 / 0 | 2 — `spa`+`eng` en las tres |
+| | **mediana** | **2 157 ms** | | | |
+
+**El 201 y el 3040 cumplen §10 con holgura:** seis aperturas entre 1 967 y
+2 284 ms —objetivo p50 < 2 s, aceptable < 3— y **cero rebuffers en doce minutos
+de reproducción**.
+
+**Visto bueno de Edgar, 22-dic:** «Ya los veo bien, cambié entre canales y
+funcionan». Con eso queda validado en pantalla que **el desentrelazado por VPU
+del 301 se ve bien** —el motor elige `deint=VPU` por el `interlaced: true` del
+panel, así que el contrato hace su trabajo— y que **el zapeo entre canales va
+bien en TS**, que es dato nuevo: la penalización de ~8 s por relevo del
+decodificador se midió sobre fMP4 de Kabecera y aquí no aparece.
+
+### El hallazgo que invierte la recomendación de perfil del 21-dic
+
+**El TS de Flussonic expone las dos pistas de audio.** El de Kabecera no lo
+conseguía con ningún parámetro —medido el 21-dic: `separate_audio=true`,
+`separate_audio=1` y `filter=tracks:` daban **cero** `EXT-X-MEDIA`, y sólo
+`index.fmp4.m3u8` declaraba dos—. Aquí sale de fábrica, y se ve en la caja:
+`audio.pistas cuantas=2 idiomas=[spa, eng]` en ocho de las nueve aperturas.
+
+Así que el perfil común recomendado pasa de **fMP4** a **TS (`index.m3u8`), una
+sola calidad, audios por `EXT-X-MEDIA`**, con `audioUrls` encima sólo para
+Samsung, cuyo AVPlay no sabe cambiar de pista (medido el 04-dic en una TU8200).
+Con TS se conservan además los CEA-608, que el fMP4 de Kabecera no declaraba, y
+se evita el canal que no daba imagen en fMP4 (el 3035, 3 de 3).
+
+Leído de los playlists el 22-dic, sin reproducir: los tres traen
+`TARGETDURATION` **3 o 4** —oscila, porque es el techo redondeado del segmento
+más largo de la ventana—, segmentos reales de **2,04 a 3,00 s**, **15 en la
+lista**, ventana de **37–38 s**, **ningún `EXT-X-SERVER-CONTROL`**, dos
+`EXT-X-MEDIA` (`spa` por defecto y `eng`) y **una sola calidad** 1920×1080 con
+`mp4a.40.2`, o sea AAC-LC. Existen además `index.fmp4.m3u8` y `index.ll.m3u8`;
+el segundo es el único con `EXT-X-SERVER-CONTROL`, y trae `PART-HOLD-BACK` pero
+**no `HOLD-BACK`**, así que leído como lista normal su suelo sería
+3 × `TARGETDURATION` = 18 s. La app **no consume LL-HLS** todavía.
+
+**Por qué los segmentos no salen de 2 s aunque se pidieran:** los tres son pase
+directo, así que Flussonic sólo puede cortar donde el origen pone un keyframe.
+El `segment_duration` y el GOP mandan al transcodificar, y transcodificar vídeo
+es lo que §2 prohíbe.
+
+### Los dos fallos intermitentes del 301, y a qué hora ocurrieron
+
+Se abren como pendientes **88** y **89**.
+
+**Edgar cree que vinieron de que él intervino en la caja durante la prueba**, y
+conviene dejar escrito que **las horas no lo sostienen para dos de los tres
+casos**. El reloj de la caja va 6 h por detrás del de este servidor, comprobado
+contra el avance de la campaña:
+
+| | hora de la caja | hora real | ¿coincide con su uso? |
+|---|---|---|---|
+| r1 301: rescate de tunneled | 21:35:50 → 21:36:16 | 03:35:50 → 03:36:16 | **no**, ~15 min antes |
+| r2 301: un solo audio | 21:44:07 | 03:44:07 | **no**, ~7 min antes |
+| r3 301: no se pudo entrar | — | 03:53:28 | **sí** |
+
+Su aviso llegó después de que `r3 201` cerrara a las 03:51:37, así que su uso
+explica **la apertura perdida del r3** —mi guion reinicia la app en cada
+apertura y chocamos por la misma pantalla— y **no** el arranque de 26,5 s ni la
+pérdida de la pista de inglés. Queda anotado así porque un pendiente cerrado
+con el enunciado equivocado reaparece con otro número tres semanas después.
+
+**Lo que su prueba visual sí cierra** es que, cuando el canal arranca bien, se
+ve bien y se zapea bien. Los dos fallos son **intermitentes** —uno de cada dos
+en una muestra de dos—, así que verlos funcionar es la muestra buena, no la
+ausencia del problema.
+
+### Dos columnas que no deben leerse como mérito
+
+En el 201 y el 3040 los fotogramas descartados salen **0** y los fps **vacíos**,
+y eso **no** significa que vayan perfectos: con tunneled encendido el contador
+de fotogramas no ve nada (`CLAUDE.md` §6). El único canal con cifras ahí es el
+301, y sólo porque el rescate le apagó el tunneled. Antes de leer esos ceros
+como un resultado hay que recordar que el instrumento es ciego en ese modo.
+
+### No medido
+
+La distancia real al vivo salió de **16–17 s con 14 000 ms pedidos**,
+consistente en los tres canales y las ocho aperturas buenas. No es el suelo de
+3 × `TARGETDURATION` —serían 9–12 s—, así que son otros ~2–3 s de origen **sin
+identificar**. Con 37 s de ventana sobra margen y no se tocó nada.
+
+Tampoco se midió: el cambio manual a inglés desde la barra (sólo se comprobó que
+las dos pistas **se exponen**), ni ninguna otra caja — todo esto sale de **una
+sola**, la Skyworth, que §9 advierte que es el mejor caso posible.
