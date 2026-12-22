@@ -1,0 +1,242 @@
+package org.jellyfin.livetv.perfiles
+
+import android.content.Context
+import org.jellyfin.livetv.LiveTuning
+import org.jellyfin.livetv.config.RegistryTrust
+import org.jellyfin.livetv.config.ServiceUrl
+import org.jellyfin.livetv.diagnostics.LiveLog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Lo que contestó el panel a una acción sobre un perfil.
+ *
+ * Lleva **siempre** un [acceso], y además los dos datos que la pantalla necesita
+ * para decir algo útil en vez de «error»:
+ *
+ * - [intentosRestantes], del cuerpo de un 422 (§6);
+ * - [reintentarEnS], del `Retry-After` de un 423 (§9).
+ *
+ * Los dos pueden ser nulos aunque el código los permita, y eso **no es un
+ * fallo**: el contrato dice que si el panel no los manda, la app dice lo que
+ * sabe y nada más. Inventar el número de intentos es peor que no darlo.
+ */
+data class RespuestaDelPanel(
+	val acceso: AccesoAPerfiles,
+	val codigo: Int? = null,
+	val intentosRestantes: Int? = null,
+	val reintentarEnS: Int? = null,
+) {
+	/** Si la pantalla debe dejar teclear otra vez el PIN. */
+	val dejaTeclearDeNuevo: Boolean get() = acceso.dejaTeclearDeNuevo
+}
+
+/**
+ * Las escrituras del contrato de perfiles: entrar, y los dos botones de adultos.
+ *
+ * Vive aparte de [PerfilesRepository] —que sólo lee la lista— porque lo que
+ * hacen es distinto en lo que importa: **esto cambia algo en el panel**, así que
+ * ni se reintenta solo ni se cachea. Un reintento automático de un PIN gasta un
+ * intento del abonado sin que él haya tecleado nada, que es exactamente el daño
+ * que §6 limita a cinco.
+ *
+ * ## Qué hace cada ruta, y qué necesita
+ *
+ * | ruta | cuerpo | hace falta Quick Connect |
+ * |---|---|---|
+ * | `POST /v1/perfiles/entrar` | `secret`, `perfil`, `pin?`, `deviceId`, `caja` | **sí** (§4) |
+ * | `POST /v1/perfiles/adultos/desbloquear` | `pin` | no |
+ * | `POST /v1/perfiles/adultos/bloquear` | — | no |
+ *
+ * Esa última columna es la que decide qué se puede probar sin tocar la puerta de
+ * entrada compartida con el VOD: **los dos botones de adultos validan un PIN
+ * contra el panel real sin cambiar de sesión**, y entrar a otro perfil no.
+ */
+class AccionesDePerfil(context: Context) {
+
+	private val contexto = context.applicationContext
+
+	/**
+	 * Entra al perfil elegido (§4).
+	 *
+	 * **No recoge el token ni cierra la sesión anterior**: eso es el camino de
+	 * entrada compartido con el VOD y va por su propio sitio. Aquí sólo se le
+	 * pide al panel que autorice el código para ese perfil, que es el paso que
+	 * valida el PIN y el límite de teles.
+	 */
+	suspend fun entrar(
+		direccionJellyfin: String?,
+		cabecera: String?,
+		secreto: String,
+		perfil: String,
+		pin: String?,
+		deviceId: String,
+		caja: String,
+	): RespuestaDelPanel {
+		val cuerpo = buildString {
+			append("""{"secret":""").append(json(secreto))
+			append(""","perfil":""").append(json(perfil))
+			if (!pin.isNullOrBlank()) append(""","pin":""").append(json(pin))
+			append(""","deviceId":""").append(json(deviceId))
+			append(""","caja":""").append(json(caja))
+			append('}')
+		}
+		return postear(direccionJellyfin, cabecera, RUTA_ENTRAR, cuerpo, "entrar")
+	}
+
+	/**
+	 * Desbloquea la biblioteca de adultos durante dos horas (§7).
+	 *
+	 * Quien la añade a la política de Jellyfin es el panel; la app sólo manda el
+	 * PIN y **limpia su propia caché de accesos** si tuviera una — en Android TV
+	 * no la hay, así que no hace falta nada más. Esa limpieza es obligatoria en
+	 * Moonfin, y está escrita en el contrato porque allí sin ella el PIN correcto
+	 * no enseñaba nada.
+	 */
+	suspend fun desbloquearAdultos(
+		direccionJellyfin: String?,
+		cabecera: String?,
+		pin: String,
+	): RespuestaDelPanel = postear(
+		direccionJellyfin,
+		cabecera,
+		RUTA_DESBLOQUEAR,
+		"""{"pin":${json(pin)}}""",
+		"adultos.desbloquear",
+	)
+
+	/** Vuelve a quitar la biblioteca de adultos. Sin cuerpo (§7). */
+	suspend fun bloquearAdultos(
+		direccionJellyfin: String?,
+		cabecera: String?,
+	): RespuestaDelPanel = postear(
+		direccionJellyfin,
+		cabecera,
+		RUTA_BLOQUEAR,
+		null,
+		"adultos.bloquear",
+	)
+
+	private suspend fun postear(
+		direccionJellyfin: String?,
+		cabecera: String?,
+		ruta: String,
+		cuerpo: String?,
+		que: String,
+	): RespuestaDelPanel = withContext(Dispatchers.IO) {
+		if (cabecera.isNullOrBlank()) {
+			LiveLog.warn("perfiles.sinCabecera", "accion" to que)
+			return@withContext RespuestaDelPanel(AccesoAPerfiles.NO_SE_SUPO)
+		}
+
+		val url = ServiceUrl.configDesdeServidor(
+			direccionJellyfin,
+			LiveTuning.CHANNEL_SERVICE_PORT,
+			ruta,
+		) ?: run {
+			LiveLog.warn("perfiles.sinUrl", "accion" to que, "direccion" to direccionJellyfin)
+			return@withContext RespuestaDelPanel(AccesoAPerfiles.NO_SE_SUPO)
+		}
+
+		runCatching { enviar(url, cabecera, cuerpo) }.getOrElse { fallo ->
+			// **No se reintenta.** Con un PIN dentro, un reintento automático
+			// gasta un intento del abonado sin que él haya tecleado nada.
+			LiveLog.warn(
+				"perfiles.accionNoSePudo",
+				"accion" to que,
+				"url" to url,
+				"fallo" to (fallo.message ?: fallo::class.java.simpleName),
+			)
+			RespuestaDelPanel(AccesoAPerfiles.NO_SE_SUPO)
+		}.also {
+			LiveLog.info(
+				"perfiles.accion",
+				"accion" to que,
+				"codigo" to it.codigo,
+				"decision" to it.acceso.name,
+				"intentos" to it.intentosRestantes,
+			)
+		}
+	}
+
+	private fun enviar(url: String, cabecera: String, cuerpo: String?): RespuestaDelPanel {
+		val conexion = (URL(url).openConnection() as HttpURLConnection).apply {
+			RegistryTrust.aplicarA(this, contexto)
+			connectTimeout = LiveTuning.CONFIG_CONNECT_TIMEOUT_MS
+			readTimeout = LiveTuning.CONFIG_READ_TIMEOUT_MS
+			requestMethod = "POST"
+			setRequestProperty("Accept", "application/json")
+			setRequestProperty("Authorization", cabecera)
+			// Un POST sin cuerpo es legítimo aquí: `/adultos/bloquear` no lleva
+			// ninguno (§7). Declarar `Content-Type` igualmente evita que algún
+			// proxy del site lo rechace por no saber qué es.
+			setRequestProperty("Content-Type", "application/json")
+			instanceFollowRedirects = false
+			doOutput = cuerpo != null
+		}
+
+		try {
+			cuerpo?.let { texto ->
+				conexion.outputStream.use { it.write(texto.toByteArray(Charsets.UTF_8)) }
+			}
+
+			val codigo = conexion.responseCode
+			val acceso = AccesoAPerfiles.desde(codigo)
+
+			// El cuerpo de un error llega por `errorStream`, no por
+			// `inputStream`: pedirlo del sitio equivocado lanza, y entonces los
+			// intentos restantes de un 422 se perderían siempre.
+			val leido = runCatching {
+				val flujo = if (codigo in 200..299) conexion.inputStream else conexion.errorStream
+				flujo?.bufferedReader()?.use { it.readText()?.take(MAX_BYTES) }
+			}.getOrNull()
+
+			return RespuestaDelPanel(
+				acceso = acceso,
+				codigo = codigo,
+				intentosRestantes = if (acceso == AccesoAPerfiles.PIN_INCORRECTO) {
+					IntentosDePin.delCuerpo(leido)
+				} else {
+					null
+				},
+				// Sólo la forma numérica, por lo mismo que en la lista: la forma
+				// con fecha depende del reloj de la caja, y una tele adelantada
+				// convertiría «espera 15 minutos» en «ya puedes».
+				reintentarEnS = if (acceso == AccesoAPerfiles.PIN_BLOQUEADO) {
+					conexion.getHeaderField("Retry-After")?.trim()?.toIntOrNull()?.takeIf { it > 0 }
+				} else {
+					null
+				},
+			)
+		} finally {
+			conexion.disconnect()
+		}
+	}
+
+	/** Escapa lo justo para meter un valor en el JSON a mano, sin dependencias. */
+	private fun json(valor: String): String = buildString {
+		append('"')
+		valor.forEach { c ->
+			when (c) {
+				'"' -> append("\\\"")
+				'\\' -> append("\\\\")
+				'\n' -> append("\\n")
+				'\r' -> append("\\r")
+				'\t' -> append("\\t")
+				else -> if (c < ' ') append("\\u%04x".format(c.code)) else append(c)
+			}
+		}
+		append('"')
+	}
+
+	private companion object {
+		const val RUTA_ENTRAR = "/v1/perfiles/entrar"
+		const val RUTA_DESBLOQUEAR = "/v1/perfiles/adultos/desbloquear"
+		const val RUTA_BLOQUEAR = "/v1/perfiles/adultos/bloquear"
+
+		/** Una respuesta de error de estas rutas es un objeto de dos campos. */
+		const val MAX_BYTES = 8 * 1024
+	}
+}

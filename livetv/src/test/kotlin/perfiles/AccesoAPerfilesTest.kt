@@ -45,6 +45,33 @@ class AccesoAPerfilesTest : StringSpec({
 		AccesoAPerfiles.desde(423) shouldBe AccesoAPerfiles.PIN_BLOQUEADO
 	}
 
+	"422 es el PIN equivocado, y todavía no bloquea" {
+		// **Lo encontró Roku el 22-dic.** El contrato fijaba «cinco fallos,
+		// quince minutos, 423» y no decía qué contesta el panel en los cuatro
+		// primeros, así que cualquier elección razonable mandaba al abonado a
+		// la pantalla equivocada: 401 a pedir un código nuevo, 403 a
+		// «Servicio suspendido», y 423 a esperar un cuarto de hora **con el
+		// teclado cerrado** que nadie le había impuesto.
+		AccesoAPerfiles.desde(422) shouldBe AccesoAPerfiles.PIN_INCORRECTO
+	}
+
+	"un PIN equivocado no saca al abonado de donde está" {
+		AccesoAPerfiles.PIN_INCORRECTO.cierraLaSesion shouldBe false
+	}
+
+	"el teclado se queda abierto con un 422 y se cierra con un 423" {
+		// Es la única diferencia que hace útil distinguirlos. §6 manda no
+		// volver a ofrecer el teclado durante un bloqueo, porque enseñarlo
+		// invita a teclear algo que ya no se va a validar.
+		AccesoAPerfiles.PIN_INCORRECTO.dejaTeclearDeNuevo shouldBe true
+		AccesoAPerfiles.PIN_BLOQUEADO.dejaTeclearDeNuevo shouldBe false
+	}
+
+	"ningún otro código deja volver a teclear" {
+		val dejan = (100..599).filter { AccesoAPerfiles.desde(it).dejaTeclearDeNuevo }
+		dejan shouldBe listOf(422)
+	}
+
 	"503 es que el panel no pudo decidir, y se sigue con el perfil activo" {
 		// Y **no** es un 401. Con un 401, una caída del Jellyfin del site
 		// mandaría a todas las teles del ISP a pedir un código nuevo a la vez,

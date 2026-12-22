@@ -82,6 +82,18 @@
     <string name="livetv_perfiles_teles" translatable="false">%1$d de %2$d televisiones en uso</string>
     <string name="livetv_perfiles_infantil" translatable="false">Infantil</string>
     <string name="livetv_perfiles_con_pin" translatable="false">Pide PIN</string>
+    <string name="livetv_pin_titulo_perfil" translatable="false">PIN de %1$s</string>
+    <string name="livetv_pin_titulo_adultos" translatable="false">PIN de adultos</string>
+    <string name="livetv_pin_ayuda" translatable="false">Marca las cuatro cifras con las flechas y ACEPTAR</string>
+    <string name="livetv_pin_incorrecto" translatable="false">PIN incorrecto</string>
+    <string name="livetv_pin_incorrecto_intentos" translatable="false">PIN incorrecto. Te queda %1$d intento</string>
+    <string name="livetv_pin_incorrecto_intentos_pl" translatable="false">PIN incorrecto. Te quedan %1$d intentos</string>
+    <string name="livetv_pin_bloqueado" translatable="false">Demasiados intentos. Vuelve a probar en %1$d minutos</string>
+    <string name="livetv_pin_bloqueado_sin_tiempo" translatable="false">Demasiados intentos. Vuelve a probar más tarde</string>
+    <string name="livetv_pin_borrar" translatable="false">Borrar</string>
+    <string name="livetv_pin_aceptar" translatable="false">Aceptar</string>
+    <string name="livetv_adultos_desbloqueado" translatable="false">Adultos desbloqueado por 2 horas</string>
+    <string name="livetv_adultos_bloqueado" translatable="false">Adultos bloqueado</string>
     <string name="livetv_acceso_suspendido_titulo" translatable="false">Servicio suspendido</string>
     <string name="livetv_acceso_suspendido_mensaje" translatable="false">Tu servicio está suspendido. Comunícate con tu proveedor de televisión.\n\nNo hace falta activar el aparato otra vez: en cuanto tu servicio se reanude, esta televisión entrará sola.</string>
     <string name="livetv_acceso_suspendido_breve" translatable="false">Servicio suspendido. Comunícate con tu proveedor; no hace falta un código nuevo.</string>

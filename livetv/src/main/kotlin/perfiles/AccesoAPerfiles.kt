@@ -38,6 +38,21 @@ enum class AccesoAPerfiles {
 	/** 409: no quedan teles. Se enseñan las que hay y se ofrece quitar una. */
 	LIMITE_DE_TELES,
 
+	/**
+	 * **422: el PIN es incorrecto, y todavía no bloquea.**
+	 *
+	 * Se dice, **se deja el teclado abierto** y se enseñan los intentos que
+	 * quedan si el panel los mandó ([IntentosDePin]).
+	 *
+	 * Existe porque §6 fijaba «cinco fallos, quince minutos, 423» sin decir qué
+	 * contesta el panel en los cuatro primeros, y **cualquier** elección
+	 * razonable mandaba al abonado a la pantalla equivocada: un 401 a pedir un
+	 * código de activación nuevo, un 403 a «Servicio suspendido», y un 423 a
+	 * esperar un cuarto de hora **con el teclado cerrado** que nadie le había
+	 * impuesto. **Lo encontró Roku el 22-dic.**
+	 */
+	PIN_INCORRECTO,
+
 	/** 423: PIN bloqueado. Se dice cuánto falta y **no** se vuelve a ofrecer el teclado. */
 	PIN_BLOQUEADO,
 
@@ -71,6 +86,16 @@ enum class AccesoAPerfiles {
 	 */
 	val cierraLaSesion: Boolean get() = this == TOKEN_NO_VALE || this == SUSPENDIDO
 
+	/**
+	 * Si la pantalla debe dejar teclear otra vez.
+	 *
+	 * **Es la única diferencia que hace útil distinguir el 422 del 423**, y por
+	 * eso vive aquí y no repartida por la interfaz. §6 manda no volver a ofrecer
+	 * el teclado durante un bloqueo: enseñarlo invita a teclear algo que ya no se
+	 * va a validar, y el abonado cree que falló él.
+	 */
+	val dejaTeclearDeNuevo: Boolean get() = this == PIN_INCORRECTO
+
 	companion object {
 		/**
 		 * Lo que dijo el panel sobre **un perfil concreto**: entrar, el PIN,
@@ -83,6 +108,7 @@ enum class AccesoAPerfiles {
 			403 -> SUSPENDIDO
 			404 -> PERFIL_DESCONOCIDO
 			409 -> LIMITE_DE_TELES
+			422 -> PIN_INCORRECTO
 			423 -> PIN_BLOQUEADO
 			else -> {
 				LiveLog.warn("perfiles.codigoNoEsperado", "codigo" to codigo)

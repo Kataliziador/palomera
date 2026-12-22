@@ -23,6 +23,9 @@ import org.jellyfin.livetv.config.ConfigRepository
 import org.jellyfin.livetv.config.OperatorMessage
 import org.jellyfin.livetv.config.EpgPointer
 import org.jellyfin.livetv.config.ServiceUrl
+import org.jellyfin.livetv.perfiles.AccesoAPerfiles
+import org.jellyfin.livetv.perfiles.AccionesDePerfil
+import org.jellyfin.livetv.perfiles.RespuestaDelPanel
 import org.jellyfin.livetv.perfiles.PerfilesRepository
 import org.jellyfin.livetv.perfiles.ResultadoDePerfiles
 import org.jellyfin.livetv.epg.EpgRepository
@@ -101,6 +104,7 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 	private val repository = ConfigRepository(context)
 	private val epgRepository = EpgRepository(context)
 	private val perfiles = PerfilesRepository(context)
+	private val acciones = AccionesDePerfil(context)
 	private val registro = RegistryRepository(context).apply {
 		appVersion = BuildConfig.VERSION_NAME
 	}
@@ -138,6 +142,55 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 			direccionJellyfin = servidores.currentServer.value?.address,
 			cabecera = cabeceraDeAutorizacion(),
 		)
+
+	/**
+	 * Desbloquea la biblioteca de adultos con el PIN del contrato (§7).
+	 *
+	 * Va por aquí y no por la pantalla porque la dirección y la cabecera salen
+	 * del mismo sitio que las de la lista, y duplicar esa derivación es como se
+	 * acaba preguntando a dos servidores distintos sin que nadie se entere.
+	 */
+	suspend fun desbloquearAdultos(pin: String): RespuestaDelPanel =
+		acciones.desbloquearAdultos(
+			direccionJellyfin = servidores.currentServer.value?.address,
+			cabecera = cabeceraDeAutorizacion(),
+			pin = pin,
+		)
+
+	/** Vuelve a quitarla. Sin cuerpo (§7). */
+	suspend fun bloquearAdultos(): RespuestaDelPanel =
+		acciones.bloquearAdultos(
+			direccionJellyfin = servidores.currentServer.value?.address,
+			cabecera = cabeceraDeAutorizacion(),
+		)
+
+	/**
+	 * Le pide al panel que autorice el perfil elegido (§4).
+	 *
+	 * **No completa la entrada**: recoger el token nuevo y cerrar la sesión
+	 * anterior es el camino compartido con el VOD y va por su propio sitio, con
+	 * su propia validación en pantalla. Lo que sí hace ya es **validar el PIN**,
+	 * porque el panel lo comprueba en su paso 3, antes de usar el `secret` en el
+	 * paso 5.
+	 */
+	suspend fun entrarAPerfil(perfilId: String, pin: String?, secreto: String): RespuestaDelPanel {
+		// **La caja y el `deviceId` son el mismo valor hoy, y es a propósito**:
+		// §5 cuenta teles por caja, y hasta que exista un `DeviceId` por perfil
+		// —que es la otra mitad de §4— esta caja es una sola tele. Mandar dos
+		// valores distintos ahora haría que el panel contase dos.
+		val caja = sesiones.dispositivo.value?.id
+			?: return RespuestaDelPanel(AccesoAPerfiles.NO_SE_SUPO)
+
+		return acciones.entrar(
+			direccionJellyfin = servidores.currentServer.value?.address,
+			cabecera = cabeceraDeAutorizacion(),
+			secreto = secreto,
+			perfil = perfilId,
+			pin = pin,
+			deviceId = caja,
+			caja = caja,
+		)
+	}
 
 	private fun cabeceraDeAutorizacion(): String? {
 		if (!dev.authorizationEnabled) return null
