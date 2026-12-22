@@ -579,19 +579,20 @@ los perfiles de prueba del contrato 2 los tuvo que crear el panel.
 renumerar obligaría a corregir cada referencia cruzada en cuatro proyectos a la
 vez, que es justo el coste que §10 existe para evitar.
 
-### Procedencia, antes que nada
+### Procedencia
 
 | qué | de dónde sale |
 |---|---|
-| que el abonado administre sus perfiles desde la app, y el operador desde el panel | **decisión de Edgar del 20-dic**, relatada por otra sesión. No la he visto escrita por él |
-| que el tope de perfiles salga del plan y lo haga cumplir el panel | lo mismo |
+| que el abonado administre sus perfiles desde la app, y el operador desde el panel | **decisión de Edgar del 20-dic** |
+| que el tope de perfiles salga del plan y lo haga cumplir el panel | igual que `adultosIncluidos` (§3), confirmado el 21-dic |
+| **la forma de las cuatro rutas**: cuerpos, códigos y quién puede llamarlas | escritas el 22-dic y **aprobadas por Edgar ese mismo día**, revisadas una por una |
+| que el perfil principal sólo se cambie desde el panel del ISP | **decisión de Edgar del 22-dic** |
+| que borrar un perfil borre todo lo suyo | **decisión de Edgar del 22-dic** |
 | que restablecer un PIN olvidado siga siendo sólo del ISP | **ya estaba** en §6 y no cambia |
-| **las rutas, los cuerpos, los códigos y quién puede llamarlas** | **propuesta mía del 22-dic.** Nadie las ha confirmado |
 
-Esa última fila es la importante: lo de abajo está en **«acordado»** en el
-sentido de §0 —decidido en su forma, sin cliente todavía— pero **su forma la
-decidí yo**. Antes de que Panel-Abonados escriba una línea, conviene que Edgar
-diga si la quiere así; cambiarla después cuesta cuatro proyectos.
+Todo esto está en **«acordado»** en el sentido de §0: decidido, sin cliente
+todavía. Panel-Abonados programa estas rutas primero; las cuatro apps van
+detrás.
 
 ### Quién puede llamarlas
 
@@ -656,12 +657,26 @@ Devuelve **204**. El panel borra también el usuario de Jellyfin y **cierra sus
 sesiones**, o la tele de otra habitación se quedaría viendo con un perfil que ya
 no existe.
 
+**Se va todo lo suyo: favoritos y «seguir viendo» incluidos.** Es **decisión de
+Edgar del 22-dic**, preguntada a propósito porque la alternativa era posible:
+guardar esos datos por si el perfil vuelve. Se descartó porque obliga al panel a
+arrastrar restos de perfiles que ya no existen, y **si alguien se equivoca,
+volver a crearlo cuesta cuatro pulsaciones**. Lo que no se puede es prometer que
+se conservan y que luego no estén.
+
+Así que la app **avisa de que es definitivo** antes de borrar, y nombra el perfil
+en el aviso: con un mando, «¿Seguro?» y un botón de aceptar están a la misma
+distancia que cualquier otra cosa.
+
 **El perfil principal no se borra.** No es una regla de cortesía: es el único que
 puede administrar los demás y el que ancla el contrato, así que borrarlo dejaría
 un contrato sin administrador y sin forma de recuperarlo desde ninguna app.
-Para cambiar quién es el principal hace falta el panel del ISP. **Queda escrito
-como lo que es: un hueco deliberado**, porque la alternativa —traspasar el
-principal desde la app— es una decisión de Edgar que nadie ha tomado.
+**Cambiar quién es el principal se hace sólo desde el panel del ISP**, y es
+**decisión de Edgar del 22-dic**, no un hueco. El motivo es concreto: si se
+pudiera traspasar desde la tele, cualquiera de la casa se lo quedaría sin que el
+titular se entere, y **sólo el ISP podría devolvérselo**. Una pantalla que
+traspasa el mando a tres metros y con un solo mando no tiene forma de comprobar
+quién la está usando.
 
 **Borrar el perfil que estás usando sí se puede**, y entonces la app vuelve a
 «¿Quién está viendo?». Es lo que pasaría de todas formas al cerrarse su sesión.
@@ -976,13 +991,18 @@ No se escribe como si estuviera cerrado, porque no lo está:
 | cómo se cobran los perfiles | Edgar |
 | si Kabecera cuenta teles por usuario y hay que pasarlo a contrato | **sin confirmar**: nadie preguntó a Kabecera |
 | si Jellyfin devuelve **401 en `QuickConnect/Initiate`** con Quick Connect desactivado | **sin medir**: en la oficina está activado, y verlo pedía cambiar ese servidor |
-| **si la forma de las cuatro rutas de §7.bis es la que quiere** | **Edgar.** Las escribí yo el 22-dic; nadie las ha confirmado y las leen cuatro proyectos |
-| **si el principal se puede traspasar desde la app** | **Edgar.** Hoy §7.bis lo deja fuera a propósito: cambiarlo pide el panel del ISP |
-| si borrar un perfil debe conservar algo suyo —favoritos, seguir viendo— | **Edgar.** Hoy §7.bis borra el usuario de Jellyfin entero |
+
 
 **Tres salieron de esta lista el 21-dic**, preguntadas y contestadas por Edgar:
 adultos va por plan (§3), el panel libera una caja a los **30 días** (§5) y
 fuera de Android se empaquetan **dos pesos de Roboto**, normal y negrita.
+
+**Y otras tres el 22-dic**, las de §7.bis: la forma de las cuatro rutas queda
+como está, **el principal sólo se cambia desde el panel del ISP**, y **borrar un
+perfil borra todo lo suyo**, favoritos y «seguir viendo» incluidos. Entraron y
+salieron de esta lista el mismo día porque se escribieron y se preguntaron
+seguidas — conviene que quede dicho, para que nadie lea «decidido el 22-dic»
+como si llevara semanas asentado.
 
 ---
 
