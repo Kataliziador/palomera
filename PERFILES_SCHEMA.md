@@ -431,6 +431,37 @@ que un abonado que se equivoca tres veces no se quede fuera media tarde.
 El bloqueo es **por perfil y por contrato**, no por caja: si no, bastaría con
 cambiar de aparato.
 
+**Y en los cuatro primeros la respuesta es `422`, con los que quedan dentro:**
+
+```json
+{ "error": "pinIncorrecto", "intentosRestantes": 3 }
+```
+
+- **La cuenta la lleva el panel y la app no la calcula nunca.** No puede: el
+  contador es por perfil y por contrato, así que una caja no sabe cuántas veces
+  se ha fallado desde otra. Una app que lleve su propio contador enseñará un
+  número falso en cuanto haya dos teles.
+- **`intentosRestantes` es lo que falta para el bloqueo, y en un 422 siempre es
+  1 o más.** El fallo que agota la cuenta no es un 422: es el **423** con su
+  `Retry-After`. Un `0`, un negativo o un valor ilegible se tratan como si el
+  campo **no viniera**.
+- **Si no viene, la app dice «PIN incorrecto» y ya.** No se inventa el número,
+  por lo mismo que en §3 un campo ausente nunca abre una puerta: aquí un número
+  inventado es peor que ninguno, porque el abonado se fía de él y se queda
+  bloqueado contándose dos intentos que no tenía.
+- **El teclado se queda abierto**, al revés que en el 423. Es la diferencia que
+  hace útil distinguirlos: con un 422 el abonado tiene que poder volver a
+  intentarlo sin salir de la pantalla.
+- **`Retry-After` no viaja en un 422.** No hay nada que esperar, y mandarlo
+  invitaría a una app a tratarlo como un bloqueo.
+- **Es el mismo código para los dos PIN**, el de perfil y el de adultos. Cuál
+  era se sabe por el endpoint al que se llamó, no por el código.
+- **Un `503` no gasta intento.** Si el panel no pudo decidir —no alcanza a su
+  Jellyfin, por ejemplo— no ha comprobado ningún PIN, así que no puede haber
+  fallado uno. Gastarlo acercaría al abonado a un bloqueo por una avería del
+  site, que es justo lo que §9 evita contestando 503 y no 401.
+- **Un acierto pone la cuenta a cero.**
+
 **Y mientras dure, la app no vuelve a ofrecer el teclado.** Enseñarlo otra vez
 invita a teclear algo que ya no se va a validar, y el abonado cree que falló él.
 Los segundos que faltan llegan en la respuesta (§9), así que la pantalla puede
@@ -560,6 +591,7 @@ exactamente lo que este documento viene a impedir.
 | **403** | el contrato está **suspendido** | «Servicio suspendido». Un código nuevo no lo arregla |
 | **404** | **ese perfil no existe** en este contrato | volver a pedir la lista y enseñarla otra vez — **salvo si el 404 lo dio la lista misma**, que es «este site no sirve perfiles» (§3) |
 | **409** | **límite de teles** alcanzado | enseñar las teles y ofrecer quitar una (§9.bis) |
+| **422** | **el PIN es incorrecto**, y todavía no bloquea | decirlo, **dejar el teclado abierto** y enseñar los intentos que quedan |
 | **423** | **PIN bloqueado** | decir cuánto falta, con `Retry-After`. **No volver a ofrecer el teclado** |
 | **503** | el panel **no pudo decidir** | **seguir con el perfil activo**, con un aviso discreto |
 
@@ -577,6 +609,29 @@ día**. Las dos revisiones lo encontraron por separado.
 Ahora es **404**, y no revela nada que quien pregunta no sepa ya: su token ya
 demostró que es de ese contrato. La app vuelve a pedir la lista, que es lo que
 de verdad ha pasado — se quedó vieja.
+
+#### Un PIN equivocado es **422**, y no 401, 403 ni 423
+
+**Lo encontró Roku**, y el hueco era que §6 fijaba «cinco fallos, quince
+minutos, 423» sin decir **qué contesta el panel en los cuatro primeros**. Con
+sólo la tabla de arriba, cualquier elección razonable mandaba al abonado a la
+pantalla equivocada:
+
+| si el panel eligiera… | lo que el abonado vería | lo que pasó de verdad |
+|---|---|---|
+| **401** | «pide un código de activación nuevo» | tecleó mal cuatro cifras |
+| **403** | «Servicio suspendido» | tecleó mal cuatro cifras |
+| **423** | «espera 15 minutos» sin teclado | le quedan cuatro intentos |
+
+Los tres son el mismo error que las tres filas de arriba: un código que
+significa dos cosas. Y el tercero es el peor de los tres, porque **cierra el
+teclado**: §6 manda no volver a ofrecerlo durante un bloqueo, así que un 423
+prematuro deja al abonado esperando un cuarto de hora que nadie le impuso.
+
+**422 porque es el único que describe lo que pasó.** La petición está bien
+formada —cuatro cifras, como exige §6— y el servidor no puede procesarla. `400`
+diría que está malformada, que no lo está; `429` habla de demasiadas peticiones,
+que es trabajo del 423. El 422 no se usaba en este contrato.
 
 #### El 401 es sólo «el token no vale»
 
@@ -808,15 +863,17 @@ pintar la cuadrícula de elección con los recursos que la app ya trae.
 2. `POST /v1/perfiles/entrar` → valida contrato, suspensión, PIN y teles **en
    ese orden**, y autoriza el código de Quick Connect para ese usuario.
 3. Cuenta teles por **`caja`**, nunca por `DeviceId` ni por sesión.
-4. Guarda los dos PIN como hash. Cinco fallos, quince minutos, **423**.
+4. Guarda los dos PIN como hash. Un PIN equivocado es **422** con
+   `intentosRestantes`; al quinto fallo, quince minutos y **423**. Un `503` no
+   gasta intento y un acierto pone la cuenta a cero.
 5. Desbloquear adultos añade la biblioteca por dos horas, y una tarea revisa los
    vencidos **al arrancar**.
 6. No autorices nada en un contrato suspendido.
 7. No devuelvas nunca nombres de usuario de Jellyfin ni contraseñas.
 8. Sirve también `POST /v1/perfiles/adultos/bloquear`, `GET /v1/teles` y
    `DELETE /v1/teles/{caja}` (§7 y §9.bis).
-9. Manda `Retry-After` en el 423, y un **404** —no un 403— cuando el perfil no
-   existe.
+9. Manda `Retry-After` en el 423 y **nunca** en el 422, y un **404** —no un
+   403— cuando el perfil no existe.
 10. Sirve `/v1/` aunque ya exista `/v2/`.
 11. Anuncia `perfiles` en las capacidades del site (`CONFIG_SCHEMA.md` §8), o las
    apps no lo enseñarán.
