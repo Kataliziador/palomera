@@ -72,6 +72,10 @@
     <string name="livetv_acceso_titulo" translatable="false">Activa tu televisión</string>
     <string name="livetv_acceso_codigo_paso_1" translatable="false">1. Llama a tu proveedor de televisión.</string>
     <string name="livetv_acceso_codigo_paso_2" translatable="false">2. Dile que quieres activar este aparato.</string>
+    <!-- El secreto de Quick Connect venció. El servidor sí los da: lo que
+         hace falta es pedir otro, no irse a la contraseña. -->
+    <string name="livetv_acceso_codigo_vencido">Este código ya venció.</string>
+    <string name="livetv_acceso_pedir_otro_codigo">Pedir otro código</string>
     <string name="livetv_acceso_codigo_paso_3" translatable="false">3. Dale este código:</string>
     <string name="livetv_acceso_usar_codigo" translatable="false">Activar con código</string>
     <!-- Perfiles (PERFILES_SCHEMA.md). translatable=false por lo mismo que el

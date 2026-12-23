@@ -16,6 +16,7 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.model.ApiClientErrorLoginState
 import org.jellyfin.androidtv.auth.model.AuthenticatedState
 import org.jellyfin.androidtv.auth.model.AuthenticatingState
+import org.jellyfin.androidtv.auth.model.CaducadoQuickConnectState
 import org.jellyfin.androidtv.auth.model.ConnectedQuickConnectState
 import org.jellyfin.androidtv.auth.model.PendingQuickConnectState
 import org.jellyfin.androidtv.auth.model.RequireSignInState
@@ -48,6 +49,13 @@ class UserLoginQuickConnectFragment : Fragment() {
 
 		userLoginViewModel.clearLoginState()
 
+		binding.pedirOtroCodigo.setOnClickListener {
+			binding.error.text = null
+			binding.pedirOtroCodigo.isVisible = false
+			binding.loading.isVisible = true
+			lifecycleScope.launch { userLoginViewModel.initiateQuickconnect() }
+		}
+
 		lifecycleScope.launch {
 			viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
 				userLoginViewModel.initiateQuickconnect()
@@ -58,6 +66,19 @@ class UserLoginQuickConnectFragment : Fragment() {
 						is PendingQuickConnectState -> {
 							binding.quickConnectCode.text = state.code.formatCode()
 							binding.loading.isVisible = false
+							binding.pedirOtroCodigo.isVisible = false
+						}
+
+						// **El código venció, y el servidor sí da códigos.** Se
+						// borra el que había —dejarlo en pantalla hace que el
+						// abonado se lo dicte a su proveedor y no funcione— y se
+						// ofrece pedir otro con una sola pulsación.
+						CaducadoQuickConnectState -> {
+							binding.quickConnectCode.text = null
+							binding.loading.isVisible = false
+							binding.error.setText(R.string.livetv_acceso_codigo_vencido)
+							binding.pedirOtroCodigo.isVisible = true
+							binding.pedirOtroCodigo.requestFocus()
 						}
 
 						UnavailableQuickConnectState,

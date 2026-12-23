@@ -571,6 +571,20 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      cuánto aguanta la pantalla del código. Aun así es la entrada compartida,
      así que **exige que Edgar compruebe en pantalla** que entrar con
      contraseña y ver una película siguen igual;
+     **Y un código vencido apagaba el botón que pedía otro** (añadido el
+     23-dic `auth/model/QuickConnectState.kt`). Cuando el secreto de Quick
+     Connect vencía, la app emitía «este servidor no hace Quick Connect», que
+     **apaga «Activar con código» y manda al formulario de contraseña**: la
+     pantalla de activación sólo se destrababa reiniciando la app.
+
+     **El caso realista es el peor:** el abonado llama a su proveedor, espera
+     diez minutos al teléfono, el secreto vence, y para cuando lo atienden la
+     pantalla está muerta. Lo reportó Panel-Abonados y se reprodujo en el
+     Android TV virtual. Ahora hay un estado aparte —si la app llegó a enseñar
+     un código, ese servidor **sí** da códigos— y la pantalla ofrece pedir otro
+     con una pulsación. Es la pantalla de toda instalación nueva, así que
+     **exige que Edgar la compruebe en pantalla**;
+
    - **la fuente de diseño** — `diseno/` **(añadido el 21-dic)**. Hoy es un
      archivo, `diseno/tokens.json`, y **no se compila ni viaja en el APK**: es
      el contrato de diseño que comparten las cuatro apps, del que se generan
