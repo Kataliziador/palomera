@@ -49,11 +49,50 @@ class PerfilDeLaCaja(context: Context) {
 	/** La caja deja de estar en ningún perfil: al cerrar sesión o borrar el site. */
 	fun olvida(servidorId: String?) {
 		if (servidorId.isNullOrBlank()) return
+		// **El desbloqueo de adultos se cae con el perfil** (§7), y se tira aquí
+		// porque éste es el único sitio por el que pasan las dos salidas: cerrar
+		// sesión y cambiar de perfil.
+		olvidaDesbloqueoDeAdultos(servidorId)
 		if (!prefs.contains(servidorId)) return
 		prefs.edit().remove(servidorId).apply()
 	}
 
+	/**
+	 * Cuándo se desbloqueó la biblioteca de adultos en esta caja, o nulo.
+	 *
+	 * **Es una pista para saber qué botón enseñar**, no un permiso: quien abre y
+	 * cierra de verdad es el panel, en la política de Jellyfin. Ver
+	 * [VentanaDeAdultos].
+	 *
+	 * Va por servidor y no por perfil a propósito: el desbloqueo **se cae al
+	 * cambiar de perfil** (§7), y es [olvida] quien lo tira, en el mismo sitio
+	 * donde se olvida el perfil. Guardarlo por perfil haría que volver al
+	 * anterior reviviera una ventana que el panel ya cerró.
+	 */
+	fun desbloqueoDeAdultos(servidorId: String?): Long? {
+		if (servidorId.isNullOrBlank()) return null
+		return prefs.getLong(CLAVE_ADULTOS + servidorId, 0L).takeIf { it > 0L }
+	}
+
+	fun recuerdaDesbloqueoDeAdultos(servidorId: String?, cuando: Long) {
+		if (servidorId.isNullOrBlank()) return
+		prefs.edit().putLong(CLAVE_ADULTOS + servidorId, cuando).apply()
+		LiveLog.info("perfiles.adultosDesbloqueados", "servidor" to servidorId)
+	}
+
+	fun olvidaDesbloqueoDeAdultos(servidorId: String?) {
+		if (servidorId.isNullOrBlank()) return
+		if (!prefs.contains(CLAVE_ADULTOS + servidorId)) return
+		prefs.edit().remove(CLAVE_ADULTOS + servidorId).apply()
+	}
+
 	private companion object {
 		const val ARCHIVO = "livetv.perfiles.caja"
+
+		/**
+		 * Prefijo propio para que la marca de adultos no choque con la clave
+		 * del perfil, que es el id del servidor pelado.
+		 */
+		const val CLAVE_ADULTOS = "adultos."
 	}
 }

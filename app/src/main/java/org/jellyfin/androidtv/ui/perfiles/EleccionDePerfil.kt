@@ -17,6 +17,9 @@ import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.ui.livetv.LiveTvCatalog
 import org.jellyfin.livetv.diagnostics.LiveLog
 import org.jellyfin.livetv.perfiles.AccesoAPerfiles
+import org.jellyfin.livetv.perfiles.Adultos
+import org.jellyfin.livetv.perfiles.ListaDeTeles
+import org.jellyfin.livetv.perfiles.VentanaDeAdultos
 import org.jellyfin.livetv.perfiles.CambioDePerfil
 import org.jellyfin.livetv.perfiles.ListaDePerfiles
 import org.jellyfin.livetv.perfiles.PerfilDeLaCaja
@@ -57,6 +60,19 @@ fun EleccionDePerfil(
 	var pinBloqueado by remember { mutableStateOf(false) }
 	var esperandoAlPanel by remember { mutableStateOf(false) }
 	var administrando by remember { mutableStateOf(false) }
+	// **El cupo lleno deja de ser un aviso de una línea** (§9.bis). Nulo mientras
+	// no haga falta; con la lista cargada, la pantalla de teles toma el relevo.
+	var telesParaQuitar by remember { mutableStateOf<ListaDeTeles?>(null) }
+	var mensajeDeTeles by remember { mutableStateOf<String?>(null) }
+
+	var adultosAbiertos by remember {
+		mutableStateOf(
+			VentanaDeAdultos.abierta(
+				perfilDeLaCaja.desbloqueoDeAdultos(servidorId),
+				System.currentTimeMillis(),
+			)
+		)
+	}
 
 	val entrada = EntradaAPerfil(
 		jellyfin = koinInject(),
@@ -132,6 +148,15 @@ fun EleccionDePerfil(
 								else context.getString(R.string.livetv_pin_bloqueado_pl, minutos)
 							} ?: context.getString(R.string.livetv_pin_bloqueado_sin_tiempo)
 						}
+						// **El cupo lleno también llega por aquí**, y con un PIN
+						// de por medio es donde más duele: el abonado acaba de
+						// teclear cuatro cifras correctas para que le digan que
+						// apague una tele que no sabe cuál es. Se le enseñan.
+						AccesoAPerfiles.LIMITE_DE_TELES -> {
+							pidiendoPin = null
+							errorDePin = null
+							telesParaQuitar = LiveTvCatalog.of(context).teles()
+						}
 						else -> {
 							Toast.makeText(context, R.string.livetv_perfiles_no_se_pudo, Toast.LENGTH_LONG).show()
 							errorDePin = context.getString(R.string.livetv_perfiles_no_se_pudo)
@@ -148,6 +173,32 @@ fun EleccionDePerfil(
 		return
 	}
 
+	telesParaQuitar?.let { teles ->
+		PantallaDeTeles(
+			lista = teles,
+			mensaje = mensajeDeTeles,
+			onVolver = {
+				telesParaQuitar = null
+				mensajeDeTeles = null
+			},
+			onQuitar = { tele ->
+				alcance.launch {
+					val r = LiveTvCatalog.of(context).quitarTele(tele.caja)
+					if (r.acceso == AccesoAPerfiles.OK) {
+						// Se vuelve a la lista sin entrar solo a ningún perfil:
+						// el abonado acaba de liberar un hueco, pero quién lo
+						// ocupa lo elige él.
+						telesParaQuitar = null
+						mensajeDeTeles = null
+					} else {
+						mensajeDeTeles = context.getString(R.string.livetv_teles_no_se_quito)
+					}
+				}
+			},
+		)
+		return
+	}
+
 	lista?.let { l ->
 		// **Un perfil infantil no administra nada** (§7.bis), y la primera
 		// defensa es no enseñarle el botón. Se mira el perfil **en el que está
@@ -160,9 +211,69 @@ fun EleccionDePerfil(
 		val enLaCaja = perfilDeLaCaja.actual(servidorId)
 		val esInfantil = l.perfiles.firstOrNull { it.id == enLaCaja }?.infantil == true
 
+		// **El camino real a la biblioteca de adultos** (§7). Hasta el 23-dic
+		// sólo se llegaba desde el menú de desarrollador, o sea que para un
+		// abonado la función no existía.
+		//
+		// Sale sólo con `conPin`: en `oculto` no hay nada que enseñar y en
+		// `visible` la biblioteca ya está, así que un botón de desbloquear
+		// sería un botón que no hace nada.
+		val perfilEnLaCaja = l.perfiles.firstOrNull { it.id == enLaCaja }
+		val pideElPin = perfilEnLaCaja?.adultos == Adultos.CON_PIN
+
 		PantallaDePerfiles(
 			lista = l,
 			onAdministrar = if (esInfantil) null else ({ administrando = true }),
+			adultosAbiertos = adultosAbiertos,
+			onAdultos = if (!pideElPin) {
+				null
+			} else if (adultosAbiertos) {
+				{
+					alcance.launch {
+						val r = LiveTvCatalog.of(context).bloquearAdultos()
+						if (r.acceso == AccesoAPerfiles.OK) {
+							perfilDeLaCaja.olvidaDesbloqueoDeAdultos(servidorId)
+							adultosAbiertos = false
+							Toast.makeText(
+								context,
+								R.string.livetv_adultos_cerrado,
+								Toast.LENGTH_SHORT,
+							).show()
+						}
+					}
+				}
+			} else {
+				{
+					pidiendoPin = PeticionDePin(
+						titulo = context.getString(R.string.livetv_pin_titulo_adultos),
+						exito = context.getString(R.string.livetv_adultos_ver),
+						enviar = { pin ->
+							val r = LiveTvCatalog.of(context).desbloquearAdultos(pin)
+							if (r.acceso == AccesoAPerfiles.OK) {
+								perfilDeLaCaja.recuerdaDesbloqueoDeAdultos(
+									servidorId,
+									System.currentTimeMillis(),
+								)
+								adultosAbiertos = true
+								Toast.makeText(
+									context,
+									R.string.livetv_adultos_abierto,
+									Toast.LENGTH_LONG,
+								).show()
+								// **La lista de bibliotecas se vuelve a pedir
+								// sola**: `UserViewsRepository.views` es un flow
+								// frío, sin caché, así que al volver al inicio
+								// la biblioteca `Adultos` ya está. Es el defecto
+								// que avisó la revisión de Samsung —su cliente
+								// marca una carpeta como denegada hasta el
+								// próximo inicio de sesión— y aquí no se da.
+								onHecho()
+							}
+							r
+						},
+					)
+				}
+			},
 			onElegir = { elegido ->
 				LiveLog.info("perfiles.elegido", "id" to elegido.id, "infantil" to elegido.infantil)
 				if (elegido.id == perfilDeLaCaja.actual(servidorId)) {
@@ -196,7 +307,13 @@ fun EleccionDePerfil(
 					// una caja que no arranca sin explicación.
 					alcance.launch {
 						val r = cambiarDePerfil(elegido.id, pin = null)
-						if (r.acceso != AccesoAPerfiles.OK) {
+						if (r.acceso == AccesoAPerfiles.LIMITE_DE_TELES) {
+							// **Se le enseña cuáles son y cuál apagar.** «Apaga
+							// otra y vuelve a intentar» es una instrucción que
+							// el abonado no puede obedecer: no sabe cuáles son
+							// sus teles ni cuál dejó encendida en otra casa.
+							telesParaQuitar = LiveTvCatalog.of(context).teles()
+						} else if (r.acceso != AccesoAPerfiles.OK) {
 							Toast.makeText(context, textoDelFallo(context, r.acceso), Toast.LENGTH_LONG).show()
 						}
 					}

@@ -25,6 +25,7 @@ import org.jellyfin.livetv.config.EpgPointer
 import org.jellyfin.livetv.config.ServiceUrl
 import org.jellyfin.livetv.perfiles.AccesoAPerfiles
 import org.jellyfin.livetv.perfiles.AccionesDePerfil
+import org.jellyfin.livetv.perfiles.ListaDeTeles
 import org.jellyfin.livetv.perfiles.RespuestaDelPanel
 import org.jellyfin.livetv.perfiles.PerfilesRepository
 import org.jellyfin.livetv.perfiles.SitiosConPerfiles
@@ -252,6 +253,24 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 			perfilId = perfilId,
 			baseDelServicio = baseDelServicio(),
 		)
+
+	/**
+	 * Las teles del contrato (§9.bis), para ofrecer quitar una cuando el cupo
+	 * está lleno.
+	 */
+	suspend fun teles(): ListaDeTeles = acciones.teles(
+		direccionJellyfin = servidores.currentServer.value?.address,
+		cabecera = cabeceraDeAutorizacion(),
+		baseDelServicio = baseDelServicio(),
+	)
+
+	/** Libera una tele. Cierra sus sesiones en todos los perfiles (§9.bis). */
+	suspend fun quitarTele(caja: String): RespuestaDelPanel = acciones.quitarTele(
+		direccionJellyfin = servidores.currentServer.value?.address,
+		cabecera = cabeceraDeAutorizacion(),
+		caja = caja,
+		baseDelServicio = baseDelServicio(),
+	)
 
 	/** Pone, cambia o quita el PIN de adultos. Uno por contrato (§6). */
 	suspend fun pinDeAdultos(nuevo: String?, actual: String?): RespuestaDelPanel =

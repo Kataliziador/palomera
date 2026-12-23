@@ -226,6 +226,103 @@ class AccionesDePerfil(context: Context) {
 		)
 	}
 
+	/**
+	 * Las teles del contrato (`GET /v1/teles`, §9.bis).
+	 *
+	 * **Existe porque §9 pedía algo imposible**: decía que ante un 409 la app
+	 * ofreciera quitar una tele, y no había con qué saber cuáles hay.
+	 *
+	 * Un fallo devuelve la lista vacía en vez de lanzar. La pantalla que la
+	 * pide ya está enseñando un error —el cupo lleno—, y encadenar un segundo
+	 * fallo encima no le dice nada nuevo al abonado.
+	 */
+	suspend fun teles(
+		direccionJellyfin: String?,
+		cabecera: String?,
+		baseDelServicio: String? = null,
+	): ListaDeTeles = withContext(Dispatchers.IO) {
+		val r = pedir(direccionJellyfin, cabecera, RUTA_TELES, "teles", baseDelServicio)
+		if (r == null) ListaDeTeles() else TelesParser.parse(r)
+	}
+
+	/**
+	 * Libera una tele (`DELETE /v1/teles/{caja}`, §9.bis).
+	 *
+	 * Cierra sus sesiones **en todos los perfiles** y deja el hueco libre. Un
+	 * **404** dice que esa caja no es del contrato.
+	 */
+	suspend fun quitarTele(
+		direccionJellyfin: String?,
+		cabecera: String?,
+		caja: String,
+		baseDelServicio: String? = null,
+	): RespuestaDelPanel = postear(
+		direccionJellyfin, cabecera, "$RUTA_TELES/$caja", null,
+		"quitarTele", baseDelServicio, metodo = "DELETE",
+	)
+
+	/**
+	 * Un `GET` que devuelve el texto, o nulo.
+	 *
+	 * Es la única petición de este archivo que necesita **el cuerpo** y no sólo
+	 * el código, así que no cabe en [enviar] sin meterle la respuesta entera a
+	 * [RespuestaDelPanel], que la usan todas las demás.
+	 *
+	 * Comparte con [postear] lo que importa que no se separe: la derivación de
+	 * la URL por el puerto del servicio y `RegistryTrust`, que es lo que vigila
+	 * la comprobación `e)`.
+	 */
+	private fun pedir(
+		direccionJellyfin: String?,
+		cabecera: String?,
+		ruta: String,
+		que: String,
+		baseDelServicio: String?,
+	): String? {
+		if (cabecera.isNullOrBlank()) {
+			LiveLog.warn("perfiles.sinCabecera", "accion" to que)
+			return null
+		}
+		val url = baseDelServicio?.let { it + ruta }
+			?: ServiceUrl.configDesdeServidor(
+				direccionJellyfin,
+				LiveTuning.CHANNEL_SERVICE_PORT,
+				ruta,
+			) ?: run {
+			LiveLog.warn("perfiles.sinUrl", "accion" to que, "direccion" to direccionJellyfin)
+			return null
+		}
+
+		return runCatching {
+			val conexion = (URL(url).openConnection() as HttpURLConnection).apply {
+				RegistryTrust.aplicarA(this, contexto)
+				connectTimeout = LiveTuning.CONFIG_CONNECT_TIMEOUT_MS
+				readTimeout = LiveTuning.CONFIG_READ_TIMEOUT_MS
+				requestMethod = "GET"
+				setRequestProperty("Authorization", cabecera)
+				setRequestProperty("Accept", "application/json")
+			}
+			try {
+				val codigo = conexion.responseCode
+				LiveLog.info("perfiles.accion", "accion" to que, "codigo" to codigo)
+				if (codigo !in 200..299) {
+					null
+				} else {
+					conexion.inputStream.bufferedReader().use { it.readText().take(MAX_BYTES) }
+				}
+			} finally {
+				conexion.disconnect()
+			}
+		}.getOrElse { fallo ->
+			LiveLog.warn(
+				"perfiles.accionNoSePudo",
+				"accion" to que,
+				"fallo" to (fallo.message ?: fallo::class.java.simpleName),
+			)
+			null
+		}
+	}
+
 	private suspend fun postear(
 		direccionJellyfin: String?,
 		cabecera: String?,
@@ -399,6 +496,7 @@ class AccionesDePerfil(context: Context) {
 		const val RUTA_ENTRAR = "/v1/perfiles/entrar"
 		const val RUTA_DESBLOQUEAR = "/v1/perfiles/adultos/desbloquear"
 		const val RUTA_BLOQUEAR = "/v1/perfiles/adultos/bloquear"
+		const val RUTA_TELES = "/v1/teles"
 
 		/** Una respuesta de error de estas rutas es un objeto de dos campos. */
 		const val MAX_BYTES = 8 * 1024

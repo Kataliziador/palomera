@@ -88,6 +88,14 @@
     <string name="livetv_perfiles_con_pin" translatable="false">Pide PIN</string>
     <!-- El panel no contestó, o contestó algo que esta versión no entiende. -->
     <!-- El contrato ya tiene todas sus teles en uso. Lo arregla el abonado. -->
+    <!-- El cupo lleno deja de ser un aviso de una linea (contrato 9.bis). -->
+    <string name="livetv_teles_titulo" translatable="false">Tus televisiones est\u00e1n todas en uso</string>
+    <string name="livetv_teles_ayuda" translatable="false">Quita una para poder usar \u00e9sta. La que quites se desconectar\u00e1.</string>
+    <string name="livetv_teles_quitar" translatable="false">Quitar %1$s</string>
+    <string name="livetv_teles_esta" translatable="false">%1$s (\u00e9sta)</string>
+    <string name="livetv_teles_sin_nombre" translatable="false">Televisi\u00f3n sin nombre</string>
+    <string name="livetv_teles_ninguna" translatable="false">Tu proveedor no dice cu\u00e1les son tus televisiones. Ll\u00e1male para liberar una.</string>
+    <string name="livetv_teles_no_se_quito" translatable="false">No se pudo quitar. Intenta de nuevo.</string>
     <string name="livetv_perfiles_sin_teles">Ya se están usando todas las televisiones de tu plan. Apaga otra y vuelve a intentar.</string>
     <string name="livetv_perfiles_no_se_pudo">No se pudo entrar al perfil. Intenta de nuevo.</string>
     <!-- Administrar perfiles (23-dic). Van sin traducir por lo mismo que el
@@ -138,6 +146,12 @@
     <string name="livetv_perfiles_m_necesita_pin" translatable="false">Tu perfil necesita un PIN antes de que haya un perfil infantil.</string>
     <string name="livetv_perfiles_m_no_permitido" translatable="false">El proveedor no permite ese cambio.</string>
     <string name="livetv_pin_titulo_perfil" translatable="false">PIN de %1$s</string>
+    <!-- El camino real a la biblioteca de adultos (contrato 7). Hasta el
+         23-dic solo se llegaba desde el menu de desarrollador. -->
+    <string name="livetv_adultos_ver" translatable="false">Ver adultos</string>
+    <string name="livetv_adultos_bloquear" translatable="false">Bloquear adultos</string>
+    <string name="livetv_adultos_abierto" translatable="false">Biblioteca de adultos disponible por 2 horas</string>
+    <string name="livetv_adultos_cerrado" translatable="false">Biblioteca de adultos bloqueada</string>
     <string name="livetv_pin_titulo_adultos" translatable="false">PIN de adultos</string>
     <string name="livetv_pin_paso_actual" translatable="false">Marca el PIN que tienes ahora</string>
     <string name="livetv_pin_paso_nuevo" translatable="false">Marca el PIN nuevo</string>

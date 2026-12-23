@@ -92,6 +92,12 @@ fun PantallaDePerfiles(
 	 * parental— la pone el panel con su 409.
 	 */
 	onAdministrar: (() -> Unit)? = null,
+	/**
+	 * Nulo cuando este perfil no tiene adultos que enseñar (`oculto`), o cuando
+	 * los tiene siempre a la vista (`visible`) y no hay nada que desbloquear.
+	 */
+	onAdultos: (() -> Unit)? = null,
+	adultosAbiertos: Boolean = false,
 ) {
 	Box(
 		modifier = modifier
@@ -160,11 +166,23 @@ fun PantallaDePerfiles(
 				}
 			}
 
-			if (onAdministrar != null) {
+			if (onAdministrar != null || onAdultos != null) {
 				Spacer(Modifier.height(40.dp))
+			}
+			if (onAdministrar != null) {
 				BotonDeFila(
 					texto = stringResource(R.string.livetv_perfiles_administrar),
 					onClick = onAdministrar,
+				)
+			}
+			if (onAdultos != null) {
+				Spacer(Modifier.height(10.dp))
+				BotonDeFila(
+					texto = stringResource(
+						if (adultosAbiertos) R.string.livetv_adultos_bloquear
+						else R.string.livetv_adultos_ver
+					),
+					onClick = onAdultos,
 				)
 			}
 		}
