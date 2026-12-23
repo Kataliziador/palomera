@@ -219,12 +219,33 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 		secreto: String,
 		deviceId: String? = null,
 	): RespuestaDelPanel {
-		// **La caja y el `deviceId` son el mismo valor hoy, y es a propósito**:
-		// §5 cuenta teles por caja, y hasta que exista un `DeviceId` por perfil
-		// —que es la otra mitad de §4— esta caja es una sola tele. Mandar dos
-		// valores distintos ahora haría que el panel contase dos.
-		val caja = sesiones.dispositivo.value?.id
-			?: return RespuestaDelPanel(AccesoAPerfiles.NO_SE_SUPO)
+		// **La caja no es el dispositivo de la sesión**, y confundirlos costó el
+		// 409 del 23-dic. §5 cuenta teles **por caja, nunca por `DeviceId` ni por
+		// sesión**, y desde que hay un dispositivo por perfil el de la sesión
+		// lleva el sufijo del perfil: mandarlo como `caja` hacía que el panel
+		// viera una caja distinta por cada perfil.
+		//
+		// Medido: el contrato 2 en 5 de 5 teles con seis dispositivos, dos del
+		// mismo Android TV virtual, y `entrar` contestando 409 — o sea un
+		// contrato en su límite que **no puede cambiar de perfil**, aunque
+		// cambiar no añada ninguna tele. El panel obedecía el contrato; quien lo
+		// rompía era esto.
+		// **La caja es la instalación, no la sesión ni el aparato de Jellyfin.**
+		// §5 lo dice entero: el panel cuenta teles **por `caja`, nunca por
+		// `DeviceId` ni por sesión**.
+		//
+		// Medido el 23-dic, y es lo que tiraba el cupo: el `DeviceId` base del
+		// mismo Android TV virtual cambió **tres veces en un día**
+		// —`f8cea107…`, `e561effe…`, `7b28427b…`—, una por activación, porque
+		// cada alta por código se autentica con el id con el que pidió el
+		// código (arreglo del 05-dic). Mandando eso como `caja`, **una caja que
+		// se reactiva cuenta como una tele más**, y el contrato acaba en su
+		// límite sin que nadie haya enchufado nada.
+		//
+		// `installId` es un UUID guardado en la propia caja: sobrevive a
+		// reactivaciones, a cambios de perfil y a cerrar sesión. Es lo único de
+		// aquí que de verdad identifica el aparato.
+		val caja = registro.installId
 
 		return acciones.entrar(
 			direccionJellyfin = servidores.currentServer.value?.address,
@@ -237,7 +258,7 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 			// sesiones por `DeviceId` —con uno compartido, «quitar tele» echa a
 			// los dos perfiles, medido el 20-dic— y las teles se cuentan por
 			// `caja`, que si no daría cinco teles para un solo aparato.
-			deviceId = deviceId ?: caja,
+			deviceId = deviceId ?: sesiones.dispositivo.value?.id ?: caja,
 			caja = caja,
 			baseDelServicio = baseDelServicio(),
 		)
