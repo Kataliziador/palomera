@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.perfiles
 
 import android.content.Context
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -110,6 +111,22 @@ fun EleccionDePerfil(
 	}
 
 	pidiendoPin?.let { peticion ->
+		// **ATRÁS vuelve a la lista, no sale de la pantalla.** Medido el 23-dic en
+		// el Android TV virtual: sin esto, ATRÁS sobre el teclado caía al inicio,
+		// o sea que pedir un PIN y arrepentirse echaba al abonado de «¿Quién está
+		// viendo?» entero, no al paso anterior. Es el mismo defecto que ya se
+		// arregló en la pantalla de administrar, por la otra puerta.
+		//
+		// Mientras se espera al panel **se traga**, en vez de dejarse desactivar:
+		// desactivarlo devolvería ATRÁS al fragmento, que es justo la salida que
+		// esto viene a cerrar.
+		BackHandler {
+			if (!esperandoAlPanel) {
+				pidiendoPin = null
+				errorDePin = null
+				pinBloqueado = false
+			}
+		}
 		TecladoDePin(
 			titulo = peticion.titulo,
 			mensajeDeError = errorDePin,
@@ -174,6 +191,11 @@ fun EleccionDePerfil(
 	}
 
 	telesParaQuitar?.let { teles ->
+		// Lo mismo que arriba: ATRÁS es «cancelar», que es lo que ya hace el botón.
+		BackHandler {
+			telesParaQuitar = null
+			mensajeDeTeles = null
+		}
 		PantallaDeTeles(
 			lista = teles,
 			mensaje = mensajeDeTeles,
