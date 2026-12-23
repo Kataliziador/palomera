@@ -205,6 +205,65 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 		)
 
 	/**
+	 * Crea un perfil (§7.bis).
+	 *
+	 * **El tope lo hace cumplir el panel**, con su 409: la pantalla esconde el
+	 * botón cuando `puedeCrear` es falso, pero esconder no es impedir — dos teles
+	 * a la vez ven las dos el mismo hueco libre y las dos lo piden.
+	 */
+	suspend fun crearPerfil(nombre: String, infantil: Boolean): RespuestaDelPanel =
+		acciones.crear(
+			direccionJellyfin = servidores.currentServer.value?.address,
+			cabecera = cabeceraDeAutorizacion(),
+			nombre = nombre,
+			avatar = null,
+			infantil = infantil,
+			baseDelServicio = baseDelServicio(),
+		)
+
+	/**
+	 * Cambia lo que cambie de un perfil (§7.bis).
+	 *
+	 * El cuerpo lo arma [CuerpoDeEdicion] y puede ser nulo: una pantalla de la
+	 * que se sale sin tocar nada **no manda una petición** que dejaría en el
+	 * registro del site una línea con aspecto de cambio.
+	 */
+	suspend fun editarPerfil(perfilId: String, cuerpo: String?): RespuestaDelPanel =
+		acciones.editar(
+			direccionJellyfin = servidores.currentServer.value?.address,
+			cabecera = cabeceraDeAutorizacion(),
+			perfilId = perfilId,
+			cuerpo = cuerpo,
+			baseDelServicio = baseDelServicio(),
+		)
+
+	/**
+	 * Borra un perfil, **con todo lo suyo** (§7.bis).
+	 *
+	 * Favoritos y «seguir viendo» incluidos, y no se deshace desde ninguna de las
+	 * cuatro apps. Quien llame a esto tiene que haber enseñado antes un aviso que
+	 * **nombre al perfil**: un «¿seguro?» sin nombre se contesta que sí por
+	 * costumbre, y el que lo lee ya no sabe cuál eligió.
+	 */
+	suspend fun borrarPerfil(perfilId: String): RespuestaDelPanel =
+		acciones.borrar(
+			direccionJellyfin = servidores.currentServer.value?.address,
+			cabecera = cabeceraDeAutorizacion(),
+			perfilId = perfilId,
+			baseDelServicio = baseDelServicio(),
+		)
+
+	/** Pone, cambia o quita el PIN de adultos. Uno por contrato (§6). */
+	suspend fun pinDeAdultos(nuevo: String?, actual: String?): RespuestaDelPanel =
+		acciones.pinDeAdultos(
+			direccionJellyfin = servidores.currentServer.value?.address,
+			cabecera = cabeceraDeAutorizacion(),
+			nuevo = nuevo,
+			actual = actual,
+			baseDelServicio = baseDelServicio(),
+		)
+
+	/**
 	 * Le pide al panel que autorice el perfil elegido (§4).
 	 *
 	 * **No completa la entrada**: recoger el token nuevo y cerrar la sesión

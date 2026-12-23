@@ -130,4 +130,54 @@ class AccesoAPerfilesTest : StringSpec({
 		val pidenCodigo = (100..599).filter { AccesoAPerfiles.desde(it) == AccesoAPerfiles.TOKEN_NO_VALE }
 		pidenCodigo shouldBe listOf(401)
 	}
+
+	// ── Los códigos de éxito de §7.bis (23-dic) ─────────────────────────────
+	//
+	// **Crear devuelve 201 y borrar 204**, y la tabla sólo conocía el 200. Con
+	// eso, cada perfil creado y cada perfil borrado **con éxito** le decía al
+	// abonado «no se pudo guardar» y dejaba la lista sin refrescar, mientras el
+	// registro apuntaba un `perfiles.codigoNoEsperado` por cada acierto.
+	//
+	// Es el modo de fallar más caro que hay: la acción **sí ocurrió** en el
+	// panel. Quien lea «no se pudo» vuelve a pulsar, y en crear eso es un perfil
+	// duplicado.
+
+	"crear contesta 201, y 201 es que salió bien" {
+		AccesoAPerfiles.desde(201) shouldBe AccesoAPerfiles.OK
+	}
+
+	"borrar contesta 204, y 204 es que salió bien" {
+		AccesoAPerfiles.desde(204) shouldBe AccesoAPerfiles.OK
+	}
+
+	"ningún 2xx se lee como un fallo" {
+		for (codigo in 200..299) {
+			AccesoAPerfiles.desde(codigo) shouldBe AccesoAPerfiles.OK
+		}
+	}
+
+	// ── El 409 no significa lo mismo en las dos rutas (§7.bis) ──────────────
+	//
+	// En `entrar` es «no quedan teles» y la app ofrece apagar una; en las cuatro
+	// de administrar es «el panel no permite ese cambio». **Lo distingue la
+	// ruta**, dice el contrato, igual que los dos 404 de §3.
+	//
+	// Sin esto, llegar al tope de perfiles le decía al abonado que apagara otra
+	// televisión: un texto que miente, en una pantalla donde apagar teles no
+	// arregla nada.
+
+	"administrar y entrar no leen igual un 409" {
+		AccesoAPerfiles.deAdministrar(409) shouldBe AccesoAPerfiles.NO_PERMITIDO
+		AccesoAPerfiles.desde(409) shouldBe AccesoAPerfiles.LIMITE_DE_TELES
+	}
+
+	"en lo demás, administrar decide igual que la tabla" {
+		for (codigo in listOf(200, 201, 204, 401, 403, 404, 422, 423, 503)) {
+			AccesoAPerfiles.deAdministrar(codigo) shouldBe AccesoAPerfiles.desde(codigo)
+		}
+	}
+
+	"un cambio que el panel no permite no saca al abonado de donde está" {
+		AccesoAPerfiles.NO_PERMITIDO.cierraLaSesion shouldBe false
+	}
 })

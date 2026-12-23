@@ -56,6 +56,7 @@ fun EleccionDePerfil(
 	var errorDePin by remember { mutableStateOf<String?>(null) }
 	var pinBloqueado by remember { mutableStateOf(false) }
 	var esperandoAlPanel by remember { mutableStateOf(false) }
+	var administrando by remember { mutableStateOf(false) }
 
 	val entrada = EntradaAPerfil(
 		jellyfin = koinInject(),
@@ -142,9 +143,26 @@ fun EleccionDePerfil(
 		return
 	}
 
+	if (administrando) {
+		AdministracionDePerfiles(onSalir = { administrando = false })
+		return
+	}
+
 	lista?.let { l ->
+		// **Un perfil infantil no administra nada** (§7.bis), y la primera
+		// defensa es no enseñarle el botón. Se mira el perfil **en el que está
+		// la caja**, no el que esté señalado: desde aquí todavía no ha elegido
+		// nada, y quien pulsa es quien ya estaba dentro.
+		//
+		// La segunda defensa la pone el panel con su 409
+		// `soloElPrincipalAdministra`, y es la que importa: una app vieja o
+		// reescrita no cuenta como control parental.
+		val enLaCaja = perfilDeLaCaja.actual(servidorId)
+		val esInfantil = l.perfiles.firstOrNull { it.id == enLaCaja }?.infantil == true
+
 		PantallaDePerfiles(
 			lista = l,
+			onAdministrar = if (esInfantil) null else ({ administrando = true }),
 			onElegir = { elegido ->
 				LiveLog.info("perfiles.elegido", "id" to elegido.id, "infantil" to elegido.infantil)
 				if (elegido.id == perfilDeLaCaja.actual(servidorId)) {

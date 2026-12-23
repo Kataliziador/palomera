@@ -28,6 +28,13 @@ data class RespuestaDelPanel(
 	val codigo: Int? = null,
 	val intentosRestantes: Int? = null,
 	val reintentarEnS: Int? = null,
+	/**
+	 * El `error` de un 409 de administrar (§7.bis), si lo trajo y lo conocemos.
+	 *
+	 * Nulo en todo lo demás, y nulo también cuando el panel manda uno que esta
+	 * versión no tiene escrito: entonces vale el mensaje genérico (§10).
+	 */
+	val motivo: MotivoDelPanel? = null,
 ) {
 	/** Si la pantalla debe dejar teclear otra vez el PIN. */
 	val dejaTeclearDeNuevo: Boolean get() = acceso.dejaTeclearDeNuevo
@@ -145,7 +152,10 @@ class AccionesDePerfil(context: Context) {
 			append(""","infantil":""").append(infantil)
 			append('}')
 		}
-		return postear(direccionJellyfin, cabecera, RUTA_PERFILES, cuerpo, "crear", baseDelServicio)
+		return postear(
+			direccionJellyfin, cabecera, RUTA_PERFILES, cuerpo, "crear", baseDelServicio,
+			administrando = true,
+		)
 	}
 
 	/**
@@ -168,7 +178,7 @@ class AccionesDePerfil(context: Context) {
 		}
 		return postear(
 			direccionJellyfin, cabecera, "$RUTA_PERFILES/$perfilId", cuerpo,
-			"editar", baseDelServicio, metodo = "PATCH",
+			"editar", baseDelServicio, metodo = "PATCH", administrando = true,
 		)
 	}
 
@@ -187,7 +197,7 @@ class AccionesDePerfil(context: Context) {
 		baseDelServicio: String? = null,
 	): RespuestaDelPanel = postear(
 		direccionJellyfin, cabecera, "$RUTA_PERFILES/$perfilId", null,
-		"borrar", baseDelServicio, metodo = "DELETE",
+		"borrar", baseDelServicio, metodo = "DELETE", administrando = true,
 	)
 
 	/**
@@ -212,7 +222,7 @@ class AccionesDePerfil(context: Context) {
 		}
 		return postear(
 			direccionJellyfin, cabecera, RUTA_PIN_ADULTOS, cuerpo,
-			"pinDeAdultos", baseDelServicio,
+			"pinDeAdultos", baseDelServicio, administrando = true,
 		)
 	}
 
@@ -224,6 +234,7 @@ class AccionesDePerfil(context: Context) {
 		que: String,
 		baseDelServicio: String?,
 		metodo: String = "POST",
+		administrando: Boolean = false,
 	): RespuestaDelPanel = withContext(Dispatchers.IO) {
 		if (cabecera.isNullOrBlank()) {
 			LiveLog.warn("perfiles.sinCabecera", "accion" to que)
@@ -240,7 +251,7 @@ class AccionesDePerfil(context: Context) {
 			return@withContext RespuestaDelPanel(AccesoAPerfiles.NO_SE_SUPO)
 		}
 
-		runCatching { enviar(url, cabecera, cuerpo, metodo) }.getOrElse { fallo ->
+		runCatching { enviar(url, cabecera, cuerpo, metodo, administrando) }.getOrElse { fallo ->
 			// **No se reintenta.** Con un PIN dentro, un reintento automático
 			// gasta un intento del abonado sin que él haya tecleado nada.
 			LiveLog.warn(
@@ -266,6 +277,7 @@ class AccionesDePerfil(context: Context) {
 		cabecera: String,
 		cuerpo: String?,
 		metodo: String = "POST",
+		administrando: Boolean = false,
 	): RespuestaDelPanel {
 		val conexion = (URL(url).openConnection() as HttpURLConnection).apply {
 			RegistryTrust.aplicarA(this, contexto)
@@ -321,7 +333,14 @@ class AccionesDePerfil(context: Context) {
 			}
 
 			val codigo = conexion.responseCode
-			val acceso = AccesoAPerfiles.desde(codigo)
+			// **El 409 no significa lo mismo en las dos rutas** (§7.bis): en
+			// `entrar` es «no quedan teles» y en administrar es «el panel no
+			// permite ese cambio». Lo distingue la ruta, no el cuerpo.
+			val acceso = if (administrando) {
+				AccesoAPerfiles.deAdministrar(codigo)
+			} else {
+				AccesoAPerfiles.desde(codigo)
+			}
 
 			// El cuerpo de un error llega por `errorStream`, no por
 			// `inputStream`: pedirlo del sitio equivocado lanza, y entonces los
@@ -344,6 +363,11 @@ class AccionesDePerfil(context: Context) {
 				// convertiría «espera 15 minutos» en «ya puedes».
 				reintentarEnS = if (acceso == AccesoAPerfiles.PIN_BLOQUEADO) {
 					conexion.getHeaderField("Retry-After")?.trim()?.toIntOrNull()?.takeIf { it > 0 }
+				} else {
+					null
+				},
+				motivo = if (acceso == AccesoAPerfiles.NO_PERMITIDO) {
+					MotivoDelPanel.delCuerpo(leido)
 				} else {
 					null
 				},

@@ -85,6 +85,13 @@ fun PantallaDePerfiles(
 	lista: ListaDePerfiles,
 	onElegir: (Perfil) -> Unit,
 	modifier: Modifier = Modifier,
+	/**
+	 * Nulo esconde el botón, y es así para **un perfil infantil**: §7.bis dice
+	 * que no administra nada, y la primera defensa es no enseñárselo. La
+	 * segunda —la que importa, porque una app vieja no cuenta como control
+	 * parental— la pone el panel con su 409.
+	 */
+	onAdministrar: (() -> Unit)? = null,
 ) {
 	Box(
 		modifier = modifier
@@ -151,6 +158,14 @@ fun PantallaDePerfiles(
 						modifier = if (indice == 0) Modifier.focusRequester(primeraFicha) else Modifier,
 					)
 				}
+			}
+
+			if (onAdministrar != null) {
+				Spacer(Modifier.height(40.dp))
+				BotonDeFila(
+					texto = stringResource(R.string.livetv_perfiles_administrar),
+					onClick = onAdministrar,
+				)
 			}
 		}
 	}
