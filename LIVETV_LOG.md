@@ -9685,7 +9685,7 @@ tiene este fallo y no debería salir a abonados.
 Roku y las teles web usan la dirección de canales que da el registro; el
 teléfono no preguntaba (`delRegistro = null`, con su «TODO») y siempre la
 derivaba del Jellyfin. En un site con Jellyfin y canales en máquinas distintas
-(`REGISTRY_SCHEMA.md` §3, «repartidos») el teléfono se quedaba sin canales.
+(`REGISTRY_SCHEMA.md` §5.ter) el teléfono se quedaba sin canales.
 
 **El arreglo.** `canalesDelRegistro` (`movil/.../catalogo/Destino.kt`) sigue la
 regla de `LiveTvCatalog`: con autorización vigente no se pregunta, y si el
