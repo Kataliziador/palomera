@@ -2,7 +2,9 @@ package mx.kataliziador.palomera.movil
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import mx.kataliziador.palomera.movil.catalogo.canalesDelRegistro
 import mx.kataliziador.palomera.movil.catalogo.destinoDeCanales
+import org.jellyfin.livetv.config.SiteAuthorization
 
 /**
  * A qué servidor de canales mira este teléfono, y bajo qué clave lo guarda.
@@ -106,5 +108,52 @@ class DestinoTest : FunSpec({
 		)
 
 		url shouldBe "https://tv.miproveedor.mx:8097/config.json"
+	}
+
+	// ---- lo que dice el registro ----
+
+	val ahora = 1_000L
+	fun respuesta(url: String?, hasta: Long? = 2_000L, autorizado: Boolean = true) =
+		SiteAuthorization("tv.isp.mx", autorizado, hasta, channelsUrl = url)
+
+	test("con una autorizacion vigente no se vuelve a preguntar") {
+		var preguntas = 0
+		val url = canalesDelRegistro(respuesta("http://guardada:8097/config.json"), ahora) {
+			preguntas++
+			null
+		}
+
+		url shouldBe "http://guardada:8097/config.json"
+		preguntas shouldBe 0
+	}
+
+	test("sin nada guardado se pregunta, y manda lo que conteste") {
+		canalesDelRegistro(null, ahora) {
+			respuesta("http://nueva:8097/config.json")
+		} shouldBe "http://nueva:8097/config.json"
+	}
+
+	test("caducada, la respuesta nueva pisa a la guardada aunque ya no traiga direccion") {
+		// El site volvió a juntar los canales con su Jellyfin: quedarse con la
+		// dirección vieja sería mirar a un servidor que ya no existe.
+		canalesDelRegistro(respuesta("http://vieja:8097/config.json", hasta = 500L), ahora) {
+			respuesta(null)
+		} shouldBe null
+	}
+
+	test("si el registro no contesta vale la guardada aunque haya caducado") {
+		canalesDelRegistro(respuesta("http://vieja:8097/config.json", hasta = 500L), ahora) {
+			null
+		} shouldBe "http://vieja:8097/config.json"
+	}
+
+	test("una respuesta que no autoriza no mueve los canales de sitio") {
+		canalesDelRegistro(null, ahora) {
+			respuesta("http://otra:8097/config.json", hasta = null, autorizado = false)
+		} shouldBe null
+	}
+
+	test("sin guardada y sin respuesta se cae a la convencion") {
+		canalesDelRegistro(null, ahora) { null } shouldBe null
 	}
 })
