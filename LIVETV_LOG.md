@@ -9676,3 +9676,32 @@ que crearía una sesión nueva de más.
 `app/build/outputs/bundle/release/palomera-v0.1.0-rc.8-release.aab`
 (`versionCode 10008`, clave de producción). **Sustituye al rc.7**: el rc.7
 tiene este fallo y no debería salir a abonados.
+
+## La interfaz táctil lee el `channelsUrl` del registro — 2026-12-24
+
+**Modo B** (cliente del registro; no toca motor, red de reproducción ni render).
+
+**El fallo (leído en el código, sin reproducirlo en un teléfono).** La caja,
+Roku y las teles web usan la dirección de canales que da el registro; el
+teléfono no preguntaba (`delRegistro = null`, con su «TODO») y siempre la
+derivaba del Jellyfin. En un site con Jellyfin y canales en máquinas distintas
+(`REGISTRY_SCHEMA.md` §3, «repartidos») el teléfono se quedaba sin canales.
+
+**El arreglo.** `canalesDelRegistro` (`movil/.../catalogo/Destino.kt`) sigue la
+regla de `LiveTvCatalog`: con autorización vigente no se pregunta, y si el
+registro no contesta vale la guardada aunque haya caducado. Mientras se pregunta
+no se baja ninguna lista: la de la convención se guardaría bajo la clave del
+site. Seis pruebas nuevas en `DestinoTest`.
+
+**Consecuencias.** El teléfono manda ahora a `/v1/resolve` lo mismo que la caja,
+así que **aparece en el recuento de cajas del autorizador**. Sin internet y sin
+autorización vigente, TV en vivo espera a que venza la conexión (hasta 10 s)
+antes de usar la convención, como la caja.
+
+**Lo que no hace.** El teléfono **no aplica la denegación** del registro
+(`DecisorDeAcceso`): un site desactivado sigue viendo canales ahí. Tampoco usa
+la marca que mande el registro. Las dos cosas se notan y van aparte.
+
+**Sin medir:** en un teléfono, y en un site repartido de verdad.
+
+**Estado: abierta**, hasta verla en un teléfono.
