@@ -101,13 +101,15 @@ class MainActivity : FragmentActivity() {
 		// desde el que una comprobación cubre lo que el abonado está viendo,
 		// sea un canal o una película.
 		//
-		// El bucle despierta cada minuto pero **no pregunta cada minuto**: quien
-		// decide es `comprobarSiHaceFalta`, que se guarda el cuarto de hora. El
-		// minuto es sólo la resolución con la que se nota que venció el plazo.
+		// El bucle despierta cada quince segundos pero **no pregunta cada quince
+		// segundos**: quien decide es `comprobarSiHaceFalta`, que se guarda las
+		// tres cadencias. El latido es sólo la resolución con la que se nota
+		// que venció un plazo, y tiene que ser más fino que el plazo más corto
+		// —hay una prueba que lo fija— o el plazo de un minuto tardaría dos.
 		lifecycleScope.launch {
 			while (true) {
 				LiveTvSuspension.of(this@MainActivity).comprobarSiHaceFalta()
-				delay(LiveTuning.VIGILAR_SUSPENSION_REINTENTO_MS)
+				delay(LiveTuning.VIGILAR_SUSPENSION_LATIDO_MS)
 			}
 		}
 	}

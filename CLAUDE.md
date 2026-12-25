@@ -580,10 +580,24 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      en un `RelativeLayout` es la que se dibuja encima, porque navegar dejaría
      el reproductor vivo por debajo con su audio.
 
-     **Lo que no cambia:** la cadencia (un cuarto de hora, `LiveTuning`), la
-     escalera de reintentos (un minuto cuando el servidor no contesta) y la
-     tabla de decisiones, que ya estaba y ya tenía pruebas — **sólo un 403
-     cierra**; un servidor mudo o una credencial inválida nunca. Tampoco se
+     **Tres cadencias, y cada una responde a quién está esperando** (decisión
+     de Edgar del 25-dic; antes era una sola de quince minutos): contrato vivo
+     **cinco minutos**, servidor que no contesta **un minuto**, y aviso de
+     suspensión puesto **un minuto** también — por la razón contraria, que ahí
+     el abonado sí está mirando. Los quince minutos valían mientras esto
+     cerraba sólo la sección de canales; desde que cierra la app entera, un
+     cuarto de hora de margen es una película casi completa.
+
+     El bucle **despierta cada quince segundos y no pregunta cada quince
+     segundos**: eso es la resolución, y tiene que ser más fina que el plazo
+     más corto o un plazo de un minuto tardaría dos. Hay una prueba que lo
+     fija, porque los dos números viven en archivos distintos y el error no se
+     ve leyendo el código.
+
+     **Lo que no cambia:** la tabla de decisiones, que ya estaba y ya tenía
+     pruebas — **sólo un 403 cierra**; un servidor mudo o una credencial
+     inválida nunca, por muchas veces seguidas que fallen. Bajar la cadencia
+     hace que se note antes, no que se cierre más fácil. Tampoco se
      inventa ninguna pantalla: se reusa `PantallaSuspendido`, cuyo pie pasa a
      ser opcional porque decía «tus películas y series siguen disponibles en
      Inicio» y con la app entera cerrada eso sería mentira.

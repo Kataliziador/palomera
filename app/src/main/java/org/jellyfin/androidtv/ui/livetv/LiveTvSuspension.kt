@@ -207,16 +207,21 @@ internal fun decidir(fallo: SessionFailure?): Decision = when (fallo) {
  * Cuándo toca la siguiente pregunta al Jellyfin del ISP, en milisegundos
  * absolutos.
  *
- * **Dos cadencias y nada más**, porque sólo hay dos situaciones: el servidor
- * contestó algo —y entonces se espera el cuarto de hora entero— o no llegó la
- * petición, y entonces se reintenta al minuto. Una caja que arranca antes que
- * su router no puede pasar quince minutos sin saber si el contrato vive.
+ * **Tres cadencias, y cada una responde a quién está esperando:**
  *
- * **Con la app ya cerrada se sigue preguntando al mismo ritmo**, y es lo que
- * la reabre sola cuando el proveedor reactiva: si al cerrarse dejara de
- * preguntar, reactivar exigiría que el abonado reiniciara la caja.
+ * - contrato vivo: los cinco minutos normales. Nadie mira nada;
+ * - el servidor no contestó: al minuto. Una caja que arranca antes que su
+ *   router no puede pasar cinco minutos sin saber si el contrato vive;
+ * - el aviso de suspensión puesto: al minuto también, y por la razón
+ *   contraria — el abonado **sí** está mirando. Acaba de llamar a su
+ *   proveedor y espera que vuelva la televisión.
+ *
+ * **Con la app ya cerrada se sigue preguntando**, y es lo que la reabre sola:
+ * si al cerrarse dejara de preguntar, reactivar exigiría que el abonado
+ * reiniciara la caja.
  */
 internal fun proximaComprobacionMs(decision: Decision, ahoraMs: Long): Long = when (decision) {
 	Decision.REINTENTAR_PRONTO -> ahoraMs + LiveTuning.VIGILAR_SUSPENSION_REINTENTO_MS
+	Decision.CERRAR -> ahoraMs + LiveTuning.VIGILAR_SUSPENSION_SUSPENDIDO_MS
 	else -> ahoraMs + LiveTuning.VIGILAR_SUSPENSION_CADA_MS
 }
