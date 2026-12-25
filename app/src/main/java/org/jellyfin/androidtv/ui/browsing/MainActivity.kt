@@ -17,7 +17,14 @@ import androidx.work.WorkManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusable
+import org.jellyfin.livetv.LiveTuning
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.databinding.ActivityMainBinding
@@ -26,6 +33,8 @@ import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
 import org.jellyfin.androidtv.ui.background.AppBackground
 import org.jellyfin.androidtv.ui.navigation.NavigationAction
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import org.jellyfin.androidtv.ui.livetv.LiveTvSuspension
+import org.jellyfin.androidtv.ui.livetv.PantallaSuspendido
 import org.jellyfin.androidtv.ui.screensaver.InAppScreensaver
 import org.jellyfin.androidtv.ui.startup.StartupActivity
 import org.jellyfin.androidtv.util.applyTheme
@@ -76,7 +85,31 @@ class MainActivity : FragmentActivity() {
 		binding = ActivityMainBinding.inflate(layoutInflater)
 		binding.background.setContent { AppBackground() }
 		binding.screensaver.setContent { InAppScreensaver() }
+		binding.suspension.setContent { AvisoDeContratoSuspendido() }
 		setContentView(binding.root)
+
+		// **La vigilancia del contrato vive aquí desde el 25-dic, y antes vivía
+		// sólo dentro de la sección de canales.** Medido ese día por
+		// Panel-Abonados en el Android TV virtual: con una película puesta, un
+		// abonado suspendido la terminaba; la app sólo se enteraba al volver a
+		// abrirse. La causa estaba en el código y no en el servidor —
+		// `restoreSession` se llama en el arranque y nada más—, así que lo que
+		// faltaba no era una comprobación nueva sino sacarla de `ui/livetv/`.
+		//
+		// Esta actividad hospeda **todo**, reproducción de VOD incluida: no hay
+		// una actividad aparte para el reproductor. Por eso es el único sitio
+		// desde el que una comprobación cubre lo que el abonado está viendo,
+		// sea un canal o una película.
+		//
+		// El bucle despierta cada minuto pero **no pregunta cada minuto**: quien
+		// decide es `comprobarSiHaceFalta`, que se guarda el cuarto de hora. El
+		// minuto es sólo la resolución con la que se nota que venció el plazo.
+		lifecycleScope.launch {
+			while (true) {
+				LiveTvSuspension.of(this@MainActivity).comprobarSiHaceFalta()
+				delay(LiveTuning.VIGILAR_SUSPENSION_REINTENTO_MS)
+			}
+		}
 	}
 
 	override fun onResume() {
@@ -194,4 +227,38 @@ class MainActivity : FragmentActivity() {
 
 		return super.dispatchTouchEvent(ev)
 	}
+}
+
+/**
+ * La pantalla de contrato suspendido, encima de todo lo demás.
+ *
+ * **Por qué tapa en vez de navegar:** navegar deja debajo el reproductor vivo,
+ * con su audio y su superficie de vídeo, y el abonado seguiría oyendo lo que
+ * ya no debería ver. Esta capa es el último hijo del layout, así que cubre
+ * también el vídeo, y mientras el contrato esté vivo —que es siempre— no pinta
+ * absolutamente nada.
+ *
+ * **Se traga las teclas**, porque una pantalla que explica algo y deja al mando
+ * seguir navegando por debajo no explica nada.
+ *
+ * **Y se quita sola.** No hay botón de salir ni hace falta reiniciar: el
+ * vigilante sigue preguntando al mismo ritmo, y en cuanto el proveedor
+ * reactiva, la siguiente respuesta buena borra esta capa. Eso es lo que
+ * mantiene los 9 segundos que ya estaban medidos.
+ */
+@androidx.compose.runtime.Composable
+private fun AvisoDeContratoSuspendido() {
+	val contexto = androidx.compose.ui.platform.LocalContext.current
+	val vigilante = androidx.compose.runtime.remember { LiveTvSuspension.of(contexto) }
+	val suspendido by vigilante.suspendido.collectAsState()
+	if (!suspendido) return
+
+	PantallaSuspendido(
+		modifier = Modifier
+			.focusable()
+			.onPreviewKeyEvent { true },
+		// Sin pie: la frase de siempre dice que el VOD sigue en Inicio, y con
+		// la app entera cerrada eso ya no es verdad.
+		pie = null,
+	)
 }

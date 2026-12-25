@@ -554,6 +554,50 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      cuánto aguanta la pantalla del código. Aun así es la entrada compartida,
      así que **exige que Edgar compruebe en pantalla** que entrar con
      contraseña y ver una película siguen igual;
+   - **la vigilancia del contrato, que cubría media app** —
+     `ui/browsing/MainActivity.kt` y `res/layout/activity_main.xml`
+     **(añadidos el 25-dic)**. Suspender a un abonado tiene que cerrarle la
+     app y decirle por qué (decisión de Edgar del 19-dic), y no lo hacía.
+
+     **Medido ese día por Panel-Abonados** en el Android TV virtual: con una
+     película puesta, un abonado suspendido **la terminaba**; con un canal en
+     vivo seguía viéndose a los cinco minutos; y la app sólo se enteraba al
+     volver a abrirse, dejando al abonado en la lista de cuentas sin ningún
+     mensaje.
+
+     **La causa estaba en el código, leída y no deducida:** `restoreSession`
+     se llama en exactamente dos sitios —`SessionInitializer` al arrancar y
+     esta actividad con `destroyOnly = true`—, y la única comprobación
+     periódica que existe, `LiveTvSuspension`, la llamaban sólo
+     `LiveTvFragment` y `LiveTvPlayerFragment`. Fuera de la sección de canales
+     no preguntaba nadie. **Lo que faltaba no era una comprobación nueva: era
+     sacarla de `ui/livetv/`.**
+
+     **Por qué aquí y no en otro sitio:** no hay actividad aparte para el
+     reproductor —el VOD es un fragmento de ésta—, así que es el único punto
+     desde el que una comprobación alcanza lo que el abonado está viendo, sea
+     un canal o una película. El aviso va como **última capa del layout**, que
+     en un `RelativeLayout` es la que se dibuja encima, porque navegar dejaría
+     el reproductor vivo por debajo con su audio.
+
+     **Lo que no cambia:** la cadencia (un cuarto de hora, `LiveTuning`), la
+     escalera de reintentos (un minuto cuando el servidor no contesta) y la
+     tabla de decisiones, que ya estaba y ya tenía pruebas — **sólo un 403
+     cierra**; un servidor mudo o una credencial inválida nunca. Tampoco se
+     inventa ninguna pantalla: se reusa `PantallaSuspendido`, cuyo pie pasa a
+     ser opcional porque decía «tus películas y series siguen disponibles en
+     Inicio» y con la app entera cerrada eso sería mentira.
+
+     **Y revierte una decisión de Modo A que estaba escrita:**
+     `LiveTvSuspendido` dice que «con un 403 a media película no se corta
+     nada», y la de Edgar del 19-dic —reafirmada el 25— manda cerrar también
+     durante la reproducción. Gana la segunda, y queda escrito que fue a
+     sabiendas.
+
+     **Es lógica en el camino compartido con el VOD**, y de las que más: puede
+     tapar una película. **Exige que Edgar valide en pantalla** que con el
+     contrato vivo no aparece nada, que una caída de red no la cierra, y que
+     al reactivar vuelve sola;
    - **la fuente de diseño** — `diseno/` **(añadido el 21-dic)**. Hoy es un
      archivo, `diseno/tokens.json`, y **no se compila ni viaja en el APK**: es
      el contrato de diseño que comparten las cuatro apps, del que se generan

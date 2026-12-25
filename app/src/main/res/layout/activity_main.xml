@@ -22,4 +22,14 @@
         android:id="@+id/screensaver"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
+
+    <!--
+        El aviso de contrato suspendido, y va el ultimo a proposito: en un
+        RelativeLayout el ultimo hijo se dibuja encima, y esto tiene que tapar
+        tambien el video. Vacio mientras el contrato este vivo, que es siempre.
+    -->
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/suspension"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 </RelativeLayout>
