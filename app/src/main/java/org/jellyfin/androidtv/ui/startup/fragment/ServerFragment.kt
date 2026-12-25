@@ -28,6 +28,8 @@ import kotlinx.coroutines.launch
 import org.jellyfin.livetv.config.RegistryRepository
 import org.jellyfin.livetv.config.salidaOfrecida
 import org.jellyfin.androidtv.R
+import org.jellyfin.livetv.perfiles.ElectorDeCuentas
+import org.jellyfin.livetv.perfiles.SitiosConPerfiles
 import org.jellyfin.androidtv.auth.model.ApiClientErrorLoginState
 import org.jellyfin.androidtv.auth.model.AuthenticatedState
 import org.jellyfin.androidtv.auth.model.AuthenticatingState
@@ -125,6 +127,26 @@ class ServerFragment : Fragment() {
 				// **Y sólo si la caja entró sola.** Si el abonado escribió
 				// la dirección, está explorando ese servidor y quitarle la
 				// pantalla de en medio sería decidir por él.
+				// **Y saltarla también cuando detrás viene la de perfiles.**
+				// La pantalla que trae el upstream se titula «¿Quién está
+				// viendo?», igual que la de `PERFILES_SCHEMA.md`, así que en un
+				// contrato con perfiles el abonado vería dos seguidas con el
+				// mismo título. Con perfiles la cuenta de Jellyfin es una sola
+				// —la del contrato—, de modo que ésta no elige nada.
+				//
+				// El porqué de cada condición, y por qué la marca es lo que el
+				// site dijo **la última vez**, está en `ElectorDeCuentas`.
+				if (ElectorDeCuentas.seSalta(
+						cuentas = users.size,
+						sitioConPerfiles = sitiosConPerfiles.sirve(server.id.toString()),
+						yaSalto = yaSaltoAlElector,
+					)
+				) {
+					yaSaltoAlElector = true
+					autenticar(server, users.single())
+					return@onEach
+				}
+
 				if (users.isEmpty() && !yaSaltoAlAcceso && entroSola(server.address)) {
 					yaSaltoAlAcceso = true
 					navigateFragment<UserLoginFragment>(
@@ -233,6 +255,8 @@ class ServerFragment : Fragment() {
 
 	/** Ya se saltó: no se repite si el flujo de usuarios vuelve a emitir. */
 	private var yaSaltoAlAcceso = false
+	private var yaSaltoAlElector = false
+	private val sitiosConPerfiles by lazy { SitiosConPerfiles(requireContext()) }
 
 	/** Ver el comentario de la llamada. */
 	private fun entroSola(direccion: String): Boolean {

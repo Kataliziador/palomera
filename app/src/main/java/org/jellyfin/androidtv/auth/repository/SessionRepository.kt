@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.jellyfin.livetv.perfiles.PerfilDeLaCaja
 import org.jellyfin.androidtv.auth.model.Server
 import org.jellyfin.androidtv.auth.model.SessionFailure
 import org.jellyfin.androidtv.auth.model.asSessionFailure
@@ -92,6 +93,7 @@ class SessionRepositoryImpl(
 	private val userRepository: UserRepository,
 	private val serverRepository: ServerRepository,
 	private val telemetryPreferences: TelemetryPreferences,
+	private val perfilDeLaCaja: PerfilDeLaCaja,
 ) : SessionRepository {
 	private val currentSessionMutex = Mutex()
 	private val _currentSession = MutableStateFlow<Session?>(null)
@@ -153,6 +155,12 @@ class SessionRepositoryImpl(
 
 	override fun destroyCurrentSession() {
 		Timber.i("Destroying current session")
+
+		// **La caja deja de estar en ningún perfil.** Si la marca sobreviviera a
+		// un cierre de sesión, elegir ese mismo perfil después se saltaría el
+		// cambio —y el PIN— creyendo que ya se está dentro, con la sesión de
+		// otra cuenta. Ver `PerfilDeLaCaja`.
+		currentSession.value?.serverId?.let { perfilDeLaCaja.olvida(it.toString()) }
 
 		userRepository.setCurrentUser(null)
 		serverRepository.setCurrentServer(null)

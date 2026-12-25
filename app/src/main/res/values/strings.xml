@@ -72,8 +72,103 @@
     <string name="livetv_acceso_titulo" translatable="false">Activa tu televisión</string>
     <string name="livetv_acceso_codigo_paso_1" translatable="false">1. Llama a tu proveedor de televisión.</string>
     <string name="livetv_acceso_codigo_paso_2" translatable="false">2. Dile que quieres activar este aparato.</string>
+    <!-- El secreto de Quick Connect venció. El servidor sí los da: lo que
+         hace falta es pedir otro, no irse a la contraseña. -->
+    <string name="livetv_acceso_codigo_vencido">Este código ya venció.</string>
+    <string name="livetv_acceso_pedir_otro_codigo">Pedir otro código</string>
     <string name="livetv_acceso_codigo_paso_3" translatable="false">3. Dale este código:</string>
     <string name="livetv_acceso_usar_codigo" translatable="false">Activar con código</string>
+    <!-- Perfiles (PERFILES_SCHEMA.md). translatable=false por lo mismo que el
+         resto de las livetv_: las del upstream vienen en cuarenta idiomas y en
+         una caja mexicana manda values-es-rMX, asi que una cadena nuestra en
+         values/ sin este atributo se perderia en el proximo rebase. -->
+    <string name="livetv_perfiles_titulo" translatable="false">¿Quién está viendo?</string>
+    <string name="livetv_perfiles_teles" translatable="false">%1$d de %2$d televisiones en uso</string>
+    <string name="livetv_perfiles_infantil" translatable="false">Infantil</string>
+    <string name="livetv_perfiles_con_pin" translatable="false">Pide PIN</string>
+    <!-- El panel no contestó, o contestó algo que esta versión no entiende. -->
+    <!-- El contrato ya tiene todas sus teles en uso. Lo arregla el abonado. -->
+    <!-- El cupo lleno deja de ser un aviso de una linea (contrato 9.bis). -->
+    <string name="livetv_teles_titulo" translatable="false">Tus televisiones est\u00e1n todas en uso</string>
+    <string name="livetv_teles_ayuda" translatable="false">Quita una para poder usar \u00e9sta. La que quites se desconectar\u00e1.</string>
+    <string name="livetv_teles_quitar" translatable="false">Quitar %1$s</string>
+    <string name="livetv_teles_esta" translatable="false">%1$s (\u00e9sta)</string>
+    <string name="livetv_teles_sin_nombre" translatable="false">Televisi\u00f3n sin nombre</string>
+    <string name="livetv_teles_ninguna" translatable="false">Tu proveedor no dice cu\u00e1les son tus televisiones. Ll\u00e1male para liberar una.</string>
+    <string name="livetv_teles_no_se_quito" translatable="false">No se pudo quitar. Intenta de nuevo.</string>
+    <string name="livetv_perfiles_sin_teles">Ya se están usando todas las televisiones de tu plan. Apaga otra y vuelve a intentar.</string>
+    <string name="livetv_perfiles_no_se_pudo">No se pudo entrar al perfil. Intenta de nuevo.</string>
+    <!-- Administrar perfiles (23-dic). Van sin traducir por lo mismo que el
+         resto de las de perfiles: el unico mercado donde se publica es es-MX. -->
+    <string name="livetv_perfiles_administrar" translatable="false">Administrar perfiles</string>
+    <string name="livetv_perfiles_administrar_titulo" translatable="false">Administrar perfiles</string>
+    <string name="livetv_perfiles_administrar_ayuda" translatable="false">Elige un perfil para cambiarlo o borrarlo</string>
+    <string name="livetv_perfiles_principal" translatable="false">Principal</string>
+    <string name="livetv_perfiles_crear" translatable="false">Crear perfil</string>
+    <string name="livetv_perfiles_nuevo_titulo" translatable="false">Nuevo perfil</string>
+    <string name="livetv_perfiles_editar_titulo" translatable="false">Cambiar perfil</string>
+    <string name="livetv_perfiles_nombre" translatable="false">Nombre</string>
+    <string name="livetv_perfiles_es_infantil" translatable="false">Perfil infantil</string>
+    <string name="livetv_perfiles_si" translatable="false">S\u00ed</string>
+    <string name="livetv_perfiles_no" translatable="false">No</string>
+    <string name="livetv_perfiles_poner_pin" translatable="false">Poner PIN</string>
+    <string name="livetv_perfiles_cambiar_pin" translatable="false">Cambiar PIN</string>
+    <string name="livetv_perfiles_quitar_pin" translatable="false">Quitar PIN</string>
+    <string name="livetv_perfiles_guardar" translatable="false">Guardar</string>
+    <string name="livetv_perfiles_guardando" translatable="false">Guardando\u2026</string>
+    <string name="livetv_perfiles_borrar" translatable="false">Borrar perfil</string>
+    <string name="livetv_perfiles_pin_adultos_boton" translatable="false">PIN de adultos</string>
+    <!-- El aviso de borrado **nombra el perfil**: un \u00ab\u00bfseguro?\u00bb sin nombre se
+         contesta que si por costumbre, y quien lo lee ya no sabe cual eligio. -->
+    <string name="livetv_perfiles_borrar_titulo" translatable="false">\u00bfBorrar el perfil %1$s?</string>
+    <string name="livetv_perfiles_borrar_aviso" translatable="false">Se borra para siempre, con sus favoritos y lo que ten\u00eda empezado. No se puede deshacer desde ninguna televisi\u00f3n.</string>
+    <string name="livetv_perfiles_borrar_si" translatable="false">S\u00ed, borrar %1$s</string>
+    <string name="livetv_perfiles_cancelar" translatable="false">Cancelar</string>
+    <!-- Crear un infantil pide antes el PIN del principal: un control parental
+         que cualquiera apaga sin saber nada no protege de nada (contrato, 6). -->
+    <string name="livetv_perfiles_antes_el_pin_titulo" translatable="false">Primero, tu PIN</string>
+    <string name="livetv_perfiles_antes_el_pin_aviso" translatable="false">Para que el perfil infantil sirva de algo, tu perfil necesita un PIN. Si no, los peques pueden volver aqu\u00ed y entrar al tuyo.</string>
+    <string name="livetv_perfiles_antes_el_pin_boton" translatable="false">Poner mi PIN</string>
+    <string name="livetv_perfiles_parental_abierto" translatable="false">Tu perfil no tiene PIN, as\u00ed que los peques pueden salir del suyo y entrar al tuyo.</string>
+    <string name="livetv_perfiles_arreglar_parental" translatable="false">Ponerle PIN a %1$s</string>
+    <!-- Los siete motivos del 409 de administrar (contrato 7.bis). Cada uno
+         dice que arreglar: con un solo mensaje para todo, llegar al tope de
+         perfiles y escribir un nombre vacio se parecen. -->
+    <string name="livetv_perfiles_no_se_guardo" translatable="false">No se pudo guardar. Intenta de nuevo.</string>
+    <string name="livetv_perfiles_falta_nombre" translatable="false">Ponle un nombre al perfil.</string>
+    <string name="livetv_perfiles_pin_guardado" translatable="false">PIN guardado</string>
+    <string name="livetv_perfiles_m_limite" translatable="false">Tu plan no admite m\u00e1s perfiles.</string>
+    <string name="livetv_perfiles_m_no_borra_principal" translatable="false">El perfil principal no se puede borrar.</string>
+    <string name="livetv_perfiles_m_principal_no_infantil" translatable="false">El perfil principal no puede ser infantil.</string>
+    <string name="livetv_perfiles_m_solo_principal" translatable="false">Solo el perfil principal puede administrar los perfiles.</string>
+    <string name="livetv_perfiles_m_nombre" translatable="false">Ese nombre no sirve. Usa entre 1 y 24 caracteres.</string>
+    <string name="livetv_perfiles_m_avatar" translatable="false">Esa imagen no est\u00e1 disponible.</string>
+    <string name="livetv_perfiles_m_necesita_pin" translatable="false">Tu perfil necesita un PIN antes de que haya un perfil infantil.</string>
+    <string name="livetv_perfiles_m_no_permitido" translatable="false">El proveedor no permite ese cambio.</string>
+    <string name="livetv_pin_titulo_perfil" translatable="false">PIN de %1$s</string>
+    <!-- El camino real a la biblioteca de adultos (contrato 7). Hasta el
+         23-dic solo se llegaba desde el menu de desarrollador. -->
+    <string name="livetv_adultos_ver" translatable="false">Ver adultos</string>
+    <string name="livetv_adultos_bloquear" translatable="false">Bloquear adultos</string>
+    <string name="livetv_adultos_abierto" translatable="false">Biblioteca de adultos disponible por 2 horas</string>
+    <string name="livetv_adultos_cerrado" translatable="false">Biblioteca de adultos bloqueada</string>
+    <string name="livetv_pin_titulo_adultos" translatable="false">PIN de adultos</string>
+    <string name="livetv_pin_paso_actual" translatable="false">Marca el PIN que tienes ahora</string>
+    <string name="livetv_pin_paso_nuevo" translatable="false">Marca el PIN nuevo</string>
+    <string name="livetv_pin_paso_quitar" translatable="false">Marca tu PIN para quitarlo</string>
+    <string name="livetv_pin_ayuda" translatable="false">Marca las cuatro cifras con las flechas y ACEPTAR</string>
+    <string name="livetv_pin_incorrecto" translatable="false">PIN incorrecto</string>
+    <string name="livetv_pin_incorrecto_intentos" translatable="false">PIN incorrecto. Te queda %1$d intento</string>
+    <string name="livetv_pin_incorrecto_intentos_pl" translatable="false">PIN incorrecto. Te quedan %1$d intentos</string>
+    <!-- El tiempo va en minutos escritos, nunca en formato reloj tipo 15:00
+         (decisión de Edgar, 22-dic). Un reloj en una pantalla sin reloj obliga
+         al abonado a restar; y redondeando hacia arriba, porque decir «0
+         minutos» a quien espera cuarenta segundos es mentir. -->
+    <string name="livetv_pin_bloqueado" translatable="false">Demasiados intentos. Podrás volver a intentarlo en %1$d minuto</string>
+    <string name="livetv_pin_bloqueado_pl" translatable="false">Demasiados intentos. Podrás volver a intentarlo en %1$d minutos</string>
+    <string name="livetv_pin_bloqueado_sin_tiempo" translatable="false">Demasiados intentos. Podrás volver a intentarlo más tarde</string>
+    <string name="livetv_adultos_desbloqueado" translatable="false">Adultos desbloqueado por 2 horas</string>
+    <string name="livetv_adultos_bloqueado" translatable="false">Adultos bloqueado</string>
     <string name="livetv_acceso_suspendido_titulo" translatable="false">Servicio suspendido</string>
     <string name="livetv_acceso_suspendido_mensaje" translatable="false">Tu servicio está suspendido. Comunícate con tu proveedor de televisión.\n\nNo hace falta activar el aparato otra vez: en cuanto tu servicio se reanude, esta televisión entrará sola.</string>
     <string name="livetv_acceso_suspendido_breve" translatable="false">Servicio suspendido. Comunícate con tu proveedor; no hace falta un código nuevo.</string>

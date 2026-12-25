@@ -23,6 +23,13 @@ import org.jellyfin.livetv.config.ConfigRepository
 import org.jellyfin.livetv.config.OperatorMessage
 import org.jellyfin.livetv.config.EpgPointer
 import org.jellyfin.livetv.config.ServiceUrl
+import org.jellyfin.livetv.perfiles.AccesoAPerfiles
+import org.jellyfin.livetv.perfiles.AccionesDePerfil
+import org.jellyfin.livetv.perfiles.ListaDeTeles
+import org.jellyfin.livetv.perfiles.RespuestaDelPanel
+import org.jellyfin.livetv.perfiles.PerfilesRepository
+import org.jellyfin.livetv.perfiles.SitiosConPerfiles
+import org.jellyfin.livetv.perfiles.ResultadoDePerfiles
 import org.jellyfin.livetv.epg.EpgRepository
 import org.jellyfin.livetv.epg.Guia
 import org.jellyfin.livetv.diagnostics.DevOptions
@@ -98,6 +105,9 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 
 	private val repository = ConfigRepository(context)
 	private val epgRepository = EpgRepository(context)
+	private val perfiles = PerfilesRepository(context)
+	private val sitios = SitiosConPerfiles(context)
+	private val acciones = AccionesDePerfil(context)
 	private val registro = RegistryRepository(context).apply {
 		appVersion = BuildConfig.VERSION_NAME
 	}
@@ -119,6 +129,219 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 	 * En los dos casos el servidor sirve la lista común, que es la fila del
 	 * contrato que sostiene a la `rc.8` y a las 1.0.0 de Roku y Samsung.
 	 */
+	/**
+	 * Pide la lista de perfiles del contrato (`PERFILES_SCHEMA.md` §3).
+	 *
+	 * Vive aquí y no en la pantalla por una razón concreta: **reusa la misma
+	 * `cabeceraDeAutorizacion` que el `config.json`**, que es la que Edgar validó
+	 * en pantalla el 21-dic con el PR #9. Construirla otra vez en otro sitio es
+	 * exactamente cómo el nombre del cliente acabó mal en tres archivos durante un
+	 * mes.
+	 *
+	 * No cambia nada por sí sola: hoy sólo la llama el menú de desarrollador.
+	 */
+	suspend fun cargarPerfiles(): ResultadoDePerfiles {
+		val resultado = perfiles.cargar(
+			direccionJellyfin = servidores.currentServer.value?.address,
+			cabecera = cabeceraDeAutorizacion(),
+			baseDelServicio = baseDelServicio(),
+		)
+
+		// Apunta si este site sirve perfiles, para que la pantalla de cuentas
+		// pueda saberlo **antes** de que haya sesión con la que preguntarlo
+		// (`ElectorDeCuentas`, y el porqué de la circularidad está ahí).
+		//
+		// Sólo con una respuesta que se entendió: `NO_SE_SUPO` es «no
+		// contesta», no «no hay perfiles», y confundirlos devolvería la
+		// pantalla cada vez que la red tosiera.
+		when (resultado.acceso) {
+			AccesoAPerfiles.OK -> sitios.recuerda(servidores.currentServer.value?.id?.toString(), true)
+			AccesoAPerfiles.SIN_PERFILES -> sitios.recuerda(servidores.currentServer.value?.id?.toString(), false)
+			else -> Unit
+		}
+
+		return resultado
+	}
+
+	/**
+	 * De dónde salen **las demás rutas** del servicio de canales.
+	 *
+	 * Es la base de la URL de la que salió la lista, con la misma precedencia que
+	 * [destino]: override del menú, luego el registro, y si no hay ninguno se
+	 * deja que cada ruta derive por convención.
+	 *
+	 * **Existe porque las dos derivaciones se pueden separar sin que nada avise.**
+	 * Medido el 22-dic en la oficina: `/config.json` lo contestan el 8095 y el
+	 * 8097, pero `/v1/perfiles` **sólo el 8095** —el otro da 404—. Una caja
+	 * apuntada a mano al 8095 pedía la lista ahí y los perfiles al 8097, y leía
+	 * «este site no sirve perfiles» teniéndolos. Y es el peor síntoma posible,
+	 * porque la respuesta del puerto equivocado **es una respuesta válida del
+	 * contrato**: nada parece roto.
+	 */
+	private fun baseDelServicio(): String? = ServiceUrl.baseDeUrl(
+		dev.configUrlOverride ?: autorizacion?.takeIf { it.authorized }?.channelsUrl
+	)
+
+	/**
+	 * Desbloquea la biblioteca de adultos con el PIN del contrato (§7).
+	 *
+	 * Va por aquí y no por la pantalla porque la dirección y la cabecera salen
+	 * del mismo sitio que las de la lista, y duplicar esa derivación es como se
+	 * acaba preguntando a dos servidores distintos sin que nadie se entere.
+	 */
+	suspend fun desbloquearAdultos(pin: String): RespuestaDelPanel =
+		acciones.desbloquearAdultos(
+			direccionJellyfin = servidores.currentServer.value?.address,
+			cabecera = cabeceraDeAutorizacion(),
+			pin = pin,
+			baseDelServicio = baseDelServicio(),
+		)
+
+	/** Vuelve a quitarla. Sin cuerpo (§7). */
+	suspend fun bloquearAdultos(): RespuestaDelPanel =
+		acciones.bloquearAdultos(
+			direccionJellyfin = servidores.currentServer.value?.address,
+			cabecera = cabeceraDeAutorizacion(),
+			baseDelServicio = baseDelServicio(),
+		)
+
+	/**
+	 * Crea un perfil (§7.bis).
+	 *
+	 * **El tope lo hace cumplir el panel**, con su 409: la pantalla esconde el
+	 * botón cuando `puedeCrear` es falso, pero esconder no es impedir — dos teles
+	 * a la vez ven las dos el mismo hueco libre y las dos lo piden.
+	 */
+	suspend fun crearPerfil(nombre: String, infantil: Boolean): RespuestaDelPanel =
+		acciones.crear(
+			direccionJellyfin = servidores.currentServer.value?.address,
+			cabecera = cabeceraDeAutorizacion(),
+			nombre = nombre,
+			avatar = null,
+			infantil = infantil,
+			baseDelServicio = baseDelServicio(),
+		)
+
+	/**
+	 * Cambia lo que cambie de un perfil (§7.bis).
+	 *
+	 * El cuerpo lo arma [CuerpoDeEdicion] y puede ser nulo: una pantalla de la
+	 * que se sale sin tocar nada **no manda una petición** que dejaría en el
+	 * registro del site una línea con aspecto de cambio.
+	 */
+	suspend fun editarPerfil(perfilId: String, cuerpo: String?): RespuestaDelPanel =
+		acciones.editar(
+			direccionJellyfin = servidores.currentServer.value?.address,
+			cabecera = cabeceraDeAutorizacion(),
+			perfilId = perfilId,
+			cuerpo = cuerpo,
+			baseDelServicio = baseDelServicio(),
+		)
+
+	/**
+	 * Borra un perfil, **con todo lo suyo** (§7.bis).
+	 *
+	 * Favoritos y «seguir viendo» incluidos, y no se deshace desde ninguna de las
+	 * cuatro apps. Quien llame a esto tiene que haber enseñado antes un aviso que
+	 * **nombre al perfil**: un «¿seguro?» sin nombre se contesta que sí por
+	 * costumbre, y el que lo lee ya no sabe cuál eligió.
+	 */
+	suspend fun borrarPerfil(perfilId: String): RespuestaDelPanel =
+		acciones.borrar(
+			direccionJellyfin = servidores.currentServer.value?.address,
+			cabecera = cabeceraDeAutorizacion(),
+			perfilId = perfilId,
+			baseDelServicio = baseDelServicio(),
+		)
+
+	/**
+	 * Las teles del contrato (§9.bis), para ofrecer quitar una cuando el cupo
+	 * está lleno.
+	 */
+	suspend fun teles(): ListaDeTeles = acciones.teles(
+		direccionJellyfin = servidores.currentServer.value?.address,
+		cabecera = cabeceraDeAutorizacion(),
+		baseDelServicio = baseDelServicio(),
+	)
+
+	/** Libera una tele. Cierra sus sesiones en todos los perfiles (§9.bis). */
+	suspend fun quitarTele(caja: String): RespuestaDelPanel = acciones.quitarTele(
+		direccionJellyfin = servidores.currentServer.value?.address,
+		cabecera = cabeceraDeAutorizacion(),
+		caja = caja,
+		baseDelServicio = baseDelServicio(),
+	)
+
+	/** Pone, cambia o quita el PIN de adultos. Uno por contrato (§6). */
+	suspend fun pinDeAdultos(nuevo: String?, actual: String?): RespuestaDelPanel =
+		acciones.pinDeAdultos(
+			direccionJellyfin = servidores.currentServer.value?.address,
+			cabecera = cabeceraDeAutorizacion(),
+			nuevo = nuevo,
+			actual = actual,
+			baseDelServicio = baseDelServicio(),
+		)
+
+	/**
+	 * Le pide al panel que autorice el perfil elegido (§4).
+	 *
+	 * **No completa la entrada**: recoger el token nuevo y cerrar la sesión
+	 * anterior es el camino compartido con el VOD y va por su propio sitio, con
+	 * su propia validación en pantalla. Lo que sí hace ya es **validar el PIN**,
+	 * porque el panel lo comprueba en su paso 3, antes de usar el `secret` en el
+	 * paso 5.
+	 */
+	suspend fun entrarAPerfil(
+		perfilId: String,
+		pin: String?,
+		secreto: String,
+		deviceId: String? = null,
+	): RespuestaDelPanel {
+		// **La caja no es el dispositivo de la sesión**, y confundirlos costó el
+		// 409 del 23-dic. §5 cuenta teles **por caja, nunca por `DeviceId` ni por
+		// sesión**, y desde que hay un dispositivo por perfil el de la sesión
+		// lleva el sufijo del perfil: mandarlo como `caja` hacía que el panel
+		// viera una caja distinta por cada perfil.
+		//
+		// Medido: el contrato 2 en 5 de 5 teles con seis dispositivos, dos del
+		// mismo Android TV virtual, y `entrar` contestando 409 — o sea un
+		// contrato en su límite que **no puede cambiar de perfil**, aunque
+		// cambiar no añada ninguna tele. El panel obedecía el contrato; quien lo
+		// rompía era esto.
+		// **La caja es la instalación, no la sesión ni el aparato de Jellyfin.**
+		// §5 lo dice entero: el panel cuenta teles **por `caja`, nunca por
+		// `DeviceId` ni por sesión**.
+		//
+		// Medido el 23-dic, y es lo que tiraba el cupo: el `DeviceId` base del
+		// mismo Android TV virtual cambió **tres veces en un día**
+		// —`f8cea107…`, `e561effe…`, `7b28427b…`—, una por activación, porque
+		// cada alta por código se autentica con el id con el que pidió el
+		// código (arreglo del 05-dic). Mandando eso como `caja`, **una caja que
+		// se reactiva cuenta como una tele más**, y el contrato acaba en su
+		// límite sin que nadie haya enchufado nada.
+		//
+		// `installId` es un UUID guardado en la propia caja: sobrevive a
+		// reactivaciones, a cambios de perfil y a cerrar sesión. Es lo único de
+		// aquí que de verdad identifica el aparato.
+		val caja = registro.installId
+
+		return acciones.entrar(
+			direccionJellyfin = servidores.currentServer.value?.address,
+			cabecera = cabeceraDeAutorizacion(),
+			secreto = secreto,
+			perfil = perfilId,
+			pin = pin,
+			// **Desde el 22-dic el `deviceId` es el del perfil y la `caja` sigue
+			// siendo la de la caja**, que es lo que §5 pide: Jellyfin cierra
+			// sesiones por `DeviceId` —con uno compartido, «quitar tele» echa a
+			// los dos perfiles, medido el 20-dic— y las teles se cuentan por
+			// `caja`, que si no daría cinco teles para un solo aparato.
+			deviceId = deviceId ?: sesiones.dispositivo.value?.id ?: caja,
+			caja = caja,
+			baseDelServicio = baseDelServicio(),
+		)
+	}
+
 	private fun cabeceraDeAutorizacion(): String? {
 		if (!dev.authorizationEnabled) return null
 		val sesion = sesiones.currentSession.value ?: return null

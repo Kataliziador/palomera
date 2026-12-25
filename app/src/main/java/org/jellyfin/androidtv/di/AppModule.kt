@@ -136,7 +136,16 @@ val appModule = module {
 	single<NotificationsRepository> { NotificationsRepositoryImpl(get(), get()) }
 	single<ItemMutationRepository> { ItemMutationRepositoryImpl(get(), get()) }
 	single<CustomMessageRepository> { CustomMessageRepositoryImpl() }
-	single<NavigationRepository> { NavigationRepositoryImpl(Destinations.home) }
+	// **La primera pantalla al entrar es «¿Quién está viendo?»**, no el inicio
+	// (`PERFILES_SCHEMA.md` §4). Lo vio Edgar en una tele el 22-dic: la pantalla
+	// de perfiles sólo se abría desde el menú de desarrollador, así que el
+	// camino real no la enseñaba nunca.
+	//
+	// **Y en un site sin perfiles no se ve nada.** El fragmento pregunta al
+	// panel y, si no hay lista, se reemplaza por el inicio sin pintar. Es lo que
+	// permite ponerlo en el arranque de todos los sites —la mayoría no tiene
+	// panel todavía— sin cambiarles una pantalla.
+	single<NavigationRepository> { NavigationRepositoryImpl(Destinations.perfiles) }
 	single<SearchRepository> { SearchRepositoryImpl(get()) }
 	single<MediaSegmentRepository> { MediaSegmentRepositoryImpl(get(), get()) }
 

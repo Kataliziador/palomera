@@ -16,6 +16,7 @@ import org.jellyfin.androidtv.ui.itemdetail.FullDetailsFragment
 import org.jellyfin.androidtv.ui.itemdetail.ItemListFragment
 import org.jellyfin.androidtv.ui.itemdetail.MusicFavoritesListFragment
 import org.jellyfin.androidtv.ui.livetv.BootstrapChannels
+import org.jellyfin.androidtv.ui.perfiles.PantallaDePerfilesFragment
 import org.jellyfin.androidtv.ui.livetv.LiveTvDevMenuFragment
 import org.jellyfin.androidtv.ui.livetv.LiveTvFragment
 import org.jellyfin.androidtv.ui.livetv.LiveTvGuideFragment
@@ -37,6 +38,14 @@ import java.util.UUID
 object Destinations {
 	// General
 	val home = fragmentDestination<HomeFragment>()
+
+	/**
+	 * «¿Quién está viendo?»: los perfiles del contrato (`PERFILES_SCHEMA.md`).
+	 *
+	 * **No es la pantalla de cuentas de Jellyfin**, que se titula igual y es la
+	 * que salía por equivocación hasta el 22-dic.
+	 */
+	val perfiles = fragmentDestination<PantallaDePerfilesFragment>()
 	fun search(query: String? = null) = fragmentDestination<SearchFragment>(
 		SearchFragment.EXTRA_QUERY to query,
 	)

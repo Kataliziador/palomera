@@ -509,6 +509,23 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      que cerrar sesión y borrar un servidor siguen comportándose bien, y que el
      dispositivo desaparece solo de Jellyfin;
 
+     **Y entrar a un perfil guardaba una cuenta de más, visible** (añadidos el
+     22-dic `auth/repository/ServerUserRepository.kt` y
+     `ui/perfiles/EntradaAPerfil.kt`). Desde que elegir perfil cambia la sesión
+     de verdad, cada perfil al que se entra deja un token guardado — hace falta,
+     porque si no la caja pediría PIN en cada arranque—, y **ese token salía en
+     la lista de cuentas** con el nombre interno que el panel le dio en Jellyfin,
+     `prueba.api.oficina.perfil.2`. Medido ese día en el Android TV virtual: la
+     pantalla pasó de dos entradas a tres y la nueva era el perfil infantil.
+
+     **Lo grave no es el nombre feo: es que desde ahí se entra sin PIN.** La
+     lista de cuentas no pregunta nada, así que un peque que vuelva a esa
+     pantalla elige el perfil del titular y entra. `AuthenticationStoreUser`
+     gana un `esPerfil` opcional —lo guardado antes se sigue leyendo— y
+     `ServerUserRepository` no lo enseña. Es texto y un filtro, ninguna lógica de
+     VOD, pero vive en la puerta compartida y **exige que Edgar compruebe en
+     pantalla** que su lista de cuentas sigue teniendo las de siempre;
+
      **Y la misma puerta abría dos sesiones por caja** (añadidos el 05-dic
      `auth/model/DispositivoDeSesion.kt`, `auth/model/AuthenticationStoreUser.kt`,
      `auth/model/AuthenticateMethod.kt` y `ui/startup/UserLoginViewModel.kt`).
@@ -554,6 +571,20 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      cuánto aguanta la pantalla del código. Aun así es la entrada compartida,
      así que **exige que Edgar compruebe en pantalla** que entrar con
      contraseña y ver una película siguen igual;
+     **Y un código vencido apagaba el botón que pedía otro** (añadido el
+     23-dic `auth/model/QuickConnectState.kt`). Cuando el secreto de Quick
+     Connect vencía, la app emitía «este servidor no hace Quick Connect», que
+     **apaga «Activar con código» y manda al formulario de contraseña**: la
+     pantalla de activación sólo se destrababa reiniciando la app.
+
+     **El caso realista es el peor:** el abonado llama a su proveedor, espera
+     diez minutos al teléfono, el secreto vence, y para cuando lo atienden la
+     pantalla está muerta. Lo reportó Panel-Abonados y se reprodujo en el
+     Android TV virtual. Ahora hay un estado aparte —si la app llegó a enseñar
+     un código, ese servidor **sí** da códigos— y la pantalla ofrece pedir otro
+     con una pulsación. Es la pantalla de toda instalación nueva, así que
+     **exige que Edgar la compruebe en pantalla**;
+
    - **la fuente de diseño** — `diseno/` **(añadido el 21-dic)**. Hoy es un
      archivo, `diseno/tokens.json`, y **no se compila ni viaja en el APK**: es
      el contrato de diseño que comparten las cuatro apps, del que se generan
@@ -569,6 +600,40 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      porque contradicen** algo validado en pantalla: el generador no los emite
      hasta que Edgar decida. Encender los generadores es trabajo de la fase 5 y
      **exige validación en pantalla**, porque cambia lo que se ve;
+   - **los perfiles del contrato** — `app/.../ui/perfiles/` **(añadido el
+     21-dic)**, y es la segunda vez que esta lista admite una pantalla entera
+     en vez de un enganche. La pantalla «¿Quién está viendo?», con la que un
+     contrato de varios perfiles elige cuál usa esta tele
+     (`PERFILES_SCHEMA.md`).
+
+     **Por qué no vive en `ui/livetv/`, que ya es territorio permitido:**
+     porque no es interfaz de TV en vivo. Un perfil decide también qué
+     bibliotecas de **películas y series** se ven, y entrar a otro pasa por
+     Quick Connect y por el `DeviceId` (§4 y §5 de ese documento). Meterla en
+     la carpeta de TV en vivo para que la comprobación a) pasara habría sido
+     **etiquetarla mal para esquivar la regla**, que es justo lo que el
+     invariante de §4 no es: «no es "no toques estos archivos", es "no cambies
+     ese comportamiento"». Un archivo colocado donde no va no cambia lo que
+     hace; cambia lo que la siguiente persona cree que hace.
+
+     **El lector del contrato no está aquí: está en `livetv/perfiles/`**, con
+     sus pruebas, y es deliberado. Las reglas de qué se descarta y qué tira la
+     respuesta entera son lógica pura, se ejercitan sin panel y sin tele, y son
+     **las mismas que leen Roku y las smart TV**. Aquí arriba queda sólo lo que
+     de verdad es pantalla.
+
+     **Qué exige, y no es negociable:** cambia el camino de entrada que
+     comparten el VOD y los canales, así que vale lo mismo que para la puerta
+     de la sesión — **Edgar valida en pantalla que entrar y ver una película
+     siguen comportándose igual**, no sólo que la pantalla nueva se vea bien.
+     **Corregido el 25-dic: ese interruptor ya no existe y esta frase decía lo
+     contrario de lo que hace el código.** La pantalla es desde el 22-dic el
+     destino de arranque (`di/AppModule.kt`), sin interruptor que la tape. Lo
+     que la hace inofensiva en un site sin panel no es un interruptor: es que
+     el fragmento le pregunta al panel y, si no hay lista, se reemplaza por el
+     inicio **sin pintar nada**. La mayoría de los sites no tiene panel, así
+     que para ellos no cambia una pantalla. Sigue exigiendo que Edgar valide en
+     pantalla, y eso no ha cambiado;
    - **utilería fuera de la app** — `herramientas/`, `headend/` y `.claude/`,
      que no se compilan ni viajan en el APK. `.claude/` son las skills y
      agentes del repositorio **(añadido el 10-oct)**: viven aquí y no en la

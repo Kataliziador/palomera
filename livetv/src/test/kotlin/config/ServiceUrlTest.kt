@@ -117,4 +117,39 @@ class ServiceUrlTest : StringSpec({
 		ServiceUrl.hostDeServidor(".").shouldBeNull()
 		ServiceUrl.hostDeServidor("http://..").shouldBeNull()
 	}
+
+	// ---- la base de una URL completa, para que los perfiles sigan al mismo
+	//      servicio que la lista de canales ---------------------------------
+
+	"la base de una URL de config es esquema, host y puerto" {
+		// **Medido el 22-dic y por eso existe:** en la oficina el `/config.json`
+		// lo sirven dos puertos y `/v1/perfiles` sólo uno —el 8095 contesta 401
+		// a esa ruta y el 8097, **404**—. Con el puerto de la convención, una
+		// caja apuntada a mano al 8095 pedía la lista ahí y los perfiles al
+		// 8097, y leía «este site no sirve perfiles» teniéndolos.
+		ServiceUrl.baseDeUrl("http://10.0.0.5:8095/config.json") shouldBe "http://10.0.0.5:8095"
+	}
+
+	"se conserva el esquema, que un site con TLS no se degrada" {
+		ServiceUrl.baseDeUrl("https://tv.miproveedor.mx:8097/config.json") shouldBe
+			"https://tv.miproveedor.mx:8097"
+	}
+
+	"sin puerto explícito no se inventa ninguno" {
+		ServiceUrl.baseDeUrl("https://tv.miproveedor.mx/config.json") shouldBe
+			"https://tv.miproveedor.mx"
+	}
+
+	"una ruta con varios tramos no se cuela en la base" {
+		ServiceUrl.baseDeUrl("http://10.0.0.5:8095/canales/v2/config.json") shouldBe
+			"http://10.0.0.5:8095"
+	}
+
+	"lo que no es una URL no da base, y no lanza" {
+		ServiceUrl.baseDeUrl(null) shouldBe null
+		ServiceUrl.baseDeUrl("") shouldBe null
+		ServiceUrl.baseDeUrl("   ") shouldBe null
+		ServiceUrl.baseDeUrl("10.0.0.5:8095/config.json") shouldBe null
+		ServiceUrl.baseDeUrl("no es una url") shouldBe null
+	}
 })
