@@ -626,9 +626,14 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      comparten el VOD y los canales, así que vale lo mismo que para la puerta
      de la sesión — **Edgar valida en pantalla que entrar y ver una película
      siguen comportándose igual**, no sólo que la pantalla nueva se vea bien.
-     Mientras no lo valide, la pantalla vive **detrás de un interruptor del
-     menú de desarrollador apagado de fábrica**, así que una caja de abonado se
-     comporta exactamente como antes;
+     **Corregido el 25-dic: ese interruptor ya no existe y esta frase decía lo
+     contrario de lo que hace el código.** La pantalla es desde el 22-dic el
+     destino de arranque (`di/AppModule.kt`), sin interruptor que la tape. Lo
+     que la hace inofensiva en un site sin panel no es un interruptor: es que
+     el fragmento le pregunta al panel y, si no hay lista, se reemplaza por el
+     inicio **sin pintar nada**. La mayoría de los sites no tiene panel, así
+     que para ellos no cambia una pantalla. Sigue exigiendo que Edgar valide en
+     pantalla, y eso no ha cambiado;
    - **utilería fuera de la app** — `herramientas/`, `headend/` y `.claude/`,
      que no se compilan ni viajan en el APK. `.claude/` son las skills y
      agentes del repositorio **(añadido el 10-oct)**: viven aquí y no en la
