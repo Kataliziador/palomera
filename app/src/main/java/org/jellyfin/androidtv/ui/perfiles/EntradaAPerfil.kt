@@ -1,7 +1,9 @@
 package org.jellyfin.androidtv.ui.perfiles
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.androidtv.auth.model.sePuedeReintentarElInicio
 import org.jellyfin.androidtv.auth.model.AuthenticatedState
@@ -187,10 +189,10 @@ class EntradaAPerfil(
 	 */
 
 	/**
-	 * Paso 1: pedirle a Jellyfin un código de Quick Connect, aguantando un
-	 * bache de red.
+	 * Paso 1: pedirle a Jellyfin un código de Quick Connect, fuera del hilo
+	 * principal y aguantando un bache de red.
 	 *
-	 * **Un bache aquí no puede parecer un PIN equivocado.** Este paso va antes
+	 * **Nada de lo que pase aquí puede parecer un PIN equivocado.** Este paso va antes
 	 * de que el panel vea el PIN, así que rendirse al primer fallo dejaba al
 	 * abonado con «no se pudo entrar al perfil» y un intento que nunca llegó a
 	 * existir — medido el 26-dic en la Skyworth, dos seguidos entre dos
@@ -203,7 +205,15 @@ class EntradaAPerfil(
 		var intentos = 0
 		while (true) {
 			intentos++
-			val r = runCatching { api.quickConnectApi.initiateQuickConnect().content.secret }
+			// **Fuera del hilo principal, como el paso 2.** Sin esto Android
+			// tira `NetworkOnMainThreadException` —cuyo mensaje es nulo, que es
+			// por lo que el registro del 26-dic decía «sin mensaje»— y el
+			// abonado veía «no se pudo entrar al perfil» con el PIN bien.
+			// `AccionesDePerfil` ya lo hacía para la llamada al panel; esta se
+			// había quedado sin ello.
+			val r = withContext(Dispatchers.IO) {
+				runCatching { api.quickConnectApi.initiateQuickConnect().content.secret }
+			}
 			r.getOrNull()?.let { return it }
 			val fallo = r.exceptionOrNull() ?: return null
 			val seReintenta = sePuedeReintentarElInicio(fallo, intentos)
