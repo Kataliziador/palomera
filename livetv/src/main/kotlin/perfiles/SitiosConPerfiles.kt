@@ -10,9 +10,11 @@ import org.jellyfin.livetv.diagnostics.LiveLog
  * sesión con la que preguntarlo, y esa pregunta es circular: el token sale de
  * la cuenta que la pantalla de cuentas elige.
  *
- * **Indexado por identificador del servidor de Jellyfin, no por dirección**,
- * igual que el caché del `config.json` (`CLAUDE.md` §6). Un site que cambia de
- * dirección no pierde lo aprendido, y dos sites distintos no se mezclan.
+ * **Indexado por servidor de Jellyfin y cuenta** (ver [ClaveDePerfiles]), no
+ * por dirección: igual que el caché del `config.json` (`CLAUDE.md` §6), un site
+ * que cambia de dirección no pierde lo aprendido y dos sites no se mezclan. La
+ * cuenta entró el 26-dic, porque la respuesta del panel es de una cuenta y
+ * guardarla por site la hacía hablar por todas.
  *
  * **Se olvida en cuanto deja de ser cierto.** Si el panel contesta que ya no
  * hay perfiles, la marca cae y la pantalla de cuentas vuelve: un abonado al
@@ -23,10 +25,10 @@ class SitiosConPerfiles(context: Context) {
 
 	private val prefs = context.getSharedPreferences(ARCHIVO, Context.MODE_PRIVATE)
 
-	/** Si la última vez que se preguntó, este site sirvió perfiles. */
-	fun sirve(servidorId: String?): Boolean {
-		if (servidorId.isNullOrBlank()) return false
-		return prefs.getBoolean(servidorId, false)
+	/** Si la última vez que se preguntó, este site sirvió perfiles a esta cuenta. */
+	fun sirve(servidorId: String?, usuarioId: String?): Boolean {
+		val clave = ClaveDePerfiles.de(servidorId, usuarioId) ?: return false
+		return prefs.getBoolean(clave, false)
 	}
 
 	/**
@@ -37,11 +39,16 @@ class SitiosConPerfiles(context: Context) {
 	 * cuentas cada vez que la red tosiera. Es la misma distinción que la app ya
 	 * hace en la puerta de la sesión (`CLAUDE.md` §4.7, arreglo del 28-oct).
 	 */
-	fun recuerda(servidorId: String?, sirve: Boolean) {
-		if (servidorId.isNullOrBlank()) return
-		if (prefs.getBoolean(servidorId, false) == sirve) return
-		prefs.edit().putBoolean(servidorId, sirve).apply()
-		LiveLog.info("perfiles.sitioRecordado", "servidor" to servidorId, "sirve" to sirve)
+	fun recuerda(servidorId: String?, usuarioId: String?, sirve: Boolean) {
+		val clave = ClaveDePerfiles.de(servidorId, usuarioId) ?: return
+		if (prefs.getBoolean(clave, false) == sirve) return
+		prefs.edit().putBoolean(clave, sirve).apply()
+		LiveLog.info(
+			"perfiles.sitioRecordado",
+			"servidor" to servidorId,
+			"cuenta" to usuarioId,
+			"sirve" to sirve,
+		)
 	}
 
 	private companion object {

@@ -154,9 +154,14 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 		// Sólo con una respuesta que se entendió: `NO_SE_SUPO` es «no
 		// contesta», no «no hay perfiles», y confundirlos devolvería la
 		// pantalla cada vez que la red tosiera.
+		// **Y con la cuenta**, porque la respuesta es suya y no del site: el
+		// panel contesta `404 esta cuenta no tiene perfiles` (medido el 26-dic
+		// en la oficina). Ver [ClaveDePerfiles].
+		val servidorId = servidores.currentServer.value?.id?.toString()
+		val usuarioId = sesiones.currentSession.value?.userId?.toString()
 		when (resultado.acceso) {
-			AccesoAPerfiles.OK -> sitios.recuerda(servidores.currentServer.value?.id?.toString(), true)
-			AccesoAPerfiles.SIN_PERFILES -> sitios.recuerda(servidores.currentServer.value?.id?.toString(), false)
+			AccesoAPerfiles.OK -> sitios.recuerda(servidorId, usuarioId, true)
+			AccesoAPerfiles.SIN_PERFILES -> sitios.recuerda(servidorId, usuarioId, false)
 			else -> Unit
 		}
 

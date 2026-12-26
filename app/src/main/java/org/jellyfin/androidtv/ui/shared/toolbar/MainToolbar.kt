@@ -85,6 +85,10 @@ private fun MainToolbar(
 	val contexto = LocalContext.current
 	val sitiosConPerfiles = remember(contexto) { SitiosConPerfiles(contexto) }
 	val currentServerId = koinInject<ServerRepository>().currentServer.collectAsState().value?.id?.toString()
+
+	// **La cuenta, no sólo el site** (ver `ClaveDePerfiles`): lo que el panel
+	// contestó es de quien preguntó.
+	val cuentaActual = koinInject<UserRepository>().currentUser.collectAsState().value?.id?.toString()
 	val mediaManager = koinInject<MediaManager>()
 	val sessionRepository = koinInject<SessionRepository>()
 	val activity = LocalActivity.current
@@ -120,7 +124,7 @@ private fun MainToolbar(
 							// (`CambioDePerfil`). Tirarla antes dejaría a la caja
 							// sin con qué pedirle al panel la lista de perfiles,
 							// que es justo lo que hay que enseñar.
-							if (sitiosConPerfiles.sirve(currentServerId)) {
+							if (sitiosConPerfiles.sirve(currentServerId, cuentaActual)) {
 								navigationRepository.navigate(Destinations.perfiles)
 							} else {
 								mediaManager.clearAudioQueue()

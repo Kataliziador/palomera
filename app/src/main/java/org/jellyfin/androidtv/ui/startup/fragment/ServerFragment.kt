@@ -136,9 +136,16 @@ class ServerFragment : Fragment() {
 				//
 				// El porqué de cada condición, y por qué la marca es lo que el
 				// site dijo **la última vez**, está en `ElectorDeCuentas`.
+				//
+				// **La marca es de la cuenta**, no del site: ver
+				// `ClaveDePerfiles`. Aquí se pregunta por la única que hay,
+				// que es justo la cuenta con la que se va a entrar.
 				if (ElectorDeCuentas.seSalta(
 						cuentas = users.size,
-						sitioConPerfiles = sitiosConPerfiles.sirve(server.id.toString()),
+						sitioConPerfiles = sitiosConPerfiles.sirve(
+							server.id.toString(),
+							users.singleOrNull()?.id?.toString(),
+						),
 						yaSalto = yaSaltoAlElector,
 					)
 				) {

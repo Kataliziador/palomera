@@ -97,8 +97,14 @@ class PerfilesRepository(context: Context) {
 		}
 
 		if (bajada.acceso != AccesoAPerfiles.OK) {
+			// **Con la URL.** Sin ella, un 404 no distingue «el panel dice que
+			// esta cuenta no tiene perfiles» de «se preguntó al puerto
+			// equivocado y ahí no existe la ruta», y las dos acaban en
+			// `SIN_PERFILES`: la pantalla no sale y nada dice por qué. Costó
+			// una hora el 26-dic, con las dos respuestas delante.
 			LiveLog.warn(
 				"perfiles.acceso",
+				"url" to url,
 				"codigo" to bajada.codigo,
 				"decision" to bajada.acceso.name,
 			)
