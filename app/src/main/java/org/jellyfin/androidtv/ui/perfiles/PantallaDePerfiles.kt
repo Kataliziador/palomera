@@ -98,6 +98,15 @@ fun PantallaDePerfiles(
 	 */
 	onAdultos: (() -> Unit)? = null,
 	adultosAbiertos: Boolean = false,
+	/**
+	 * Se está entrando a un perfil ahora mismo.
+	 *
+	 * **Es el camino sin PIN, que pagaba la misma espera muda.** Entrar a un
+	 * perfil cuesta ~673 ms medidos en la Skyworth el 26-dic sin PIN de por
+	 * medio, y en ese rato esta pantalla no se movía. El del teclado lo dice en
+	 * su hueco de aviso; éste no tiene teclado, así que lo dice aquí.
+	 */
+	entrando: Boolean = false,
 ) {
 	Box(
 		modifier = modifier
@@ -128,7 +137,19 @@ fun PantallaDePerfiles(
 				)
 			}
 
-			Spacer(Modifier.height(44.dp))
+			// Un hueco fijo, por lo mismo que en el teclado: si apareciera y
+			// desapareciera, las fichas saltarían con el foco puesto.
+			Box(modifier = Modifier.height(26.dp), contentAlignment = Alignment.Center) {
+				if (entrando) {
+					Text(
+						text = stringResource(R.string.livetv_perfiles_entrando),
+						color = LiveTvPaleta.tinta,
+						fontSize = 15.sp,
+					)
+				}
+			}
+
+			Spacer(Modifier.height(18.dp))
 
 			// **Al abrirse no hay nada elegido**, medido el 22-dic en el Android
 			// TV virtual contra el contrato 2: ninguna de las dos fichas tiene su

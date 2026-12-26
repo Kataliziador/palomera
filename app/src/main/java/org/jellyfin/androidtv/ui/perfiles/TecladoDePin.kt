@@ -30,10 +30,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.livetv.LiveTvPaleta
 import org.jellyfin.livetv.perfiles.MarcadoDePin
@@ -117,13 +119,31 @@ fun TecladoDePin(
 			// Un hueco fijo para el mensaje: sin él, la rejilla salta hacia
 			// abajo en cuanto aparece un error, y el foco se mueve bajo el dedo.
 			Box(modifier = Modifier.height(44.dp).width(380.dp), contentAlignment = Alignment.Center) {
-				if (mensajeDeError != null) {
-					Text(
-						text = mensajeDeError,
+				// **Y el mismo hueco dice que está trabajando** (26-dic, Edgar lo
+				// pidió para las tres apps). Hasta hoy, entre el último dígito y
+				// el inicio no se veía nada: medido en la Skyworth, **756 ms** de
+				// pantalla quieta con los puntos apagándose y ni una palabra.
+				//
+				// Quién gana lo decide [avisoDelTeclado], que tiene pruebas: el
+				// error es del intento anterior, y leerlo mientras se comprueba
+				// el de ahora le diría «PIN incorrecto» a quien tecleó bien.
+				when (avisoDelTeclado(esperando, mensajeDeError != null)) {
+					AvisoDelTeclado.ENTRANDO -> Text(
+						text = stringResource(R.string.livetv_perfiles_entrando),
+						// Tinta y no ámbar: no ha pasado nada malo.
+						color = LiveTvPaleta.tinta,
+						fontSize = 15.sp,
+						textAlign = TextAlign.Center,
+					)
+
+					AvisoDelTeclado.ERROR -> Text(
+						text = mensajeDeError.orEmpty(),
 						color = LiveTvPaleta.aviso,
 						fontSize = 15.sp,
 						textAlign = TextAlign.Center,
 					)
+
+					AvisoDelTeclado.NINGUNO -> Unit
 				}
 			}
 

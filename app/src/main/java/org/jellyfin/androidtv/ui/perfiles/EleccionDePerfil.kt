@@ -65,6 +65,10 @@ fun EleccionDePerfil(
 	var ultimoFallo by remember { mutableStateOf<CambioDePerfil.Fallo?>(null) }
 	var pinBloqueado by remember { mutableStateOf(false) }
 	var esperandoAlPanel by remember { mutableStateOf(false) }
+	// **Lo mismo para el camino sin PIN** (26-dic). `esperandoAlPanel` sólo lo
+	// mira el teclado, y entrar a un perfil sin PIN cuesta los mismos ~673 ms
+	// medidos: la pantalla se quedaba quieta y el abonado volvía a pulsar.
+	var entrandoSinPin by remember { mutableStateOf(false) }
 	var administrando by remember { mutableStateOf(false) }
 	// **El cupo lleno deja de ser un aviso de una línea** (§9.bis). Nulo mientras
 	// no haga falta; con la lista cargada, la pantalla de teles toma el relevo.
@@ -258,6 +262,7 @@ fun EleccionDePerfil(
 
 		PantallaDePerfiles(
 			lista = l,
+			entrando = entrandoSinPin,
 			onAdministrar = if (esInfantil) null else ({ administrando = true }),
 			adultosAbiertos = adultosAbiertos,
 			onAdultos = if (!pideElPin) {
@@ -341,7 +346,15 @@ fun EleccionDePerfil(
 					// abonado al abrir la app, así que un error callado ahí es
 					// una caja que no arranca sin explicación.
 					alcance.launch {
-						val r = cambiarDePerfil(elegido.id, pin = null)
+						entrandoSinPin = true
+						val r = try {
+							cambiarDePerfil(elegido.id, pin = null)
+						} finally {
+							// En `finally` a propósito: si esto se fuera por una
+							// excepción, el aviso se quedaría puesto para siempre
+							// sobre una pantalla que ya no está haciendo nada.
+							entrandoSinPin = false
+						}
 						if (r.acceso == AccesoAPerfiles.LIMITE_DE_TELES) {
 							// **Se le enseña cuáles son y cuál apagar.** «Apaga
 							// otra y vuelve a intentar» es una instrucción que
