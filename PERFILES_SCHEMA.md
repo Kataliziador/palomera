@@ -440,6 +440,39 @@ necesita saber la longitud de antemano. Lo pidieron las dos revisiones del
 **Los dos se guardan como hash y los dos los valida el panel**, nunca la app.
 Una comprobación en la app es una pantalla que se salta apagando y encendiendo.
 
+### Los PIN nacen en `0000`
+
+**Decisión de Edgar del 26-dic.** Un perfil de adulto que se crea, el perfil
+principal y el PIN de adultos **nacen con `0000`**, y ni el panel ni ninguna app
+obligan a cambiarlo ni lo piden al entrar. Quien quiera otro lo cambia desde
+«Ajustes → Control parental» o desde la pantalla de edición del perfil, con las
+rutas de §7.bis.
+
+**Qué cambia, en concreto:**
+
+- `POST /v1/perfiles` **sin** `pin` crea el perfil de adulto con `0000`, no sin
+  PIN. En la lista de §3 ese perfil sale con `tienePin: true`, porque lo tiene.
+- el perfil principal y el PIN de adultos de un contrato nuevo salen igual.
+- **el infantil no, nunca** (§8).
+
+**Los PIN que ya existen no se tocan.** Esto es un valor de nacimiento, no una
+migración: a un contrato en marcha no se le cambia el PIN que su titular puso, y
+tampoco se le pone uno a quien hoy no tiene. Lo contrario dejaría fuera de su
+propio perfil a gente que no ha pedido nada.
+
+**Para qué sirve, y para qué no.** Un PIN que todo el mundo conoce no guarda un
+secreto: lo que hace es que la regla del principal con PIN (§7.bis) se cumpla
+sola, de modo que crear un perfil infantil no choque contra un 409 el primer día
+y la puerta de la calle no se quede abierta por omisión. Como barrera frente a
+alguien de la casa que sepa el valor por defecto, **no vale nada**, y así hay que
+leerlo: el que la quiera, cambia el suyo. Queda escrito para que nadie lo
+confunda con una protección.
+
+**Por qué no se obliga a cambiarlo.** Obligar cuesta una pantalla en el camino de
+toda alta, en cuatro apps, con mando a distancia; y el abonado que no entiende
+por qué se la piden teclea `0000` otra vez o `1111`. La decisión es que la
+protección de verdad la pide quien la quiere.
+
 ### Intentos y bloqueo
 
 **Cinco intentos fallidos bloquean 15 minutos**, y durante el bloqueo la
@@ -638,7 +671,7 @@ porque una app vieja o reescrita no cuenta como control parental.
 | `nombre` | **sí** | recortado, 1–24 caracteres |
 | `avatar` | no | uno de los 24 del catálogo (§13). Si no, el respaldo de iniciales |
 | `infantil` | no | por defecto `false` |
-| `pin` | no | cuatro cifras (§6). Sin él, el perfil no pide PIN |
+| `pin` | no | cuatro cifras (§6). Sin él, un perfil de adulto nace con `0000` y uno infantil **sin PIN** (§6, §8) |
 
 Devuelve **201** con el perfil ya creado, en la forma de §3, para que la app no
 tenga que volver a pedir la lista entera.
@@ -814,7 +847,7 @@ El cuerpo dice cuál:
 
 Los valores de `error`: `limiteDePerfiles`, `noSeBorraElPrincipal`,
 `elPrincipalNoEsInfantil`, `soloElPrincipalAdministra`, `nombreNoValido`,
-`avatarDesconocido`, `elPrincipalNecesitaPin`.
+`avatarDesconocido`, `elPrincipalNecesitaPin`, `elInfantilNoLlevaPin` (§8).
 
 **`soloElPrincipalAdministra` sustituye a `perfilInfantilNoAdministra`**, que
 estuvo escrito aquí unas horas el 22-dic y lo propuso el panel de oficina al
@@ -870,6 +903,38 @@ con dos mandos.
 canales le llegue entera se queda sin protección, aunque la app no los dibuje.
 Por eso el filtro de canales lo hace el 8095 cuando la cabecera va encendida, y
 solo lo hace la app cuando va apagada (`CONFIG_SCHEMA.md` §4).
+
+### El perfil infantil no lleva PIN
+
+**Decisión de Edgar del 26-dic.** Un perfil con `infantil: true` **no tiene PIN
+de perfil, y ninguna de las cuatro apps ofrece ponérselo.** En la lista de §3
+sale siempre con `tienePin: false`.
+
+**Y se defiende dos veces, como todo lo del infantil:**
+
+1. **las apps no enseñan la opción.** Ni «Poner PIN» ni «Cambiar PIN» ni «Quitar
+   PIN» aparecen en la pantalla de edición de un perfil infantil, ni el teclado
+   de PIN al entrar en él;
+2. **el panel la rechaza igualmente.** Un `POST /v1/perfiles` con
+   `"infantil": true` y un `pin`, o un `PATCH` que le ponga uno, es un **409
+   `elInfantilNoLlevaPin`** — 409 y no 422, porque es un cambio que el panel no
+   permite, no un PIN equivocado (§7.bis). Marcar como `infantil` un perfil que
+   ya tenía PIN **se lo quita**, igual que le quita los adultos.
+
+**Por qué, y no es una comodidad:** el PIN de un perfil es lo que impide que
+**otro** entre en él. En el infantil no hay nada que proteger hacia dentro —es
+el perfil con menos acceso del contrato— y un PIN ahí sólo sirve para que el
+peque no pueda entrar **en el suyo**, que es lo contrario de lo que se busca.
+Lo que protege es el PIN del **principal**, y esa regla sigue en pie sin cambio:
+mientras exista un perfil infantil, el principal tiene que tener PIN
+(§7.bis). Con los PIN naciendo en `0000` (§6), esa condición se cumple desde el
+primer día en vez de aparecer como un 409.
+
+**Esto contradice lo que hoy hace al menos una app.** Medido el 26-dic en
+Android TV: la pantalla de edición ofrece «Poner PIN», «Cambiar PIN» y «Quitar
+PIN» para **cualquier** perfil ya creado, sin mirar `infantil`. Queda escrito
+aquí porque el contrato dice lo que tiene que pasar, no lo que pasa; la app es
+la que cambia.
 
 ---
 
@@ -1231,3 +1296,7 @@ para que una app lo enseñe.
 11. Sirve `/v1/` aunque ya exista `/v2/`.
 12. Anuncia `perfiles` en las capacidades del site (`CONFIG_SCHEMA.md` §8), o las
    apps no lo enseñarán.
+13. **Un perfil de adulto nuevo, el principal y el PIN de adultos nacen con
+   `0000`** (§6), y los PIN que ya existen no se tocan. **Un perfil infantil no
+   lleva PIN** (§8): rechaza con **409 `elInfantilNoLlevaPin`** el que intente
+   ponérselo, y quítaselo al marcar `infantil` uno que lo tuviera.
