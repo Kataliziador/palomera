@@ -115,6 +115,40 @@ class CambioDePerfilTest : StringSpec({
 		val hecho = CambioDePerfil.cerradaLaAnterior(enCerrar(), logrado = true)
 		CambioDePerfil.respuestaDelPanel(hecho, 403) shouldBe hecho
 	}
+	// **Lo que el panel dice de más con un 422 y con un 423 tiene que llegar
+	// hasta la pantalla.** Sin esto, un PIN equivocado dice «PIN incorrecto» a
+	// secas y un bloqueo dice «más tarde» en vez de «en 15 minutos»: medido el
+	// 26-dic en el Android TV virtual, y se perdía aquí, al quedarse el paso
+	// sólo con el código HTTP.
+	"un 422 se queda con los intentos que dijo el panel" {
+		val c = CambioDePerfil.respuestaDelPanel(enAutorizar(), 422, intentosRestantes = 3)
+		c.fallo shouldBe CambioDePerfil.Fallo.PIN_INCORRECTO
+		c.intentosRestantes shouldBe 3
+	}
+
+	"un 423 se queda con los segundos que dijo el panel" {
+		val c = CambioDePerfil.respuestaDelPanel(enAutorizar(), 423, reintentarEnS = 900)
+		c.fallo shouldBe CambioDePerfil.Fallo.PIN_BLOQUEADO
+		c.reintentarEnS shouldBe 900
+	}
+
+	// **Un dato que no es de ese fallo no se arrastra.** Si un panel mandara
+	// intentos con un 403, enseñarlos diría que quedan oportunidades donde no
+	// las hay.
+	"los intentos de un código que no es 422 se descartan" {
+		val c = CambioDePerfil.respuestaDelPanel(enAutorizar(), 403, intentosRestantes = 3)
+		c.fallo shouldBe CambioDePerfil.Fallo.NO_AUTORIZADO
+		c.intentosRestantes shouldBe null
+	}
+
+	"los segundos de un código que no es 423 se descartan" {
+		val c = CambioDePerfil.respuestaDelPanel(enAutorizar(), 422, reintentarEnS = 900)
+		c.reintentarEnS shouldBe null
+	}
+
+	"sin los datos de más, un 422 sigue valiendo" {
+		CambioDePerfil.respuestaDelPanel(enAutorizar(), 422).intentosRestantes shouldBe null
+	}
 })
 
 private fun enAutorizar() = CambioDePerfil.iniciado(CambioDePerfil.empieza(), "s1")

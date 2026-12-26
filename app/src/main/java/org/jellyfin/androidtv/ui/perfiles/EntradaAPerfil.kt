@@ -108,7 +108,12 @@ class EntradaAPerfil(
 			secreto = secreto,
 			deviceId = dispositivo.id,
 		)
-		cambio = CambioDePerfil.respuestaDelPanel(cambio, respuesta.codigo)
+		cambio = CambioDePerfil.respuestaDelPanel(
+			cambio,
+			respuesta.codigo,
+			intentosRestantes = respuesta.intentosRestantes,
+			reintentarEnS = respuesta.reintentarEnS,
+		)
 		if (cambio.paso == CambioDePerfil.Paso.ABANDONADO) {
 			LiveLog.info(
 				"perfiles.cambioAbandonado",

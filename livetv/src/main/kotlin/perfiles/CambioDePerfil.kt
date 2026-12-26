@@ -71,6 +71,20 @@ object CambioDePerfil {
 		 * estaba. Pasa a `false` en cuanto hay token nuevo.
 		 */
 		val sesionAnteriorIntacta: Boolean = true,
+
+		/**
+		 * Lo que el panel dijo de más al rechazar, y que la pantalla necesita
+		 * para decir algo útil: los intentos que quedan de un 422 y los
+		 * segundos de espera de un 423 (§6 de `PERFILES_SCHEMA.md`).
+		 *
+		 * **Van aquí porque este paso era donde se perdían.** Antes sólo
+		 * viajaba el código HTTP, así que un PIN equivocado acababa en «PIN
+		 * incorrecto» a secas y un bloqueo en «más tarde» en vez de «en 15
+		 * minutos» — el dato llegaba del panel, se registraba, y se tiraba una
+		 * capa antes de la pantalla.
+		 */
+		val intentosRestantes: Int? = null,
+		val reintentarEnS: Int? = null,
 		/**
 		 * El cierre de la sesión anterior no se logró. **No impide entrar**: deja
 		 * una tele ocupada que el proveedor libera desde el panel.
@@ -89,13 +103,24 @@ object CambioDePerfil {
 	/** Atajo para cuando el panel ya dijo que sí. */
 	fun autorizado(c: Cambio): Cambio = respuestaDelPanel(c, 200)
 
-	fun respuestaDelPanel(c: Cambio, codigo: Int?): Cambio {
+	/**
+	 * **Cada dato se guarda sólo con el fallo del que habla.** Unos intentos
+	 * restantes junto a un 403 dirían que quedan oportunidades donde no las
+	 * hay, y unos segundos de espera junto a un 422 pondrían un reloj donde el
+	 * abonado puede volver a teclear ya.
+	 */
+	fun respuestaDelPanel(
+		c: Cambio,
+		codigo: Int?,
+		intentosRestantes: Int? = null,
+		reintentarEnS: Int? = null,
+	): Cambio {
 		if (c.paso != Paso.AUTORIZAR) return c
 		return when (codigo) {
 			200, 204 -> c.copy(paso = Paso.RECOGER)
 			403 -> abandona(c, Fallo.NO_AUTORIZADO)
-			422 -> abandona(c, Fallo.PIN_INCORRECTO)
-			423 -> abandona(c, Fallo.PIN_BLOQUEADO)
+			422 -> abandona(c, Fallo.PIN_INCORRECTO).copy(intentosRestantes = intentosRestantes)
+			423 -> abandona(c, Fallo.PIN_BLOQUEADO).copy(reintentarEnS = reintentarEnS)
 			409 -> abandona(c, Fallo.SIN_TELES)
 			else -> abandona(c, Fallo.NO_SE_SUPO)
 		}

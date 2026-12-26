@@ -101,6 +101,12 @@ fun EleccionDePerfil(
 				}
 			},
 			codigo = null,
+			// **Lo que el panel dijo de más viaja hasta aquí**, que es lo que
+			// permite decir «te quedan 3 intentos» y «en 15 minutos» en vez de
+			// «PIN incorrecto» y «más tarde». Antes se perdía: este paso
+			// rehacía la respuesta a partir del fallo y nada más.
+			intentosRestantes = cambio.intentosRestantes,
+			reintentarEnS = cambio.reintentarEnS,
 		)
 	}
 
