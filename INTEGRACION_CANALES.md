@@ -373,9 +373,34 @@ master contesta `200` y lo muerto es el playlist de vídeo—. Comprobadlo
 pidiendo la pista, no el master.
 
 **Si el canal lleva token de Kabecera, la `cmafUrl` lo lleva también.** Es la
-misma regla que ya vale para `url`, `lowLatencyUrl` y `audioUrls`: **todas** las
+misma regla que ya vale para `url`, `mpegtsUrl`, `lowLatencyUrl` y `audioUrls`: **todas** las
 direcciones del canal o ninguna. Una dirección opcional sin token no da la cara
 hasta que un cliente la prefiere, y la app de Android TV la prefiere.
+
+### MPEG-TS continuo: `mpegtsUrl`, solo para canales que pierden señal
+
+**Nuevo el 2026-12-26.** El `/mpegts` de Flussonic, emitido **además** de `url`
+y solo en los canales satelitales que se paran con la señal dañada:
+
+```json
+"url":       "http://10.0.0.5:8181/canal/index.m3u8",
+"mpegtsUrl": "http://10.0.0.5:8181/canal/mpegts"
+```
+
+**Qué hace la app de Android TV con él.** Va detrás de un interruptor apagado
+de fábrica y pendiente de validación en pantalla. Con él encendido:
+
+- gana a `cmafUrl` y a `url`, en los canales que van por Media3; los que van por
+  libVLC siguen con `url`;
+- **si nunca llega a dar imagen**, vuelve sola al `url` en unos 10 s y lo
+  registra como `mpegts.descartado`;
+- **si ya dio imagen, no lo abandona**: reconecta sin fin, porque lo que falla
+  entonces es la señal;
+- cada caja mantiene **una conexión abierta todo el tiempo**, en vez de pedir un
+  segmento cada pocos segundos. Cuéntalo al dimensionar el servidor.
+
+El protocolo tiene que estar permitido en el stream: si su configuración lleva
+una línea `protocols`, comprobad que incluye `mpegts`.
 
 ### Baja latencia: un par de campos aparte, y nunca en lugar de `url`
 
@@ -620,6 +645,7 @@ habrá que volver a pasar por ellos.
 | `extras` | **implementado**: barra del canal y cabecera de la sección | — |
 | `aliases` | **implementado**: la búsqueda de la sección los usa | — |
 | `cmafUrl` | **se prefiere a `url`** tras un interruptor apagado de fábrica | encenderlo de fábrica, tras validar en pantalla |
+| `mpegtsUrl` | **se prefiere a `url`** en Media3, tras un interruptor apagado de fábrica | validarlo en pantalla con señal dañada |
 | `rating`, `backupUrl` | se leen; sin comportamiento por diseño | — |
 | `epg` | **implementado**: programa actual y siguiente en la barra (§4.bis) | la guía por canal en rejilla, no |
 | `unavailable` | **implementado y completo**: etiqueta «sin señal» en la tarjeta y aviso al entrar | — |

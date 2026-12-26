@@ -7,12 +7,14 @@ import android.os.HandlerThread
 import android.os.Looper
 import android.view.SurfaceView
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.common.VideoSize
+import androidx.media3.common.util.TimestampAdjuster
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
@@ -25,11 +27,17 @@ import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.hls.playlist.DefaultHlsPlaylistTracker
 import androidx.media3.exoplayer.hls.playlist.HlsPlaylistTracker
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
+import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.text.DefaultSubtitleParserFactory
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import androidx.media3.extractor.ts.TsExtractor
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.abs
 import kotlin.math.min
@@ -218,6 +226,19 @@ class Media3LiveEngine(
 	 */
 	private var cmafDescartadoDe: String? = null
 
+	/** El canal cuyo MPEG-TS no llegó a dar imagen. Mismo motivo para ser un `id`. */
+	private var mpegtsDescartadoDe: String? = null
+
+	/**
+	 * El canal que **ya dio imagen** por MPEG-TS, si lo hay.
+	 *
+	 * Sobrevive a las reconstrucciones del vigilante a propósito: es lo que
+	 * separa «esta dirección no sirve» de «está lloviendo». `Volatile` porque
+	 * la política de reintentos la lee desde el hilo de reproducción.
+	 */
+	@Volatile
+	private var mpegtsConImagenDe: String? = null
+
 	/** Con qué dirección se preparó la sesión en curso. Solo para el registro. */
 	private var origenDeLaUrl = UrlDeReproduccion.Origen.TS
 
@@ -321,6 +342,8 @@ class Media3LiveEngine(
 			canal = channel,
 			preferirCmaf = dev.cmafPreferidoEnabled,
 			cmafDescartado = cmafDescartadoDe == channel.id,
+			preferirMpegts = dev.mpegtsPreferidoEnabled,
+			mpegtsDescartado = mpegtsDescartadoDe == channel.id,
 		)
 		origenDeLaUrl = elegida.origen
 		val urlDeSesion = elegida.url
@@ -335,6 +358,7 @@ class Media3LiveEngine(
 			"playlistStuckCoef" to stuckCoefficient,
 			"urlOrigen" to elegida.origen,
 			"cmafDisponible" to (channel.cmafUrl != null),
+			"mpegtsDisponible" to (channel.mpegtsUrl != null),
 			// **`tunneledPedido`, no `tunneled`** (pendiente 78). Aquí, antes de
 			// que exista decoder, lo único que se sabe es lo que se pide. Si
 			// Media3 lo apaga luego, lo dirá `tunneled.noEngancho`.
@@ -403,7 +427,7 @@ class Media3LiveEngine(
 		// reconstruir el playlist tras una caída de fuente (~15 s medidos).
 		// Es decir: el defecto convierte un chubasco en un error de
 		// reproducción, que es lo que CLAUDE.md §6 prohíbe.
-		val mediaSourceFactory = HlsMediaSource.Factory(httpFactory)
+		val fabricaHls = HlsMediaSource.Factory(httpFactory)
 			.setLoadErrorHandlingPolicy(LiveErrorPolicy())
 			.setExtractorFactory(
 				if (dev.wideTimestampSearch) {
@@ -432,6 +456,14 @@ class Media3LiveEngine(
 			// parser no se detenga en el primer hueco.
 			.setAllowChunklessPreparation(false)
 
+		val esMpegts = origenDeLaUrl == UrlDeReproduccion.Origen.MPEGTS
+		val mediaSourceFactory: MediaSource.Factory = if (esMpegts) {
+			ProgressiveMediaSource.Factory(httpFactory, extractorDeMpegts(tsFlags))
+				.setLoadErrorHandlingPolicy(LiveErrorPolicy())
+		} else {
+			fabricaHls
+		}
+
 		val loadControl = DefaultLoadControl.Builder()
 			.setBufferDurationsMs(
 				dev.minBufferMs,
@@ -453,7 +485,7 @@ class Media3LiveEngine(
 
 		val mediaItem = MediaItem.Builder()
 			.setUri(urlDeSesion)
-			.setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+			.setMimeType(if (esMpegts) MimeTypes.VIDEO_MP2T else MimeTypes.APPLICATION_M3U8)
 			.setLiveConfiguration(
 				MediaItem.LiveConfiguration.Builder()
 					.setTargetOffsetMs(targetOffsetMs)
@@ -523,6 +555,85 @@ class Media3LiveEngine(
 					exo.prepare()
 				}
 			}
+	}
+
+	/**
+	 * El extractor del MPEG-TS continuo.
+	 *
+	 * **El modo es la mitad de la tolerancia.** Leído en la fuente de Media3
+	 * 1.8.0: en `MODE_HLS` el extractor no mira los contadores de continuidad y
+	 * lanza un error si pierde la sincronía; fuera de él, un salto del contador
+	 * tira solo el cuadro a medias y sigue con el siguiente.
+	 *
+	 * Se pide este extractor y no el sondeo de formatos de Media3 porque el
+	 * sondeo necesita un arranque limpio, y con la señal rota no lo hay. Los
+	 * CEA-608 se declaran a mano por lo mismo que en HLS: el flujo no los
+	 * anuncia.
+	 */
+	private fun extractorDeMpegts(tsFlags: Int) = ExtractorsFactory {
+		arrayOf(
+			TsExtractor(
+				TsExtractor.MODE_SINGLE_PMT,
+				0,
+				DefaultSubtitleParserFactory(),
+				TimestampAdjuster(0),
+				DefaultTsPayloadReaderFactory(
+					tsFlags,
+					listOf(Format.Builder().setSampleMimeType(MimeTypes.APPLICATION_CEA608).build()),
+				),
+				TsExtractor.DEFAULT_TIMESTAMP_SEARCH_BYTES,
+			)
+		)
+	}
+
+	private fun mpegtsYaDioImagen(): Boolean =
+		mpegtsConImagenDe != null && mpegtsConImagenDe == channel?.id
+
+	/**
+	 * Vuelve al HLS si este MPEG-TS nunca dio imagen. Devuelve si lo hizo.
+	 *
+	 * Lleva `play()` detrás del `prepare()`: el reproductor nuevo nace en pausa
+	 * y sin latido, así que sin él el respaldo dejaría la pantalla parada.
+	 */
+	private fun volverAHlsSiHaceFalta(motivo: String): Boolean {
+		if (!UrlDeReproduccion.descartaElMpegts(origenDeLaUrl, mpegtsYaDioImagen())) return false
+		val canal = channel ?: return false
+		val planActual = plan ?: return false
+
+		mpegtsDescartadoDe = canal.id
+		LiveLog.warn(
+			"mpegts.descartado",
+			"canal" to canal.id,
+			"motivo" to motivo,
+			"msSinImagen" to (System.currentTimeMillis() - prepareAtMs),
+			"modelo" to "${Build.MANUFACTURER} ${Build.MODEL}",
+			"accion" to "se vuelve al HLS y se rehace la preparación",
+		)
+		atascadoDesdeMs = 0L
+		escalon = 0
+		ciclosSinExito = 0
+
+		val reproducia = player?.playWhenReady ?: true
+		prepare(canal, planActual)
+		if (reproducia) play()
+		return true
+	}
+
+	/**
+	 * El servidor cerró un MPEG-TS que funcionaba.
+	 *
+	 * Un flujo continuo no tiene final, pero Media3 no lo sabe: una conexión
+	 * cerrada sin error es para él «terminado», y ahí se queda. Se espera un
+	 * poco para no reconectar en bucle contra un origen que cierra enseguida.
+	 */
+	private fun reconectarMpegts() {
+		notify { it.onRecoverableError("mpegtsTerminado", null, CausaDeFallo.SENAL) }
+		latido.postDelayed({
+			val exo = player ?: return@postDelayed
+			if (exo.playbackState != Player.STATE_ENDED) return@postDelayed
+			LiveLog.warn("mpegts.reconecta")
+			exo.seekToDefaultPosition()
+		}, LiveTuning.MPEGTS_RECONEXION_MS)
 	}
 
 	override fun play() {
@@ -883,6 +994,10 @@ class Media3LiveEngine(
 			)
 		}
 
+		// Un MPEG-TS que acepta la conexión y no manda nada no da error hasta
+		// agotar los 30 s de lectura. Aquí se ve a los diez.
+		if (volverAHlsSiHaceFalta("atascado sin imagen")) return
+
 		// La espera crece mientras no haya una recuperación de verdad. Saltar
 		// al borde cada doce segundos con la fuente muerta no adelanta nada:
 		// no hay a dónde saltar, y cada intento cuesta trabajo a la caja y
@@ -1216,7 +1331,14 @@ class Media3LiveEngine(
 					LiveLog.debug("player.buffering")
 					notify { it.onBuffering() }
 				}
-				Player.STATE_ENDED -> LiveLog.warn("player.ended")
+				Player.STATE_ENDED -> {
+					LiveLog.warn("player.ended")
+					if (origenDeLaUrl == UrlDeReproduccion.Origen.MPEGTS &&
+						!volverAHlsSiHaceFalta("terminó sin imagen")
+					) {
+						reconectarMpegts()
+					}
+				}
 				Player.STATE_IDLE -> LiveLog.debug("player.idle")
 			}
 		}
@@ -1311,6 +1433,11 @@ class Media3LiveEngine(
 			// de inanición no se evaluó ni una vez. El contador va en el latido:
 			// si deja de subir mientras el buffer baja, ya no hay que suponerlo.
 			cambiosDeTimeline++
+			// Un MPEG-TS continuo no tiene ventana ni borde, pero al cerrarse la
+			// conexión Media3 le inventa una duración. Si se guardara, después
+			// de reconectar `vigilarMargen` saltaría contra una ventana que ya
+			// no existe — y aquí cada salto es una reconexión, o sea un corte.
+			if (origenDeLaUrl == UrlDeReproduccion.Origen.MPEGTS) return
 			if (timeline.windowCount == 0) return
 			val window = timeline.getWindow(0, Timeline.Window())
 			val durationMs = window.durationMs
@@ -1686,6 +1813,8 @@ class Media3LiveEngine(
 						"urlOrigen" to origenDeLaUrl,
 					)
 
+					if (volverAHlsSiHaceFalta(error.errorCodeName)) return
+
 					// **El respaldo del CMAF.** Si la sesión iba por fMP4 y el
 					// error habla del formato —no de la red—, esta caja no
 					// puede con ese contenedor: se descarta para el canal y se
@@ -1785,6 +1914,7 @@ class Media3LiveEngine(
 		) {
 			if (firstFrameAtMs == 0L) {
 				firstFrameAtMs = System.currentTimeMillis()
+				if (origenDeLaUrl == UrlDeReproduccion.Origen.MPEGTS) mpegtsConImagenDe = channel?.id
 				// Que el rescate funcionara es tan importante como que saltara:
 				// sin esta línea sabríamos que una caja da negro con tunneled,
 				// pero no si la salida que le dimos la arregla.
@@ -1833,6 +1963,7 @@ class Media3LiveEngine(
 				origen = origenDeLaUrl,
 				esPlaylist = dataType == C.DATA_TYPE_MANIFEST,
 				porDefecto = LiveTuning.MAX_RETRIES,
+				yaDioImagen = mpegtsYaDioImagen(),
 			)
 
 		override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {

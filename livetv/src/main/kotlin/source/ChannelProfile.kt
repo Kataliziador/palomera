@@ -94,6 +94,20 @@ data class ChannelProfile(
 	 */
 	val cmafUrl: String? = null,
 
+	/**
+	 * La misma señal como un MPEG-TS continuo por HTTP, sin playlist ni
+	 * segmentos: el `/mpegts` de Flussonic.
+	 *
+	 * **Es una segunda dirección, no un reemplazo.** Está pensada para canales
+	 * satelitales que pierden paquetes: en HLS el reproductor se para si el
+	 * origen tarda en cerrar un segmento, y aquí muestra lo que va llegando,
+	 * aunque venga dañado.
+	 *
+	 * Consumirla es Modo A y va detrás de `mpegtsPreferidoEnabled`, apagado de
+	 * fábrica. Quien decide es `UrlDeReproduccion`.
+	 */
+	val mpegtsUrl: String? = null,
+
 	val audioDefault: String? = null,
 	val interlaced: Boolean = false,
 	val hd: Boolean = false,

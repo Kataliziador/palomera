@@ -292,6 +292,17 @@ class DevOptions(context: Context) {
 		set(v) = put { putBoolean(K_CMAF_PREFERIDO, v) }
 
 	/**
+	 * Reproducir el MPEG-TS continuo del canal cuando el `config.json` lo
+	 * traiga (`mpegtsUrl`), en vez del HLS de siempre.
+	 *
+	 * Es Modo A. Si nunca llega a dar imagen, el motor vuelve solo al HLS para
+	 * esa sesión (`LiveTuning.MPEGTS_PREFERIDO_DEFAULT`).
+	 */
+	var mpegtsPreferidoEnabled: Boolean
+		get() = prefs.getBoolean(K_MPEGTS_PREFERIDO, LiveTuning.MPEGTS_PREFERIDO_DEFAULT)
+		set(v) = put { putBoolean(K_MPEGTS_PREFERIDO, v) }
+
+	/**
 	 * La barra del canal se esconde a los 5 s en vez de a los 6.
 	 *
 	 * Es el valor acordado para las cuatro apps (`diseno/tokens.json`). Modo A:
@@ -686,6 +697,7 @@ class DevOptions(context: Context) {
 		if (abrAfinadoEnabled != LiveTuning.ABR_AFINADO_DEFAULT) add("abr afinado")
 		if (authorizationEnabled != LiveTuning.AUTHORIZATION_DEFAULT) add("authorization")
 		if (cmafPreferidoEnabled != LiveTuning.CMAF_PREFERIDO_DEFAULT) add("cmaf")
+		if (mpegtsPreferidoEnabled != LiveTuning.MPEGTS_PREFERIDO_DEFAULT) add("mpegts")
 		if (barraCortaEnabled != LiveTuning.BARRA_CORTA_DEFAULT) add("barra=6s")
 		if (registryUrlOverride != null) add("registro=manual")
 		if (simularDenegacion > 0) add("FINGE DENEGADO=$simularDenegacion")
@@ -753,6 +765,7 @@ class DevOptions(context: Context) {
 		const val K_ABR_AFINADO = "abrAfinadoEnabled"
 		const val K_AUTHORIZATION = "authorizationEnabled"
 		const val K_CMAF_PREFERIDO = "cmafPreferidoEnabled"
+		const val K_MPEGTS_PREFERIDO = "mpegtsPreferidoEnabled"
 		const val K_BARRA_CORTA = "barraCortaEnabled"
 		const val K_ZAPEO_AVISO = "zapeoEnAvisoEnabled"
 		const val K_VIGILAR_SUSPENSION = "vigilarSuspensionEnabled"
@@ -781,7 +794,7 @@ class DevOptions(context: Context) {
 			K_PREP_SUPERFICIE, K_RESYNC_CALC, K_RESYNC_ADELANTA, K_RESYNC_MARGEN,
 			K_ZAPEO_AVISO, K_ABR_AFINADO, K_VIGILAR_SUSPENSION, K_SIM_SUSPENDIDO,
 			K_AUTHORIZATION,
-			K_VIGILANTE_DESTINO, K_CMAF_PREFERIDO, K_BARRA_CORTA,
+			K_VIGILANTE_DESTINO, K_CMAF_PREFERIDO, K_MPEGTS_PREFERIDO, K_BARRA_CORTA,
 		)
 
 		const val OVERLAY_OCULTO = 0

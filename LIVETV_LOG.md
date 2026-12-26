@@ -392,6 +392,43 @@ declararla.
 
 ## Entradas
 
+### [A] MPEG-TS continuo para los satelitales que se paran — 2026-12-26
+
+**Síntoma:** un cliente en pruebas ve que algunos canales, sobre todo de
+satélite, se paran cuando la señal pierde paquetes; con otra aplicación, que usa
+MPEG-TS, sigue viéndolos con pixelaje. **Es su relato: no hay volcado, ni canal,
+ni modelo de caja anotados todavía.**
+
+**Hipótesis:** que lo que para la imagen no es el dato dañado —el golden sample
+del 19-oct dio bloques y siguió— sino que el origen tarda en cerrar y publicar
+segmentos, y el colchón se vacía. Un flujo continuo no pasa por ahí.
+
+**Cambio:** campo opcional `mpegtsUrl` y `Origen.MPEGTS` en
+`UrlDeReproduccion`; `Media3LiveEngine` lo abre con `ProgressiveMediaSource`.
+Detrás de «Preferir MPEG-TS continuo del canal», **apagado de fábrica**. Leído
+en la fuente de Media3 1.8.0, no medido:
+
+- fuera de `MODE_HLS` el extractor vigila los contadores de continuidad y tira
+  solo el cuadro a medias;
+- al fallar la carga de un directo sin ventana, consume el colchón y luego
+  reconecta; si el servidor cierra sin error lo da por **terminado**, así que
+  esa reconexión es nuestra (`mpegts.reconecta`);
+- al cerrarse le inventa una duración, y `offset.margenCorto` habría saltado
+  contra ella: `onTimelineChanged` no la guarda en este modo.
+
+Vuelve al HLS solo si nunca dio imagen (`mpegts.descartado`). libVLC no lo usa:
+no tiene ese respaldo.
+
+**Prueba:** pendiente. Las reglas puras llevan pruebas. En pantalla, el mismo
+canal y la misma caja con el interruptor apagado y encendido, contando
+`player.rebuffer` y el tiempo parado, con señal dañada de verdad.
+
+**Lo que hay que vigilar:** el colchón es fino —arranca con 2 s— y podría
+cambiar unos cortes por otros con mala red. `directoS` y el bitrate salen a cero
+en este modo: no hay con qué medirlos.
+
+**Estado:** abierta
+
 ### [B] El primer envío: la clave de firma, y dos defectos de la propia preparación — 2026-11-01
 
 **Síntoma:** ninguno. No hubo queja ni fallo observado: lo que había era la

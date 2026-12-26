@@ -19,7 +19,8 @@ import org.jellyfin.livetv.LiveTuning
  */
 object UrlDeReproduccion {
 
-	enum class Origen { TS, CMAF }
+	/** `TS` es el HLS de siempre, con segmentos TS; `MPEGTS`, el flujo continuo. */
+	enum class Origen { TS, CMAF, MPEGTS }
 
 	data class Elegida(val url: String, val origen: Origen)
 
@@ -29,15 +30,38 @@ object UrlDeReproduccion {
 	 * `url` es el respaldo de todo: un canal sin `cmafUrl`, con el interruptor
 	 * apagado o con el CMAF ya descartado se reproduce como siempre. Por eso
 	 * el campo del contrato es aditivo y una APK vieja no se entera.
+	 *
+	 * El MPEG-TS gana al CMAF si los dos están encendidos: el site lo emite
+	 * solo en los canales cuya señal lo necesita, y ahí seguir viendo importa
+	 * más que arrancar medio segundo antes.
 	 */
-	fun elegir(canal: ChannelProfile, preferirCmaf: Boolean, cmafDescartado: Boolean): Elegida {
+	fun elegir(
+		canal: ChannelProfile,
+		preferirCmaf: Boolean,
+		cmafDescartado: Boolean,
+		preferirMpegts: Boolean = false,
+		mpegtsDescartado: Boolean = false,
+	): Elegida {
 		val cmaf = canal.cmafUrl?.trim()?.takeIf { it.isNotEmpty() }
-		return if (preferirCmaf && !cmafDescartado && cmaf != null) {
-			Elegida(cmaf, Origen.CMAF)
-		} else {
-			Elegida(canal.url, Origen.TS)
+		val mpegts = canal.mpegtsUrl?.trim()?.takeIf { it.isNotEmpty() }
+		return when {
+			preferirMpegts && !mpegtsDescartado && mpegts != null -> Elegida(mpegts, Origen.MPEGTS)
+			preferirCmaf && !cmafDescartado && cmaf != null -> Elegida(cmaf, Origen.CMAF)
+			else -> Elegida(canal.url, Origen.TS)
 		}
 	}
+
+	/**
+	 * ¿Hay que abandonar el MPEG-TS y volver al HLS?
+	 *
+	 * **Lo decide si este canal ya dio imagen por ahí, no el código del
+	 * error.** Si nunca la dio, la dirección está mal, el site no la sirve o la
+	 * caja no puede, y el HLS es estrictamente mejor. Si ya la dio, lo que
+	 * falla después es la señal: abandonarlo por un aguacero le quitaría al
+	 * canal la tolerancia justo cuando la necesita.
+	 */
+	fun descartaElMpegts(origen: Origen, yaDioImagen: Boolean): Boolean =
+		origen == Origen.MPEGTS && !yaDioImagen
 
 	/**
 	 * Cuántas veces reintentar esta carga antes de rendirse.
@@ -72,13 +96,20 @@ object UrlDeReproduccion {
 	 * propósito: `C.DATA_TYPE_MANIFEST` es API inestable, y arrastrarla hasta
 	 * aquí obligaría a marcar también las pruebas. Quien traduce el entero es
 	 * el motor, que ya está marcado. Aquí vive la **regla**, no la constante.
+	 *
+	 * El MPEG-TS también los cuenta, pero **solo hasta la primera imagen**
+	 * (ver [descartaElMpegts]); después reintenta sin fin.
 	 */
-	fun intentosDeCarga(origen: Origen, esPlaylist: Boolean, porDefecto: Int): Int =
-		if (origen == Origen.CMAF && esPlaylist) {
-			LiveTuning.CMAF_INTENTOS_DE_PLAYLIST
-		} else {
-			porDefecto
-		}
+	fun intentosDeCarga(
+		origen: Origen,
+		esPlaylist: Boolean,
+		porDefecto: Int,
+		yaDioImagen: Boolean = false,
+	): Int = when {
+		origen == Origen.CMAF && esPlaylist -> LiveTuning.CMAF_INTENTOS_DE_PLAYLIST
+		descartaElMpegts(origen, yaDioImagen) -> LiveTuning.MPEGTS_INTENTOS_DE_ARRANQUE
+		else -> porDefecto
+	}
 
 	/**
 	 * ¿Este error dice que el CMAF no sirve en esta caja, o solo que hoy llueve?
