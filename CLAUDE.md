@@ -585,6 +585,41 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      con una pulsación. Es la pantalla de toda instalación nueva, así que
      **exige que Edgar la compruebe en pantalla**;
 
+     **Y entrar al perfil en el que ya estabas se contaba como un fallo**
+     (añadido el 26-dic `auth/model/SesionPuesta.kt`). `switchCurrentSession`
+     devolvía `NotAttempted` por **tres** motivos —el usuario pedido ya era el
+     de la sesión, el usuario no existe, y el servidor falta o su versión no
+     vale—, y sólo los dos últimos son fallos. El primero es lo contrario: la
+     sesión ya está como se pide.
+
+     **Medido el 26-dic en la Skyworth**, con Edgar delante y el contrato 2:
+     elegir Oficina —el perfil cuya sesión ya estaba abierta— enseñaba «No se
+     pudo entrar al perfil. Intenta de nuevo» **con el PIN correcto**, con el
+     panel contestando `200 OK` y con Jellyfin entregando el token. El registro
+     lo deja a la vista: `Current session user is the same as the requested
+     user` → `Failed to set active session after authenticating` →
+     `perfiles.cambioNoRecogio`. No es un caso raro: es la ruta de después de
+     **cada** arranque en frío, y dejaba las pruebas de perfiles paradas.
+
+     **Y el mismo atajo estaba dos veces, una capa más abajo.**
+     `setCurrentSession` devolvía `Ok` **sin aplicar la sesión** cuando el
+     usuario coincidía, así que arreglar sólo el de arriba dejaba a la caja con
+     el **token viejo**: el paso que cierra la sesión anterior lo revocaba, y
+     a los 700 ms el inicio pedía `/UserItems/Resume` con un token muerto.
+     Medido en el Android TV virtual: 401 sin atrapar en un
+     `StandaloneCoroutine` y la app al lanzador. Los dos atajos comparan ahora
+     usuario **y token** (`laSesionYaEsEsa`), que es lo único que distingue
+     «no hay nada que cambiar» de «hay un token nuevo que adoptar».
+
+     Las dos son funciones puras con pruebas, por lo mismo que `LiberarTele`:
+     equivocarse cuesta en los dos sentidos —dar por buena una sesión que no
+     quedó puesta deja a la caja hablando como quien no es, y darla por fallida
+     deja al abonado fuera de su propio perfil—. El valor nuevo es aditivo y
+     **el PIN equivocado no pasa por aquí**: lo rechaza el panel un paso antes,
+     comprobado en pantalla. Es la puerta compartida con el VOD, así
+     que **exige que Edgar compruebe en pantalla** que entrar con contraseña y
+     ver una película siguen igual;
+
    - **la fuente de diseño** — `diseno/` **(añadido el 21-dic)**. Hoy es un
      archivo, `diseno/tokens.json`, y **no se compila ni viaja en el APK**: es
      el contrato de diseño que comparten las cuatro apps, del que se generan

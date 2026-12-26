@@ -33,6 +33,7 @@ import org.jellyfin.androidtv.util.apiclient.JellyfinImageSource
 import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.apiclient.primaryImage
 import org.jellyfin.androidtv.util.sdk.forUser
+import org.jellyfin.androidtv.auth.model.sesionQuedoPuesta
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
@@ -166,7 +167,7 @@ class AuthenticationRepositoryImpl(
 
 		authenticateFinish(server, userInfo, accessToken, dispositivo, esPerfil)
 		val outcome = setActiveSession(user, server)
-		if (outcome == SessionOutcome.Ok) {
+		if (sesionQuedoPuesta(outcome)) {
 			emit(AuthenticatedState)
 		} else {
 			Timber.w("Failed to set active session after authenticating")
@@ -178,7 +179,7 @@ class AuthenticationRepositoryImpl(
 		emit(AuthenticatingState)
 
 		val outcome = setActiveSession(user, server)
-		if (outcome != SessionOutcome.Ok) {
+		if (!sesionQuedoPuesta(outcome)) {
 			emit(loginStateFor(outcome, server))
 		} else try {
 			// Update user info

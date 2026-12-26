@@ -121,6 +121,9 @@ PERMITIDO = [
 	# trataban como un 401 y mandaban a la pantalla del código (28-oct)
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/LoginState\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/SessionFailure\.kt$",
+	# y «ya estabas en ese usuario» se trataba como «no se pudo»: entrar al
+	# perfil cuya sesión ya estaba abierta fallaba (26-dic)
+	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/SesionPuesta\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/repository/SessionRepository\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/repository/AuthenticationRepository\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/startup/fragment/ServerFragment\.kt$",
