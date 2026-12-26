@@ -20,6 +20,7 @@ import org.jellyfin.androidtv.ui.livetv.LiveTvDevMenuFragment
 import org.jellyfin.androidtv.ui.livetv.LiveTvFragment
 import org.jellyfin.androidtv.ui.livetv.LiveTvGuideFragment
 import org.jellyfin.androidtv.ui.livetv.LiveTvPlayerFragment
+import org.jellyfin.androidtv.ui.livetv.PantallaEnBlancoFragment
 import org.jellyfin.androidtv.ui.playback.AudioNowPlayingFragment
 import org.jellyfin.androidtv.ui.playback.CustomPlaybackOverlayFragment
 import org.jellyfin.androidtv.ui.playback.nextup.NextUpFragment
@@ -122,6 +123,13 @@ object Destinations {
 	// Se alimenta del servidor de configuración propio, no del servidor Jellyfin.
 	val liveTv = fragmentDestination<LiveTvFragment>()
 	val liveTvDevMenu = fragmentDestination<LiveTvDevMenuFragment>()
+
+	/**
+	 * El sitio al que va la app cuando el contrato se suspende: una pantalla sin
+	 * nada que **no habla con Jellyfin**. Ver [PantallaEnBlancoFragment]; ir al
+	 * inicio tumbaba la app con un 403 sin capturar.
+	 */
+	val suspension = fragmentDestination<PantallaEnBlancoFragment>()
 	fun liveTvPlayer(channelId: String) = fragmentDestination<LiveTvPlayerFragment>(
 		BootstrapChannels.EXTRA_CHANNEL_ID to channelId,
 	)

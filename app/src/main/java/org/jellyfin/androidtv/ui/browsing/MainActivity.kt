@@ -28,9 +28,12 @@ import org.jellyfin.androidtv.databinding.ActivityMainBinding
 import org.jellyfin.androidtv.integration.LeanbackChannelWorker
 import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
 import org.jellyfin.androidtv.ui.background.AppBackground
+import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationAction
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.livetv.LiveTvSuspension
+import org.jellyfin.androidtv.ui.livetv.MovimientoPorSuspension
+import org.jellyfin.androidtv.ui.livetv.movimientoPorSuspension
 import org.jellyfin.androidtv.ui.livetv.PantallaSuspendido
 import org.jellyfin.androidtv.ui.screensaver.InAppScreensaver
 import org.jellyfin.androidtv.ui.startup.StartupActivity
@@ -122,10 +125,36 @@ class MainActivity : FragmentActivity() {
 		// se toca el camino del VOD** (§4.3): esto usa la misma llamada que
 		// esta actividad ya hace al crearse, no entra en `PlaybackController`
 		// ni en `VideoManager`.
+		var estuvoSuspendido = false
 		LiveTvSuspension.of(this).suspendido
 			.flowWithLifecycle(lifecycle, Lifecycle.State.CREATED)
 			.onEach { suspendido ->
-				if (suspendido) navigationRepository.reset(clearHistory = true)
+				when (movimientoPorSuspension(suspendido, estuvoSuspendido)) {
+					MovimientoPorSuspension.AL_AVISO -> {
+						estuvoSuspendido = true
+						navigationRepository.reset(Destinations.suspension, clearHistory = true)
+					}
+
+					MovimientoPorSuspension.DE_VUELTA -> {
+					// **Y la vuelta hay que hacerla, no esperarla.** Quitar el
+					// aviso dejaría al abonado mirando la pantalla en blanco de
+					// arriba, que no lleva a ningún sitio: el reproductor ya se
+					// soltó y debajo no queda nada. Medido el 26-dic contra el
+					// sitio de prueba: el contrato se reactiva, la vigilancia lo
+					// ve al minuto —`decision=ABRIR` en la traza— y la pantalla
+					// se quedaba igual.
+					//
+					// Ahora se vuelve al inicio, que a estas alturas ya contesta
+					// 200 porque el contrato está vivo otra vez. El `else if`
+					// mira que **hubo** suspensión: sin él, el primer valor del
+					// flujo —`false` al arrancar— mandaría al inicio a cualquiera
+					// que abriese la app en otra pantalla.
+						estuvoSuspendido = false
+						navigationRepository.reset(Destinations.home, clearHistory = true)
+					}
+
+					MovimientoPorSuspension.QUIETO -> Unit
+				}
 			}.launchIn(lifecycleScope)
 	}
 

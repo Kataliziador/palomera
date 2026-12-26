@@ -612,6 +612,31 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      tapar una película. **Exige que Edgar valide en pantalla** que con el
      contrato vivo no aparece nada, que una caída de red no la cierra, y que
      al reactivar vuelve sola;
+
+     **Y tapar no es parar: hay que soltar el reproductor, pero no en el
+     inicio** (añadidos el 26-dic `ui/livetv/PantallaEnBlancoFragment.kt`,
+     `ui/livetv/MovimientoPorSuspension.kt` y su prueba, más una línea en
+     `ui/navigation/Destinations.kt`). Con el aviso puesto el `AudioTrack`
+     de la app seguía en `state:started`: el abonado suspendido **oía** la
+     película. Se suelta navegando, que destruye el fragmento del reproductor
+     sin tocar el camino del VOD.
+
+     **A dónde se navega no es un detalle, y costó un fallo.** Al inicio
+     **tumbaba la app**: medido el 26-dic contra un sitio de prueba con una
+     suspensión de verdad, el inicio pide sus filas desde un
+     `launch(Dispatchers.IO)` que no captura nada, el Jellyfin del ISP
+     contesta 403 a un abonado suspendido y ACRA cerraba el proceso. El
+     abonado acababa en la lista de cuentas **sin leer el aviso** — el mismo
+     defecto que esto venía a arreglar, por otra puerta. Ese 403 sin capturar
+     es del upstream y **no se arregla aquí**: está en el camino compartido
+     con el VOD y pide su propia validación en pantalla. Queda anotado.
+
+     Así que se navega a una pantalla que **no habla con Jellyfin**, nunca
+     visible porque el aviso la tapa. Y al reactivarse se vuelve al inicio:
+     sin eso, quitar el aviso dejaba al abonado mirando esa pantalla vacía.
+     La decisión —ir, volver o quedarse— vive en una función pura con pruebas,
+     porque el primer valor del flujo es `false` y tratarlo como una
+     reactivación mandaría al inicio a cualquiera que abra la app;
    - **la fuente de diseño** — `diseno/` **(añadido el 21-dic)**. Hoy es un
      archivo, `diseno/tokens.json`, y **no se compila ni viaja en el APK**: es
      el contrato de diseño que comparten las cuatro apps, del que se generan
