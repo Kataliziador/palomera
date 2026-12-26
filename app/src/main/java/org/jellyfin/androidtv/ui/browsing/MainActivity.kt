@@ -58,6 +58,27 @@ class MainActivity : FragmentActivity() {
 		}
 	}
 
+	/**
+	 * Con el contrato suspendido, ATRÁS cierra la app.
+	 *
+	 * Es lo único que queda por hacer en esa pantalla, y encerrar a alguien
+	 * dentro de una aplicación que le dice que llame por teléfono sería
+	 * gratuito.
+	 *
+	 * **Por qué por aquí y no mirando la tecla.** El primer intento lo resolvía
+	 * dentro de [tragaPorSuspension], comparando con `KEYCODE_BACK`. Funciona,
+	 * pero deja fuera el gesto de atrás —que no es una tecla— y Android Lint lo
+	 * marca por eso (`GestureBackNavigation`): en una caja no hay gesto, en el
+	 * teléfono de `movil/` sí, y los dos comparten esta decisión. Registrado
+	 * **después** de [backPressedCallback], así que mientras está encendido
+	 * gana él y la navegación de debajo no se mueve.
+	 */
+	private val cerrarPorSuspension = object : OnBackPressedCallback(false) {
+		override fun handleOnBackPressed() {
+			finish()
+		}
+	}
+
 	override fun onCreate(savedInstanceState: Bundle?) {
 		applyTheme()
 
@@ -72,6 +93,7 @@ class MainActivity : FragmentActivity() {
 			}.launchIn(lifecycleScope)
 
 		onBackPressedDispatcher.addCallback(this, backPressedCallback)
+		onBackPressedDispatcher.addCallback(this, cerrarPorSuspension)
 		if (savedInstanceState == null && navigationRepository.canGoBack) navigationRepository.reset(clearHistory = true)
 
 		navigationRepository.currentAction
@@ -129,6 +151,8 @@ class MainActivity : FragmentActivity() {
 		LiveTvSuspension.of(this).suspendido
 			.flowWithLifecycle(lifecycle, Lifecycle.State.CREATED)
 			.onEach { suspendido ->
+				cerrarPorSuspension.isEnabled = suspendido
+
 				when (movimientoPorSuspension(suspendido, estuvoSuspendido)) {
 					MovimientoPorSuspension.AL_AVISO -> {
 						estuvoSuspendido = true
@@ -251,17 +275,18 @@ class MainActivity : FragmentActivity() {
 	 * dónde esté el foco — el mismo sitio donde ya se atajan las del
 	 * salvapantallas.
 	 *
-	 * **ATRÁS sí pasa, y cierra la app.** Es lo único que queda por hacer en
-	 * esa pantalla, y encerrar a alguien dentro de una aplicación que le dice
-	 * que llame por teléfono sería gratuito.
+	 * **ATRÁS sí pasa**, y lo recoge [cerrarPorSuspension], que cierra la app.
+	 *
+	 * Se nombra la tecla **para dejarla pasar, no para actuar sobre ella**: si
+	 * esta función se tragase todas, `dispatchKeyEvent` consumiría también
+	 * ATRÁS y el despachador —que es quien atiende además el gesto— no llegaría
+	 * a enterarse. De ahí el `@Suppress`: lo que la comprobación quiere es que
+	 * atrás se maneje por el despachador, y así se maneja.
 	 */
+	@Suppress("GestureBackNavigation")
 	private fun tragaPorSuspension(event: KeyEvent): Boolean {
 		if (!LiveTvSuspension.of(this).suspendido.value) return false
-		if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-			if (event.action == KeyEvent.ACTION_UP) finish()
-			return true
-		}
-		return true
+		return event.keyCode != KeyEvent.KEYCODE_BACK
 	}
 
 	@Suppress("RestrictedApi") // False positive
