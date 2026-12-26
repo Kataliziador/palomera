@@ -554,6 +554,89 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      cuánto aguanta la pantalla del código. Aun así es la entrada compartida,
      así que **exige que Edgar compruebe en pantalla** que entrar con
      contraseña y ver una película siguen igual;
+   - **la vigilancia del contrato, que cubría media app** —
+     `ui/browsing/MainActivity.kt` y `res/layout/activity_main.xml`
+     **(añadidos el 25-dic)**. Suspender a un abonado tiene que cerrarle la
+     app y decirle por qué (decisión de Edgar del 19-dic), y no lo hacía.
+
+     **Medido ese día por Panel-Abonados** en el Android TV virtual: con una
+     película puesta, un abonado suspendido **la terminaba**; con un canal en
+     vivo seguía viéndose a los cinco minutos; y la app sólo se enteraba al
+     volver a abrirse, dejando al abonado en la lista de cuentas sin ningún
+     mensaje.
+
+     **La causa estaba en el código, leída y no deducida:** `restoreSession`
+     se llama en exactamente dos sitios —`SessionInitializer` al arrancar y
+     esta actividad con `destroyOnly = true`—, y la única comprobación
+     periódica que existe, `LiveTvSuspension`, la llamaban sólo
+     `LiveTvFragment` y `LiveTvPlayerFragment`. Fuera de la sección de canales
+     no preguntaba nadie. **Lo que faltaba no era una comprobación nueva: era
+     sacarla de `ui/livetv/`.**
+
+     **Por qué aquí y no en otro sitio:** no hay actividad aparte para el
+     reproductor —el VOD es un fragmento de ésta—, así que es el único punto
+     desde el que una comprobación alcanza lo que el abonado está viendo, sea
+     un canal o una película. El aviso va como **última capa del layout**, que
+     en un `RelativeLayout` es la que se dibuja encima, porque navegar dejaría
+     el reproductor vivo por debajo con su audio.
+
+     **Tres cadencias, y cada una responde a quién está esperando** (decisión
+     de Edgar del 25-dic; antes era una sola de quince minutos): contrato vivo
+     **cinco minutos**, servidor que no contesta **un minuto**, y aviso de
+     suspensión puesto **un minuto** también — por la razón contraria, que ahí
+     el abonado sí está mirando. Los quince minutos valían mientras esto
+     cerraba sólo la sección de canales; desde que cierra la app entera, un
+     cuarto de hora de margen es una película casi completa.
+
+     El bucle **despierta cada quince segundos y no pregunta cada quince
+     segundos**: eso es la resolución, y tiene que ser más fina que el plazo
+     más corto o un plazo de un minuto tardaría dos. Hay una prueba que lo
+     fija, porque los dos números viven en archivos distintos y el error no se
+     ve leyendo el código.
+
+     **Lo que no cambia:** la tabla de decisiones, que ya estaba y ya tenía
+     pruebas — **sólo un 403 cierra**; un servidor mudo o una credencial
+     inválida nunca, por muchas veces seguidas que fallen. Bajar la cadencia
+     hace que se note antes, no que se cierre más fácil. Tampoco se
+     inventa ninguna pantalla: se reusa `PantallaSuspendido`, cuyo pie pasa a
+     ser opcional porque decía «tus películas y series siguen disponibles en
+     Inicio» y con la app entera cerrada eso sería mentira.
+
+     **Y revierte una decisión de Modo A que estaba escrita:**
+     `LiveTvSuspendido` dice que «con un 403 a media película no se corta
+     nada», y la de Edgar del 19-dic —reafirmada el 25— manda cerrar también
+     durante la reproducción. Gana la segunda, y queda escrito que fue a
+     sabiendas.
+
+     **Es lógica en el camino compartido con el VOD**, y de las que más: puede
+     tapar una película. **Exige que Edgar valide en pantalla** que con el
+     contrato vivo no aparece nada, que una caída de red no la cierra, y que
+     al reactivar vuelve sola;
+
+     **Y tapar no es parar: hay que soltar el reproductor, pero no en el
+     inicio** (añadidos el 26-dic `ui/livetv/PantallaEnBlancoFragment.kt`,
+     `ui/livetv/MovimientoPorSuspension.kt` y su prueba, más una línea en
+     `ui/navigation/Destinations.kt`). Con el aviso puesto el `AudioTrack`
+     de la app seguía en `state:started`: el abonado suspendido **oía** la
+     película. Se suelta navegando, que destruye el fragmento del reproductor
+     sin tocar el camino del VOD.
+
+     **A dónde se navega no es un detalle, y costó un fallo.** Al inicio
+     **tumbaba la app**: medido el 26-dic contra un sitio de prueba con una
+     suspensión de verdad, el inicio pide sus filas desde un
+     `launch(Dispatchers.IO)` que no captura nada, el Jellyfin del ISP
+     contesta 403 a un abonado suspendido y ACRA cerraba el proceso. El
+     abonado acababa en la lista de cuentas **sin leer el aviso** — el mismo
+     defecto que esto venía a arreglar, por otra puerta. Ese 403 sin capturar
+     es del upstream y **no se arregla aquí**: está en el camino compartido
+     con el VOD y pide su propia validación en pantalla. Queda anotado.
+
+     Así que se navega a una pantalla que **no habla con Jellyfin**, nunca
+     visible porque el aviso la tapa. Y al reactivarse se vuelve al inicio:
+     sin eso, quitar el aviso dejaba al abonado mirando esa pantalla vacía.
+     La decisión —ir, volver o quedarse— vive en una función pura con pruebas,
+     porque el primer valor del flujo es `false` y tratarlo como una
+     reactivación mandaría al inicio a cualquiera que abra la app;
    - **la fuente de diseño** — `diseno/` **(añadido el 21-dic)**. Hoy es un
      archivo, `diseno/tokens.json`, y **no se compila ni viaja en el APK**: es
      el contrato de diseño que comparten las cuatro apps, del que se generan
