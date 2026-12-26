@@ -21,9 +21,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.Modifier
-import androidx.compose.foundation.focusable
 import org.jellyfin.livetv.LiveTuning
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.UserRepository
@@ -112,6 +109,24 @@ class MainActivity : FragmentActivity() {
 				delay(LiveTuning.VIGILAR_SUSPENSION_LATIDO_MS)
 			}
 		}
+
+		// **Y tapar el vídeo no es cerrar la app: hay que pararlo.**
+		// Medido el 26-dic en el Android TV virtual, y no se veía en la
+		// captura — el aviso cubría la imagen y el `AudioTrack` de la app
+		// seguía en `state:started`, o sea que el abonado suspendido seguía
+		// **oyendo** la película. Una pantalla que dice «servicio suspendido»
+		// con la banda sonora de fondo no dice nada.
+		//
+		// Se para volviendo al principio de la navegación, que es lo que
+		// destruye el fragmento del reproductor y con él su reproductor. **No
+		// se toca el camino del VOD** (§4.3): esto usa la misma llamada que
+		// esta actividad ya hace al crearse, no entra en `PlaybackController`
+		// ni en `VideoManager`.
+		LiveTvSuspension.of(this).suspendido
+			.flowWithLifecycle(lifecycle, Lifecycle.State.CREATED)
+			.onEach { suspendido ->
+				if (suspendido) navigationRepository.reset(clearHistory = true)
+			}.launchIn(lifecycleScope)
 	}
 
 	override fun onResume() {
@@ -196,8 +211,34 @@ class MainActivity : FragmentActivity() {
 		interactionTrackerViewModel.notifyInteraction(false, userInitiated = true)
 	}
 
+	/**
+	 * Con el contrato suspendido no se navega por debajo del aviso.
+	 *
+	 * **Medido el 26-dic en el Android TV virtual**, y el primer intento no lo
+	 * conseguía: el aviso vive en un `ComposeView` que no tiene el foco, así
+	 * que las teclas iban al catálogo de debajo y éste abrió su menú de
+	 * contexto encima del aviso. Un abonado suspendido podía seguir eligiendo
+	 * película. Se ataja aquí, que es por donde pasan todas y no depende de
+	 * dónde esté el foco — el mismo sitio donde ya se atajan las del
+	 * salvapantallas.
+	 *
+	 * **ATRÁS sí pasa, y cierra la app.** Es lo único que queda por hacer en
+	 * esa pantalla, y encerrar a alguien dentro de una aplicación que le dice
+	 * que llame por teléfono sería gratuito.
+	 */
+	private fun tragaPorSuspension(event: KeyEvent): Boolean {
+		if (!LiveTvSuspension.of(this).suspendido.value) return false
+		if (event.keyCode == KeyEvent.KEYCODE_BACK) {
+			if (event.action == KeyEvent.ACTION_UP) finish()
+			return true
+		}
+		return true
+	}
+
 	@Suppress("RestrictedApi") // False positive
 	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+		if (tragaPorSuspension(event)) return true
+
 		// Ignore the key event that closes the screensaver
 		if (!event.isMediaSessionKeyEvent() && interactionTrackerViewModel.visible.value) {
 			interactionTrackerViewModel.notifyInteraction(canCancel = event.action == KeyEvent.ACTION_UP, userInitiated = true)
@@ -210,6 +251,8 @@ class MainActivity : FragmentActivity() {
 
 	@Suppress("RestrictedApi") // False positive
 	override fun dispatchKeyShortcutEvent(event: KeyEvent): Boolean {
+		if (tragaPorSuspension(event)) return true
+
 		// Ignore the key event that closes the screensaver
 		if (!event.isMediaSessionKeyEvent() && interactionTrackerViewModel.visible.value) {
 			interactionTrackerViewModel.notifyInteraction(canCancel = event.action == KeyEvent.ACTION_UP, userInitiated = true)
@@ -221,6 +264,9 @@ class MainActivity : FragmentActivity() {
 	}
 
 	override fun dispatchTouchEvent(ev: MotionEvent?): Boolean {
+		// El dedo también: la misma app corre en teléfonos.
+		if (LiveTvSuspension.of(this).suspendido.value) return true
+
 		// Ignore the touch event that closes the screensaver
 		if (interactionTrackerViewModel.visible.value) {
 			interactionTrackerViewModel.notifyInteraction(canCancel = true, userInitiated = true)
@@ -255,10 +301,14 @@ private fun AvisoDeContratoSuspendido() {
 	val suspendido by vigilante.suspendido.collectAsState()
 	if (!suspendido) return
 
+	// **Aquí no se tragan las teclas, y el primer intento lo hacía mal.**
+	// Medido el 26-dic en el Android TV virtual: con `.focusable()` y un
+	// `onPreviewKeyEvent` en este composable, el catálogo de debajo seguía
+	// recibiendo la cruceta y abrió su menú de contexto **encima** del aviso.
+	// La razón es que esta capa es un `ComposeView` aparte que no tiene el
+	// foco —lo tiene el fragmento de abajo—, así que sus teclas no pasan por
+	// aquí nunca. Quien las ataja es `dispatchKeyEvent`, más arriba.
 	PantallaSuspendido(
-		modifier = Modifier
-			.focusable()
-			.onPreviewKeyEvent { true },
 		// Sin pie: la frase de siempre dice que el VOD sigue en Inicio, y con
 		// la app entera cerrada eso ya no es verdad.
 		pie = null,
