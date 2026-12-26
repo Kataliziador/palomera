@@ -10,7 +10,7 @@ import org.jellyfin.livetv.diagnostics.LiveLog
  * Es la pregunta que el contrato se hace a sí mismo, y la respuesta es que **lo
  * que hace daño no es que un código signifique dos cosas: es que la app tenga
  * que hacer cosas distintas y no pueda saber cuál**. Aquí la acción es la misma
- * en los siete —decir qué pasó y dejarlo todo como estaba—, así que lo único
+ * en los ocho —decir qué pasó y dejarlo todo como estaba—, así que lo único
  * que cambia es el texto.
  *
  * Y el texto importa: con un solo mensaje para todo, llegar al tope de perfiles
@@ -31,6 +31,13 @@ enum class MotivoDelPanel {
 	NOMBRE_NO_VALIDO,
 	AVATAR_DESCONOCIDO,
 	EL_PRINCIPAL_NECESITA_PIN,
+
+	/**
+	 * El panel no deja poner PIN a un perfil infantil (§8, 26-dic). No hay nada
+	 * que proteger hacia dentro del perfil con menos acceso del contrato, y un
+	 * PIN ahí sólo serviría para que el peque no entrase en el suyo.
+	 */
+	EL_INFANTIL_NO_LLEVA_PIN,
 	;
 
 	companion object {
@@ -42,6 +49,7 @@ enum class MotivoDelPanel {
 			"nombreNoValido" to NOMBRE_NO_VALIDO,
 			"avatarDesconocido" to AVATAR_DESCONOCIDO,
 			"elPrincipalNecesitaPin" to EL_PRINCIPAL_NECESITA_PIN,
+			"elInfantilNoLlevaPin" to EL_INFANTIL_NO_LLEVA_PIN,
 		)
 
 		/**

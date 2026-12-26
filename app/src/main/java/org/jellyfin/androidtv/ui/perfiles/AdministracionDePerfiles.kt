@@ -362,6 +362,7 @@ private fun textoDelFalloDeAdministracion(
 		MotivoDelPanel.NOMBRE_NO_VALIDO -> R.string.livetv_perfiles_m_nombre
 		MotivoDelPanel.AVATAR_DESCONOCIDO -> R.string.livetv_perfiles_m_avatar
 		MotivoDelPanel.EL_PRINCIPAL_NECESITA_PIN -> R.string.livetv_perfiles_m_necesita_pin
+		MotivoDelPanel.EL_INFANTIL_NO_LLEVA_PIN -> R.string.livetv_perfiles_m_infantil_sin_pin
 		null -> when (acceso) {
 			AccesoAPerfiles.NO_PERMITIDO -> R.string.livetv_perfiles_m_no_permitido
 			else -> R.string.livetv_perfiles_no_se_guardo

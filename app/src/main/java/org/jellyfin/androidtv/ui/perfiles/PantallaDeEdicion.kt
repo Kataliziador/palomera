@@ -123,7 +123,18 @@ fun PantallaDeEdicion(
 				onCambiar = { infantil = it },
 			)
 
-			if (!esNuevo) {
+			// **Un perfil infantil no lleva PIN** (`PERFILES_SCHEMA.md` §8,
+			// 26-dic), así que aquí no se ofrece ni ponerlo, ni cambiarlo, ni
+			// quitarlo. El PIN de un perfil impide que **otro** entre en él, y
+			// en el infantil no hay nada que proteger hacia dentro: sólo
+			// serviría para que el peque no entrase en el suyo. Lo que protege
+			// es el PIN del principal, y ése sigue igual.
+			//
+			// Mira `infantil`, el del interruptor de arriba, y no el valor con
+			// el que se abrió la pantalla: marcarlo le quita el PIN, así que
+			// seguir ofreciéndolo hasta guardar sería ofrecer algo que el panel
+			// va a deshacer.
+			if (!esNuevo && !infantil) {
 				BotonDeFila(
 					texto = stringResource(
 						if (tienePin) R.string.livetv_perfiles_cambiar_pin

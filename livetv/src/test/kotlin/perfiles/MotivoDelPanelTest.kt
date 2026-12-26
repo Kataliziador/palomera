@@ -19,7 +19,7 @@ class MotivoDelPanelTest : StringSpec({
 			MotivoDelPanel.LIMITE_DE_PERFILES
 	}
 
-	"los siete motivos del contrato se reconocen" {
+	"los ocho motivos del contrato se reconocen" {
 		val delContrato = mapOf(
 			"limiteDePerfiles" to MotivoDelPanel.LIMITE_DE_PERFILES,
 			"noSeBorraElPrincipal" to MotivoDelPanel.NO_SE_BORRA_EL_PRINCIPAL,
@@ -28,6 +28,9 @@ class MotivoDelPanelTest : StringSpec({
 			"nombreNoValido" to MotivoDelPanel.NOMBRE_NO_VALIDO,
 			"avatarDesconocido" to MotivoDelPanel.AVATAR_DESCONOCIDO,
 			"elPrincipalNecesitaPin" to MotivoDelPanel.EL_PRINCIPAL_NECESITA_PIN,
+			// Añadido el 26-dic con §8: un perfil infantil no lleva PIN, y el
+			// panel rechaza con 409 el que intente ponérselo.
+			"elInfantilNoLlevaPin" to MotivoDelPanel.EL_INFANTIL_NO_LLEVA_PIN,
 		)
 		delContrato.forEach { (texto, motivo) ->
 			MotivoDelPanel.delCuerpo("""{"error":"$texto"}""") shouldBe motivo

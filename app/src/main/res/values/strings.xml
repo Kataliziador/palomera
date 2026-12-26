@@ -144,6 +144,7 @@
     <string name="livetv_perfiles_m_nombre" translatable="false">Ese nombre no sirve. Usa entre 1 y 24 caracteres.</string>
     <string name="livetv_perfiles_m_avatar" translatable="false">Esa imagen no est\u00e1 disponible.</string>
     <string name="livetv_perfiles_m_necesita_pin" translatable="false">Tu perfil necesita un PIN antes de que haya un perfil infantil.</string>
+    <string name="livetv_perfiles_m_infantil_sin_pin" translatable="false">Un perfil infantil no lleva PIN.</string>
     <string name="livetv_perfiles_m_no_permitido" translatable="false">El proveedor no permite ese cambio.</string>
     <string name="livetv_pin_titulo_perfil" translatable="false">PIN de %1$s</string>
     <!-- El camino real a la biblioteca de adultos (contrato 7). Hasta el
