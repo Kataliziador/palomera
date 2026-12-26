@@ -58,6 +58,11 @@ fun EleccionDePerfil(
 	var lista by remember { mutableStateOf<ListaDePerfiles?>(null) }
 	var pidiendoPin by remember { mutableStateOf<PeticionDePin?>(null) }
 	var errorDePin by remember { mutableStateOf<String?>(null) }
+	// **Por qué el fallo y no sólo el acceso**: `AccesoAPerfiles` es lo que
+	// contesta el panel, y un bache de red de la caja no es una respuesta suya.
+	// Los dos acababan en «no se pudo entrar al perfil», que manda a llamar a
+	// soporte por algo que se arregla mirando el wifi.
+	var ultimoFallo by remember { mutableStateOf<CambioDePerfil.Fallo?>(null) }
 	var pinBloqueado by remember { mutableStateOf(false) }
 	var esperandoAlPanel by remember { mutableStateOf(false) }
 	var administrando by remember { mutableStateOf(false) }
@@ -87,6 +92,7 @@ fun EleccionDePerfil(
 
 	suspend fun cambiarDePerfil(perfilId: String, pin: String?): RespuestaDelPanel {
 		val cambio = entrada.entrar(perfilId, pin)
+		ultimoFallo = cambio.fallo
 		if (cambio.paso == CambioDePerfil.Paso.HECHO) onHecho()
 		return RespuestaDelPanel(
 			acceso = when (cambio.paso) {
@@ -181,8 +187,9 @@ fun EleccionDePerfil(
 							telesParaQuitar = LiveTvCatalog.of(context).teles()
 						}
 						else -> {
-							Toast.makeText(context, R.string.livetv_perfiles_no_se_pudo, Toast.LENGTH_LONG).show()
-							errorDePin = context.getString(R.string.livetv_perfiles_no_se_pudo)
+							val texto = context.getString(textoDelFalloDeEntrada(r.acceso, ultimoFallo))
+							Toast.makeText(context, texto, Toast.LENGTH_LONG).show()
+							errorDePin = texto
 						}
 					}
 				}
@@ -342,7 +349,8 @@ fun EleccionDePerfil(
 							// sus teles ni cuál dejó encendida en otra casa.
 							telesParaQuitar = LiveTvCatalog.of(context).teles()
 						} else if (r.acceso != AccesoAPerfiles.OK) {
-							Toast.makeText(context, textoDelFallo(context, r.acceso), Toast.LENGTH_LONG).show()
+							val texto = context.getString(textoDelFalloDeEntrada(r.acceso, ultimoFallo))
+							Toast.makeText(context, texto, Toast.LENGTH_LONG).show()
 						}
 					}
 				}
@@ -359,7 +367,20 @@ fun EleccionDePerfil(
  * desde el sillón. Un «no se pudo» para los dos manda a llamar a soporte por
  * algo que se resuelve solo.
  */
-private fun textoDelFallo(context: Context, acceso: AccesoAPerfiles): String = when (acceso) {
-	AccesoAPerfiles.LIMITE_DE_TELES -> context.getString(R.string.livetv_perfiles_sin_teles)
-	else -> context.getString(R.string.livetv_perfiles_no_se_pudo)
+private fun textoDelFalloDeEntrada(
+	acceso: AccesoAPerfiles?,
+	fallo: CambioDePerfil.Fallo?,
+): Int = when {
+	// El cupo lo arregla el abonado apagando otra tele; el del panel no lo
+	// arregla nadie desde el sillón. Un «no se pudo» para los dos manda a
+	// llamar a soporte por algo que se resuelve solo.
+	acceso == AccesoAPerfiles.LIMITE_DE_TELES -> R.string.livetv_perfiles_sin_teles
+	// **Y esto no es una respuesta del panel, es la caja sin red.** Medido el
+	// 26-dic en la Skyworth: dos intentos seguidos fallaron en el paso 1
+	// —pedirle el código a Jellyfin, antes de que el PIN se comprobara— y los
+	// dos enseñaron «no se pudo entrar al perfil», el aviso de un fallo de
+	// verdad. El abonado leía que su perfil no le dejaba entrar cuando lo que
+	// pasaba era que su caja no estaba hablando con el servidor.
+	fallo == CambioDePerfil.Fallo.NO_SE_INICIO -> R.string.livetv_perfiles_sin_conexion
+	else -> R.string.livetv_perfiles_no_se_pudo
 }

@@ -98,6 +98,7 @@
     <string name="livetv_teles_no_se_quito" translatable="false">No se pudo quitar. Intenta de nuevo.</string>
     <string name="livetv_perfiles_sin_teles">Ya se están usando todas las televisiones de tu plan. Apaga otra y vuelve a intentar.</string>
     <string name="livetv_perfiles_no_se_pudo">No se pudo entrar al perfil. Intenta de nuevo.</string>
+    <string name="livetv_perfiles_sin_conexion" translatable="false">No se pudo conectar con el servidor. Revisa la red e intenta de nuevo.</string>
     <!-- Administrar perfiles (23-dic). Van sin traducir por lo mismo que el
          resto de las de perfiles: el unico mercado donde se publica es es-MX. -->
     <string name="livetv_perfiles_administrar" translatable="false">Administrar perfiles</string>

@@ -124,6 +124,10 @@ PERMITIDO = [
 	# y «ya estabas en ese usuario» se trataba como «no se pudo»: entrar al
 	# perfil cuya sesión ya estaba abierta fallaba (26-dic)
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/SesionPuesta\.kt$",
+	# La regla de cuántos fallos de red aguanta pedir el código de Quick Connect
+	# antes de rendirse (26-dic). Función pura con pruebas, al lado de la del
+	# sondeo porque es el mismo defecto por otra puerta.
+	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/InicioDeQuickConnect\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/repository/SessionRepository\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/repository/AuthenticationRepository\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/startup/fragment/ServerFragment\.kt$",

@@ -571,7 +571,31 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      cuánto aguanta la pantalla del código. Aun así es la entrada compartida,
      así que **exige que Edgar compruebe en pantalla** que entrar con
      contraseña y ver una película siguen igual;
-     **Y un código vencido apagaba el botón que pedía otro** (añadido el
+     **Y un bache de red se hacía pasar por un PIN equivocado** (añadido el
+     26-dic `auth/model/InicioDeQuickConnect.kt`). Entrar a un perfil pide
+     primero un código de Quick Connect a Jellyfin —paso 1, **antes** de que
+     el panel vea el PIN—, y ese `runCatching` se rendía al primer fallo. El
+     abonado leía «No se pudo entrar al perfil», que es el aviso de un fallo
+     de verdad, mientras su PIN, que estaba bien, no había salido de la caja.
+
+     **Medido el 26-dic en la Skyworth**, con Edgar tecleando y el contrato 2:
+     entre dos intentos que el panel sí contestó —«te quedan 4» y «te quedan
+     3»— hubo dos `perfiles.cambioNoInicio` seguidos. Los intentos del panel
+     fueron de 4 a 3 sin pasar por ningún valor intermedio, que es la prueba
+     de que esos dos nunca llegaron a comprobarse. La caja estaba fuera de la
+     oficina, por wifi.
+
+     **Es el defecto del 19-dic por otra puerta**, así que la regla es la
+     misma y vive al lado: un fallo de conexión se reintenta hasta tres
+     seguidos y una respuesta **con** código HTTP se rinde a la primera.
+     Además el fallo tiene ahora aviso propio —«No se pudo conectar con el
+     servidor»— y el registro guarda la **clase** de la excepción, porque
+     «sin mensaje» no permitía saber si había sido la red. No cambia el acceso
+     al VOD: el camino de la contraseña y el token no se tocan. Aun así es la
+     entrada compartida, así que **exige que Edgar compruebe en pantalla** que
+     entrar con contraseña y ver una película siguen igual;
+
+          **Y un código vencido apagaba el botón que pedía otro** (añadido el
      23-dic `auth/model/QuickConnectState.kt`). Cuando el secreto de Quick
      Connect vencía, la app emitía «este servidor no hace Quick Connect», que
      **apaga «Activar con código» y manda al formulario de contraseña**: la

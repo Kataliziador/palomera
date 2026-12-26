@@ -1,7 +1,9 @@
 package org.jellyfin.androidtv.ui.perfiles
 
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import org.jellyfin.androidtv.auth.model.sePuedeReintentarElInicio
 import org.jellyfin.androidtv.auth.model.AuthenticatedState
 import org.jellyfin.androidtv.auth.model.AuthenticatingState
 import org.jellyfin.androidtv.auth.model.QuickConnectAuthenticateMethod
@@ -16,6 +18,7 @@ import org.jellyfin.livetv.diagnostics.LiveLog
 import org.jellyfin.livetv.perfiles.CambioDePerfil
 import org.jellyfin.livetv.perfiles.PerfilDeLaCaja
 import org.jellyfin.sdk.Jellyfin
+import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.quickConnectApi
 import org.jellyfin.sdk.model.DeviceInfo
 import java.util.UUID
@@ -94,12 +97,8 @@ class EntradaAPerfil(
 
 		val api = jellyfin.createApi(baseUrl = servidor.address, deviceInfo = dispositivo)
 
-		val secreto = runCatching {
-			api.quickConnectApi.initiateQuickConnect().content.secret
-		}.getOrElse { fallo ->
-			LiveLog.warn("perfiles.cambioNoInicio", "fallo" to (fallo.message ?: "sin mensaje"))
-			return CambioDePerfil.falloAlIniciar(cambio)
-		}
+		val secreto = pideElCodigo(api) ?: return CambioDePerfil.falloAlIniciar(cambio)
+
 		cambio = CambioDePerfil.iniciado(cambio, secreto)
 
 		val respuesta = catalogo.entrarAPerfil(
@@ -187,8 +186,52 @@ class EntradaAPerfil(
 	 * misma caja.
 	 */
 
+	/**
+	 * Paso 1: pedirle a Jellyfin un código de Quick Connect, aguantando un
+	 * bache de red.
+	 *
+	 * **Un bache aquí no puede parecer un PIN equivocado.** Este paso va antes
+	 * de que el panel vea el PIN, así que rendirse al primer fallo dejaba al
+	 * abonado con «no se pudo entrar al perfil» y un intento que nunca llegó a
+	 * existir — medido el 26-dic en la Skyworth, dos seguidos entre dos
+	 * intentos que el panel sí contestó. La regla y sus pruebas están en
+	 * `InicioDeQuickConnect`.
+	 *
+	 * @return el secreto, o `null` si no hay forma.
+	 */
+	private suspend fun pideElCodigo(api: ApiClient): String? {
+		var intentos = 0
+		while (true) {
+			intentos++
+			val r = runCatching { api.quickConnectApi.initiateQuickConnect().content.secret }
+			r.getOrNull()?.let { return it }
+			val fallo = r.exceptionOrNull() ?: return null
+			val seReintenta = sePuedeReintentarElInicio(fallo, intentos)
+			LiveLog.warn(
+				"perfiles.cambioNoInicio",
+				// **La clase, no sólo el mensaje**: el 26-dic el registro decía
+				// «sin mensaje», y con eso no se sabe si fue la red.
+				"tipo" to (fallo::class.simpleName ?: "desconocido"),
+				"fallo" to (fallo.message ?: "sin mensaje"),
+				"intento" to intentos,
+				"reintenta" to seReintenta,
+			)
+			if (!seReintenta) return null
+			delay(ESPERA_ENTRE_INICIOS_MS)
+		}
+	}
+
 	private companion object {
 		/** Lo que se espera a Jellyfin antes de dar la entrada por no recogida. */
 		const val PLAZO_DE_ENTRADA_MS = 20_000L
+
+		/**
+		 * Lo que se espera entre dos intentos de pedir el código.
+		 *
+		 * **Corto a propósito**: el abonado está mirando una rueda con el PIN ya
+		 * tecleado, y tres intentos con esta espera caben de sobra dentro de
+		 * [PLAZO_DE_ENTRADA_MS], que es quien manda al final.
+		 */
+		const val ESPERA_ENTRE_INICIOS_MS = 700L
 	}
 }
