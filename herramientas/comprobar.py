@@ -269,9 +269,39 @@ def _tocados(*rutas: str) -> list[str]:
 	así que se piden aparte; `--exclude-standard` respeta el `.gitignore`, que
 	es lo que deja fuera los productos de compilación.
 	"""
+	_exige_upstream_base()
 	cambiados = git("diff", "--name-only", "upstream-base", "--", *rutas)
 	nuevos = git("ls-files", "--others", "--exclude-standard", "--", *rutas)
 	return sorted(set(cambiados) | set(nuevos))
+
+
+def _exige_upstream_base() -> None:
+	"""Para en seco si no está la etiqueta contra la que se compara.
+
+	**Es la familia del hueco del 31-oct otra vez, y se midió el 26-dic.** En un
+	clon recién hecho la etiqueta `upstream-base` no viene —`git clone` no trae
+	las etiquetas de un clon superficial—, y `git diff` contra una referencia
+	que no existe no devuelve nada. Las dos comprobaciones que protegen el
+	invariante del VOD salían entonces **en verde**:
+
+	    ✓ a) fuera del módulo, solo las categorías de §4.7 (0 archivos)
+	    ✓ b) el camino de VOD, intacto
+
+	Ese «0 archivos» era el único indicio, y no lo lee nadie. Un comprobador que
+	pasa por no poder mirar es peor que no tenerlo, porque se cree.
+
+	La etiqueta está publicada en `origin` desde el 26-dic, así que el remedio
+	es una orden; antes de ese día no existía fuera de la máquina de quien
+	escribió el fork, y por eso §4.7 mandaba correr unas órdenes que en un clon
+	ajeno no podían funcionar.
+	"""
+	if git("rev-parse", "--verify", "--quiet", "upstream-base^{commit}"):
+		return
+	raise SystemExit(
+		"falta la etiqueta `upstream-base`, contra la que comparan a) y b).\n"
+		"Sin ella las dos saldrían en verde sin mirar nada.\n"
+		"Remedio:  git fetch --tags origin"
+	)
 
 
 def fuera_del_territorio(inf: Informe) -> None:

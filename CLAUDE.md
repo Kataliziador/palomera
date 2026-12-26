@@ -648,6 +648,23 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      `workflow_dispatch`, invocable a mano y nunca solo; el archivo se conserva
      para no agrandar el diff.
 
+     **Y desde el 26-dic corren también las comprobaciones de este fork**, en
+     un trabajo de `app-lint.yaml` que ejecuta `comprobar.py --rapido`. No
+     repite nada: las dos que el CI ya cubría —las pruebas de `:livetv:` y
+     detekt— son justo las que `--rapido` se salta. Las otras siete no las
+     corría **nadie**; el gancho de pre-commit vive en la máquina de quien
+     comprometa, así que no protege de un `--no-verify` ni de un clon ajeno.
+
+     Hicieron falta dos arreglos para que eso signifique algo, y el segundo es
+     el que importa. **La etiqueta `upstream-base` no existía fuera de la
+     máquina en la que nació el fork**, así que las órdenes que esta misma
+     sección manda correr no funcionaban en un clon recién hecho; ya está
+     publicada en `origin`. Y **sin ella, a) y b) salían en verde**: un `git
+     diff` contra una referencia que no existe no devuelve nada, y el
+     comprobador lo leía como «no se tocó nada», con un «(0 archivos)» por todo
+     indicio. Es la familia del hueco del 31-oct —el instrumento no podía ver
+     el caso que existe para ver—, y ahora para en seco.
+
      **El límite de esta categoría, y es lo que la hace segura:** sólo
      comprobación. **Ningún secreto, ninguna contraseña, ninguna firma y
      ninguna publicación automática.** Un flujo que necesite la llave no entra
