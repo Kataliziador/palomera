@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.jellyfin.livetv.perfiles.PerfilDeLaCaja
 import org.jellyfin.androidtv.auth.model.Server
 import org.jellyfin.androidtv.auth.model.SessionFailure
 import org.jellyfin.androidtv.auth.model.asSessionFailure
@@ -19,6 +20,7 @@ import org.jellyfin.androidtv.preference.constant.UserSelectBehavior.DISABLED
 import org.jellyfin.androidtv.preference.constant.UserSelectBehavior.LAST_USER
 import org.jellyfin.androidtv.preference.constant.UserSelectBehavior.SPECIFIC_USER
 import org.jellyfin.androidtv.auth.model.dispositivoDeSesion
+import org.jellyfin.androidtv.auth.model.laSesionYaEsEsa
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.clientLogApi
@@ -46,6 +48,13 @@ sealed interface SessionOutcome {
 
 	/** No se llegó a preguntarle al servidor: no existe o su versión no vale. */
 	data object NotAttempted : SessionOutcome
+
+	/**
+	 * **No hacía falta cambiar: ya era esa la sesión.** Es un éxito, y hasta el
+	 * 26-dic compartía valor con [NotAttempted], que es un fallo. Ver
+	 * `sesionQuedoPuesta`.
+	 */
+	data object AlreadyCurrent : SessionOutcome
 
 	/** Se preguntó —o se intentó— y la sesión no sirve. */
 	data class Rejected(val failure: SessionFailure) : SessionOutcome
@@ -92,6 +101,7 @@ class SessionRepositoryImpl(
 	private val userRepository: UserRepository,
 	private val serverRepository: ServerRepository,
 	private val telemetryPreferences: TelemetryPreferences,
+	private val perfilDeLaCaja: PerfilDeLaCaja,
 ) : SessionRepository {
 	private val currentSessionMutex = Mutex()
 	private val _currentSession = MutableStateFlow<Session?>(null)
@@ -131,9 +141,17 @@ class SessionRepositoryImpl(
 
 	override suspend fun switchCurrentSession(serverId: UUID, userId: UUID): SessionOutcome {
 		// No change in user - don't switch
-		if (currentSession.value?.userId == userId) {
+		//
+		// **Y «el mismo usuario» no basta** (26-dic): entrar a un perfil saca un
+		// token nuevo, y saltarse el cambio dejaba a la caja con el viejo. Lo
+		// que decide es `laSesionYaEsEsa`, que mira también el token. Cuando de
+		// verdad no hay nada que cambiar, eso es un **éxito**: devolviéndolo
+		// como `NotAttempted` era indistinguible de «el usuario no existe», y
+		// entrar al perfil en el que ya estabas acababa en «No se pudo entrar
+		// al perfil».
+		if (laSesionYaEsEsa(currentSession.value, createUserSession(serverId, userId), userId)) {
 			Timber.d("Current session user is the same as the requested user")
-			return SessionOutcome.NotAttempted
+			return SessionOutcome.AlreadyCurrent
 		}
 
 		_state.value = SessionRepositoryState.SWITCHING_SESSION
@@ -154,6 +172,12 @@ class SessionRepositoryImpl(
 	override fun destroyCurrentSession() {
 		Timber.i("Destroying current session")
 
+		// **La caja deja de estar en ningún perfil.** Si la marca sobreviviera a
+		// un cierre de sesión, elegir ese mismo perfil después se saltaría el
+		// cambio —y el PIN— creyendo que ya se está dentro, con la sesión de
+		// otra cuenta. Ver `PerfilDeLaCaja`.
+		currentSession.value?.serverId?.let { perfilDeLaCaja.olvida(it.toString()) }
+
 		userRepository.setCurrentUser(null)
 		serverRepository.setCurrentServer(null)
 		_currentSession.value = null
@@ -166,7 +190,16 @@ class SessionRepositoryImpl(
 
 		if (session != null) {
 			// No change in session - don't switch
-			if (currentSession.value?.userId == session.userId) return SessionOutcome.Ok
+			//
+			// **Mirando también el token** (26-dic). Comparando sólo el usuario,
+			// este atajo devolvía `Ok` **sin aplicar la sesión**: la caja se
+			// quedaba con el token viejo, y el paso que cierra la sesión
+			// anterior lo revocaba. Medido en el Android TV virtual: tras
+			// entrar al perfil, el inicio pedía `/UserItems/Resume` con el
+			// token muerto, Jellyfin contestaba 401 y la app se caía al
+			// lanzador. Es el mismo atajo que `switchCurrentSession`, una capa
+			// más abajo, y arreglar sólo aquel dejaba éste en pie.
+			if (laSesionYaEsEsa(currentSession.value, session, session.userId)) return SessionOutcome.Ok
 
 			// Update last active user
 			authenticationPreferences[AuthenticationPreferences.lastServerId] = session.serverId.toString()

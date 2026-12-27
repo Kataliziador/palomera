@@ -134,7 +134,10 @@ class UserLoginFragment : Fragment() {
 					}
 				}.launchIn(this)
 
-				// Disable QuickConnect when unavailable
+				// **Sólo se apaga si el servidor no da códigos**, nunca porque
+				// uno venciera (23-dic): apagarlo por eso dejaba al abonado sin
+				// el único botón que pediría otro, y la pantalla sólo se
+				// destrababa reiniciando la app. Ver [CaducadoQuickConnectState].
 				userLoginViewModel.quickConnectState.onEach { state ->
 					binding.useQuickconnect.isEnabled = state != UnavailableQuickConnectState
 					if (state == UnavailableQuickConnectState) setLoginMethod<UserLoginCredentialsFragment>()

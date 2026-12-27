@@ -29,7 +29,21 @@ class ServerUserRepositoryImpl(
 	private val jellyfin: Jellyfin,
 	private val authenticationStore: AuthenticationStore,
 ) : ServerUserRepository {
+	/**
+	 * Las cuentas que el abonado puede elegir.
+	 *
+	 * **Los perfiles del contrato no están aquí** (`PERFILES_SCHEMA.md` §4). Se
+	 * guardan —el token tiene que sobrevivir a un reinicio, o la caja pediría PIN
+	 * en cada arranque— pero **no se enseñan**, por dos razones y la segunda es la
+	 * grave: el abonado leería el nombre interno con el que el panel dio de alta
+	 * ese perfil en Jellyfin, y **podría entrar a él sin pasar por el PIN**.
+	 *
+	 * **Visto el 22-dic en el Android TV virtual** al cablear el cambio de
+	 * sesión: la pantalla de cuentas pasó de dos entradas a tres, y la nueva era
+	 * el perfil infantil.
+	 */
 	override fun getStoredServerUsers(server: Server) = authenticationStore.getUsers(server.id)
+		?.filterNot { (userId, _) -> authenticationStore.getUser(server.id, userId)?.esPerfil == true }
 		?.mapNotNull { (userId, userInfo) ->
 			val authInfo = authenticationStore.getUser(server.id, userId)
 			PrivateUser(

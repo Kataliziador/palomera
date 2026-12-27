@@ -22,6 +22,19 @@ enum class SalidaDeCuenta {
 	 * esa cuenta y volverá sin pedir código.
 	 */
 	CAMBIAR_DE_USUARIO,
+
+	/**
+	 * Se **entra a otro perfil** del mismo contrato (`PERFILES_SCHEMA.md` §4).
+	 *
+	 * **Es justo lo contrario de [CAMBIAR_DE_USUARIO]**, y por eso son dos
+	 * valores y no uno con un booleano: allí la caja conserva su perfil y sigue
+	 * siendo una tele de esa cuenta; aquí lo abandona, y en Jellyfin el perfil
+	 * viejo es **otro usuario**. Si no se libera, esa caja se queda ocupando una
+	 * tele de un perfil en el que ya no está, y §5 cuenta las teles por caja.
+	 *
+	 * Añadido el 22-dic con el cambio de sesión.
+	 */
+	CAMBIO_DE_PERFIL,
 }
 
 /** Si esa salida tiene que avisar a Jellyfin para devolver la tele al cupo. */
@@ -77,6 +90,7 @@ fun decidirLiberarTele(salida: SalidaDeCuenta, tieneToken: Boolean): LiberarTele
 	return when (salida) {
 		SalidaDeCuenta.CERRAR_SESION,
 		SalidaDeCuenta.BORRAR_SERVIDOR,
+		SalidaDeCuenta.CAMBIO_DE_PERFIL,
 		-> LiberarTele.Libera
 
 		SalidaDeCuenta.CAMBIAR_DE_USUARIO -> LiberarTele.NoLibera("la caja conserva el perfil")

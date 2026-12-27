@@ -42,6 +42,10 @@ ROJO, VERDE, GRIS, FIN = "\033[31m", "\033[32m", "\033[90m", "\033[0m"
 PERMITIDO = [
 	# La puerta de la interfaz táctil: es la APK única (CLAUDE.md §4.7).
 	"app/src/main/java/org/jellyfin/androidtv/ui/tactil/",
+	# La pantalla «¿Quién está viendo?» (21-dic, §4.7). No va en ui/livetv/
+	# porque un perfil cambia también películas y series; el lector del
+	# contrato vive en livetv/perfiles/ y esto es sólo pantalla.
+	"app/src/main/java/org/jellyfin/androidtv/ui/perfiles/",
 	# archivos de compilación
 	r"^\.gitignore$",
 	r"^settings\.gradle\.kts$",
@@ -117,6 +121,13 @@ PERMITIDO = [
 	# trataban como un 401 y mandaban a la pantalla del código (28-oct)
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/LoginState\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/SessionFailure\.kt$",
+	# y «ya estabas en ese usuario» se trataba como «no se pudo»: entrar al
+	# perfil cuya sesión ya estaba abierta fallaba (26-dic)
+	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/SesionPuesta\.kt$",
+	# La regla de cuántos fallos de red aguanta pedir el código de Quick Connect
+	# antes de rendirse (26-dic). Función pura con pruebas, al lado de la del
+	# sondeo porque es el mismo defecto por otra puerta.
+	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/InicioDeQuickConnect\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/repository/SessionRepository\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/repository/AuthenticationRepository\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/startup/fragment/ServerFragment\.kt$",
@@ -126,12 +137,16 @@ PERMITIDO = [
 	# para que la sesión no ocupe el cupo de teles (CLAUDE.md §4.7, 09-nov)
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/LiberarTele\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/repository/LiberadorDeTele\.kt$",
+	# El filtro que esconde los perfiles de la lista de cuentas (22-dic, §4.7).
+	r"^app/src/main/java/org/jellyfin/androidtv/auth/repository/ServerUserRepository\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/di/AuthModule\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/startup/preference/EditUserScreen\.kt$",
 	# y la misma puerta abría dos sesiones por caja: el token salía con un
 	# DeviceId y la sesión hablaba con otro (CLAUDE.md §4.7, medido el 05-dic)
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/DispositivoDeSesion\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/AuthenticationStoreUser\.kt$",
+	# El estado «el codigo vencio», que no es «este servidor no da codigos» (23-dic).
+	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/QuickConnectState\.kt$",
 	# 19-dic: un bache de red mataba la pantalla del código (§4.7).
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/SondeoDelCodigo\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/AuthenticateMethod\.kt$",
