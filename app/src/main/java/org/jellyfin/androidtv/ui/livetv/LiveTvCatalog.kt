@@ -20,6 +20,8 @@ import org.jellyfin.livetv.config.RegistryRepository
 import org.jellyfin.livetv.config.SiteAuthorization
 import org.jellyfin.livetv.config.ConfigOrigin
 import org.jellyfin.livetv.config.ConfigRepository
+import org.jellyfin.livetv.config.SitiosConPanel
+import org.jellyfin.livetv.config.seMandaLaSesion
 import org.jellyfin.livetv.config.OperatorMessage
 import org.jellyfin.livetv.config.EpgPointer
 import org.jellyfin.livetv.config.ServiceUrl
@@ -104,6 +106,7 @@ data class LiveCatalog(
 class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 
 	private val repository = ConfigRepository(context)
+	private val panelDelSite = SitiosConPanel(context)
 	private val epgRepository = EpgRepository(context)
 	private val perfiles = PerfilesRepository(context)
 	private val sitios = SitiosConPerfiles(context)
@@ -141,6 +144,19 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 	 * No cambia nada por sí sola: hoy sólo la llama el menú de desarrollador.
 	 */
 	suspend fun cargarPerfiles(): ResultadoDePerfiles {
+		// **Primero hay que saber si este site tiene panel, y esto corre antes
+		// que nada.** La pantalla de perfiles es el destino de arranque, así
+		// que en una instalación limpia pregunta antes de que nadie haya
+		// cargado el `config.json` — que es justo quien declara
+		// `listaPorAbonado`. Sin esto, la caja no podría pedir perfiles en su
+		// primer arranque por mucho que el site los sirva, y los enseñaría a
+		// partir del segundo: medido el 28-dic en la tele virtual, con el
+		// registro `perfiles.sinCabecera`.
+		//
+		// La respuesta se guarda en la caché del `config.json`, así que la
+		// carga del catálogo que venga después no vuelve a pedirla.
+		aseguraSaberSiHayPanel()
+
 		val resultado = perfiles.cargar(
 			direccionJellyfin = servidores.currentServer.value?.address,
 			cabecera = cabeceraDeAutorizacion(),
@@ -347,8 +363,40 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 		)
 	}
 
+	/**
+	 * **Quién decide esto cambió el 28-dic**, y es lo único que hay que saber
+	 * para leerlo: antes lo decidía un interruptor de esta caja, apagado de
+	 * fábrica, así que la lista por abonado y los perfiles sólo funcionaban
+	 * donde alguien lo hubiera encendido a mano. Ahora lo declara el site en su
+	 * `config.json` y el interruptor queda como anulación. El porqué, y por qué
+	 * no se encendió de fábrica y ya, está en [seMandaLaSesion].
+	 */
+	/**
+	 * Se entera de si este site declara panel, si todavía no se sabía.
+	 *
+	 * Pide el `config.json` **sin firmar**, que es lo único que se puede hacer
+	 * sin saberlo: a un site sin panel, pedirlo firmado da 401 y eso manda al
+	 * abonado a la pantalla del código.
+	 *
+	 * No toca el estado de la sección: su único efecto es apuntar lo que el
+	 * site declaró, y llenar la caché de paso. Si falla, no pasa nada — se
+	 * sigue sin saberlo, que es como se estaba.
+	 */
+	private suspend fun aseguraSaberSiHayPanel() {
+		val (url, clave) = destino()
+		if (panelDelSite.declarado(clave) != null) return
+		val r = runCatching { repository.load(url, clave, null) }.getOrNull() ?: return
+		panelDelSite.recuerda(clave, r.config?.listaPorAbonado)
+	}
+
 	private fun cabeceraDeAutorizacion(): String? {
-		if (!dev.authorizationEnabled) return null
+		// **La misma clave con la que se apuntó**, que es la del destino y no
+		// la del servidor de Jellyfin: con un `configUrlOverride` puesto el
+		// destino es «manual» y el servidor sigue siendo el suyo, así que
+		// usando una aquí y otra allá nunca coincidían y lo aprendido no se
+		// encontraba. Medido el 28-dic en la tele virtual: el site declaraba
+		// el panel, se apuntaba, y la petición seguía saliendo sin firmar.
+		if (!seMandaLaSesion(panelDelSite.declarado(destino().second), dev.modoDeSesion)) return null
 		val sesion = sesiones.currentSession.value ?: return null
 		// **Sin dispositivo no se firma nada**, en vez de firmar con el id
 		// equivocado: la cabecera dice qué caja es, y una que no corresponde
@@ -583,7 +631,28 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 					else -> "BuildConfig"
 				},
 			)
-			val resultado = repository.load(url, clave, cabeceraDeAutorizacion())
+			// **La primera vez se pide sin cabecera, y es a propósito.** Quien
+			// dice si este site tiene panel es el propio `config.json`, y
+			// pedirlo con cabecera a un site que no lo tenga devuelve 401, que
+			// en `AccesoAlConfig` manda al abonado a la pantalla del código
+			// (ver `seMandaLaSesion`). Así que primero se pregunta sin firmar.
+			val primera = cabeceraDeAutorizacion()
+			var resultado = repository.load(url, clave, primera)
+
+			// Si el site acaba de declarar que tiene panel, se vuelve a pedir
+			// **ya firmado**, para que el abonado tenga su lista en este mismo
+			// arranque y no en el siguiente. Ocurre una sola vez por site: a
+			// partir de aquí lo declarado está apuntado y la primera petición
+			// ya lleva la cabecera.
+			panelDelSite.recuerda(clave, resultado.config?.listaPorAbonado)
+			if (primera == null) {
+				val firmada = cabeceraDeAutorizacion()
+				if (firmada != null) {
+					LiveLog.info("config.sePideConSesion", "servidor" to clave)
+					resultado = repository.load(url, clave, firmada)
+				}
+			}
+
 			_acceso.value = resultado.acceso
 			val config = resultado.config
 			ultimaCargaMs = System.currentTimeMillis()

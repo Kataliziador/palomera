@@ -166,6 +166,45 @@ La `rc.8` de ésta y las 1.0.0 de Roku y Samsung no la mandan. Lo que lo hace
 posible sin coordinar un despliegue es justo la fila que no cambia: sin
 cabecera, lista común.
 
+### Lo que os pedimos ahora, y es una línea de JSON
+
+**Decidido el 28-dic.** Poned en la raíz del `config.json` **común** —el que
+servís cuando no hay cabecera— este campo cuando el site tenga configurado el
+secreto del panel:
+
+```json
+"listaPorAbonado": true
+```
+
+**Qué hace la app con él:** si dice que sí, vuelve a pedir el `config.json`
+firmado y a partir de ahí ese abonado ve su lista y sus perfiles. Si el campo
+no está, o dice que no, la app se comporta **exactamente como hoy** y pide sin
+firmar. Nada de lo que ya funciona cambia.
+
+**Por qué os lo pedimos a vosotros y no lo encendemos nosotros.** Hasta hoy lo
+decidía un interruptor dentro de cada caja, así que los perfiles sólo
+funcionaban donde alguien hubiera ido a encenderlo. Y no podíamos encenderlo de
+fábrica: en un site sin el secreto puesto, la respuesta firmada es un **401**, y
+un 401 manda al abonado a la pantalla de «activa tu televisión». O sea que
+equivocarse aquí no deja a nadie con la lista común: deja a todo un site
+llamando a su proveedor.
+
+**Vosotros sois los únicos que lo sabéis sin que nadie os lo diga.** El
+servicio ya decide con `if sesion and config.panel_secreto:`; el campo es
+publicar algo que ya tenéis a mano.
+
+**Y la versión que de verdad queremos:** no lo declaréis porque el secreto
+*esté puesto*, sino porque *funciona*. Una comprobación contra el panel al
+arrancar —como las que ya hacéis con Flussonic y con la guía en `/health`— y el
+campo sale de ahí. La diferencia importa: hoy un secreto **mal** puesto da el
+mismo 401 que uno ausente, y ése es el caso que este campo no cubre.
+
+**Ausente y `false` no son lo mismo para nosotros**, aunque hagan lo mismo: el
+primero es «esta versión del servicio no habla de esto» y el segundo «este site
+dice que no». Un `config.json` **sin** el campo no apaga lo que el site ya
+había declarado, para que una vuelta atrás vuestra no le quite los perfiles a
+un site que los tenía.
+
 ---
 
 ## 3. La escalera de respaldo

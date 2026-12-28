@@ -123,6 +123,60 @@ Samsung— no mandan `Authorization`, así que tienen que seguir recibiendo la
 lista común. Por eso la cabecera entra en la **1.0.1** de las tres y no en lo
 que ya está hecho (ver abajo).
 
+#### Quién decide si la app manda la cabecera: el site
+
+**Añadido el 28-dic, y es el campo que hace utilizable todo lo de arriba.**
+Hasta ese día lo decidía un interruptor del menú de desarrollador de cada caja,
+apagado de fábrica — o sea que la lista por abonado y la pantalla de perfiles
+**sólo funcionaban en una caja que alguien hubiera tocado a mano, de una en
+una**. Eso no es una preferencia del abonado: es una decisión de despliegue
+—«este site ya tiene panel»— guardada en el peor sitio posible, y es el mismo
+argumento que `CLAUDE.md` §6 hace para los `deviceOverrides`, sólo que peor,
+porque allí es por site y aquí era por caja.
+
+La raíz del `config.json` **común** —el que se sirve sin cabecera— gana un
+campo opcional:
+
+```json
+"listaPorAbonado": true
+```
+
+| lo que trae el config común | qué hace la app |
+|---|---|
+| el campo no está | lo de siempre: sin cabecera, lista común |
+| `false` | lo mismo |
+| `true` | vuelve a pedirlo **con** cabecera: su lista y sus perfiles |
+
+**Ausente y `false` no son lo mismo**, aunque hoy hagan lo mismo: uno es «este
+servicio todavía no habla de esto» y el otro «este site dice que no». La app
+los distingue en el registro, y **un config sin el campo no borra lo que el
+site ya había declarado**: una versión vieja del servicio no puede apagarle el
+panel a un site que lo tenía.
+
+**Por qué no se encendió de fábrica y ya.** Porque un site cuyo secreto de
+panel no esté puesto contesta **401**, y un 401 manda al abonado a la pantalla
+del código (tabla de arriba). Una APK que mandara siempre la cabecera no
+dejaría a esos abonados con la lista común: los mandaría a pedirle un código a
+su proveedor.
+
+**Y lo declara quien lo sabe, no quien se lo creyó.** El servicio ya decide en
+tiempo de ejecución con `if sesion and config.panel_secreto:` (`canales/app.py`,
+leído el 28-dic): emitir el campo es publicar algo que ya tiene. Un campo en el
+registro habría sido una línea que alguien teclea al dar de alta el site, y el
+día que se olvidara, ese site mandaría a sus abonados a la pantalla del código.
+
+**Lo que este campo no arregla:** el secreto *mal* puesto. El 401 es el mismo
+para «no configurado» y «no coincide», a propósito y por la decisión del
+19-dic, así que ése sigue fallando ruidosamente. La versión fuerte —que el
+servicio **pruebe** el secreto contra el panel antes de declarar el campo,
+igual que ya comprueba Flussonic y la guía en su `/health`— es trabajo de
+`servidor-canales` y está pedida en `INTEGRACION_CANALES.md`.
+
+**Coste: una petición de más, una sola vez por site.** La primera vez la app
+pregunta sin firmar, lee el campo y vuelve a preguntar firmando. A partir de
+ahí lo declarado está apuntado en la caja —por identificador de servidor, no
+por dirección— y la primera petición ya lleva la cabecera.
+
 **El 401 y el 403 los decide el panel, no el servidor de canales**, que sólo
 los propaga con su cuerpo. Así que la diferencia entre «vencida» y «suspendido»
 es la que Jellyfin le da al panel.
