@@ -727,6 +727,35 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      La decisión —ir, volver o quedarse— vive en una función pura con pruebas,
      porque el primer valor del flujo es `false` y tratarlo como una
      reactivación mandaría al inicio a cualquiera que abra la app;
+     **Y una sesión que el servidor tumbó no volvía nunca** (añadidos el
+     28-dic `auth/model/ReintentoDeSesion.kt` y `SessionInitializer.kt`).
+     `restoreSession(destroyOnly = false)` se llamaba en **un solo sitio**, al
+     arrancar el proceso; `MainActivity` sólo la llama con `destroyOnly = true`,
+     que destruye y no restaura. Así que una sesión rechazada por el servidor
+     se quedaba caída hasta que alguien matara el proceso.
+
+     **Medido el 28-dic en la Skyworth**, con el registro grabando: Android
+     levantó el proceso de la app **para un broadcast** de WorkManager a las
+     10:57:56 —igual que el de Tubi y el de Amazon, porque la caja se acababa
+     de reiniciar—, la restauración cayó dentro de una suspensión del contrato
+     y Jellyfin la rechazó. El contrato se reactivó a las 11:00:04 y no pasó
+     nada. A las 11:02:34 Edgar abrió la app: **cero líneas de «Restoring
+     session»** en todo el búfer —un arranque sano de esa misma mañana sí las
+     tiene— y el proceso seguía siendo el mismo, `4136`. Lo que vio fue la
+     lista de cuentas con una sola cuenta ajena, sin haber tocado nada.
+
+     Ahora se reintenta **al volver la app al frente**, y sólo si el motivo
+     anterior fue un contrato suspendido o un servidor que no contestaba: un
+     token que el servidor da por inválido no se reintenta —daría lo mismo en
+     bucle— y «no hay sesión y no hubo rechazo» tampoco, porque eso es haber
+     cerrado sesión y reabrirla sería lo contrario de lo que el abonado pidió.
+     La regla vive en una función pura con cinco pruebas, por lo mismo que
+     `LiberarTele`: equivocarse cuesta en los dos sentidos.
+
+     **No cubre la suspensión con la app delante** —ahí no hay paso al frente
+     que observar—, y de eso se encarga la vigilancia del contrato. Es la
+     puerta compartida con el VOD, así que **exige que Edgar compruebe en
+     pantalla** que entrar y ver una película siguen igual;
    - **la fuente de diseño** — `diseno/` **(añadido el 21-dic)**. Hoy es un
      archivo, `diseno/tokens.json`, y **no se compila ni viaja en el APK**: es
      el contrato de diseño que comparten las cuatro apps, del que se generan

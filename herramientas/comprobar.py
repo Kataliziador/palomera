@@ -150,6 +150,10 @@ PERMITIDO = [
 	# 19-dic: un bache de red mataba la pantalla del código (§4.7).
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/SondeoDelCodigo\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/AuthenticateMethod\.kt$",
+	# El reintento de la sesión al volver la app al frente (28-dic): la regla
+	# y el único sitio desde el que se dispara.
+	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/ReintentoDeSesion\.kt$",
+	r"^app/src/main/java/org/jellyfin/androidtv/SessionInitializer\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/startup/UserLoginViewModel\.kt$",
 	# 25-dic: la vigilancia del contrato cubria solo la seccion de canales, asi
 	# que una pelicula de un abonado suspendido llegaba al final. Esta actividad

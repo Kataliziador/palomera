@@ -87,6 +87,14 @@ interface SessionRepository {
 	val dispositivo: StateFlow<DeviceInfo?>
 	val state: StateFlow<SessionRepositoryState>
 
+	/**
+	 * Por qué se cayó la última sesión, o nulo si no se cayó por el servidor.
+	 *
+	 * Lo lee [org.jellyfin.androidtv.auth.model.seReintentaLaSesion] al volver
+	 * la app al frente. Ver el 28-dic en esa función.
+	 */
+	val ultimoFallo: StateFlow<SessionFailure?>
+
 	suspend fun restoreSession(destroyOnly: Boolean)
 	suspend fun switchCurrentSession(serverId: UUID, userId: UUID): SessionOutcome
 	fun destroyCurrentSession()
@@ -114,6 +122,8 @@ class SessionRepositoryImpl(
 	override val dispositivo = _dispositivo.asStateFlow()
 	private val _state = MutableStateFlow(SessionRepositoryState.READY)
 	override val state = _state.asStateFlow()
+	private val _ultimoFallo = MutableStateFlow<SessionFailure?>(null)
+	override val ultimoFallo = _ultimoFallo.asStateFlow()
 
 	override suspend fun restoreSession(destroyOnly: Boolean): Unit = withContext(NonCancellable) {
 		currentSessionMutex.withLock {
@@ -240,6 +250,12 @@ class SessionRepositoryImpl(
 				// **no** hace es borrar el token guardado —sólo «Cerrar sesión» lo
 				// borra—, y por eso un abonado reactivado vuelve a entrar sin código.
 				destroyCurrentSession()
+				// **Se apunta el motivo, que es lo que faltaba.** Sin él, al
+				// volver la app al frente no hay forma de distinguir «el
+				// servidor me echó y puede que ya no» de «este abonado cerró
+				// sesión», y reintentar en el segundo caso le reabriría la
+				// suya.
+				_ultimoFallo.value = failure
 				return SessionOutcome.Rejected(failure)
 			}
 
@@ -258,6 +274,9 @@ class SessionRepositoryImpl(
 		// llevaría la lista común. Es una ventana de microsegundos y da igual
 		// lo que cueste cerrarla: invertir dos líneas.
 		_dispositivo.value = session?.let { deviceInfo }
+		// Una sesión puesta cierra el motivo anterior; una quitada a propósito
+		// —cerrar sesión, `destroyOnly`— también, porque eso no es un rechazo.
+		_ultimoFallo.value = null
 		_currentSession.value = session
 
 		return SessionOutcome.Ok
