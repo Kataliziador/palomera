@@ -194,6 +194,17 @@ enum class LoQueSePinta {
 
 	/** El logo del ISP con su efecto, y la firma debajo. */
 	MARCA_DEL_ISP,
+
+	/**
+	 * Sólo el fondo: ni un logo ni una letra.
+	 *
+	 * Es el hueco de unos pocos cuadros entre que la pantalla aparece y que el
+	 * logo del ISP sale de disco. **Y no se ve**: lo que hay antes es la
+	 * ventana de arranque de Android, con ese mismo fondo oscuro, así que la
+	 * transición no existe. Lo que sí se veía era lo que había aquí hasta el
+	 * 28-dic por la tarde — el logo de Palomera — y eso es un parpadeo.
+	 */
+	FONDO,
 }
 
 /**
@@ -212,10 +223,29 @@ enum class LoQueSePinta {
  * `hayLogo` es si hay un mapa de bits **decodificado**, no si el plan lo
  * prometía: un PNG que no se puede decodificar tiene que caer aquí también, o
  * el mismo fondo vacío vuelve por otra puerta.
+ *
+ * ## Y Palomera tampoco puede salir *antes* de la marca del ISP
+ *
+ * Corregido la tarde del 28-dic, y lo rompió el arreglo de esa misma mañana.
+ * Al hacer que «resolviendo» pintara Palomera se creó justo el parpadeo que el
+ * estado existía para evitar: medido en la Skyworth, de que aparece la
+ * pantalla (`Displayed … StartupActivity`, 17:20:54.689) a que empieza la
+ * apertura del ISP (`apertura.empieza`, 17:20:54.997) van **308 ms** de logo
+ * de Palomera, y en el vídeo del arranque se ven cuatro o cinco cuadros a
+ * diez por segundo. Con el ISP reconocido, el abonado no tiene por qué ver
+ * nuestra marca ni un cuadro (§8: dentro de la app la marca es la del ISP).
+ *
+ * `hayMarcaGuardada` es si esta caja **ya tiene en disco** el logo de apertura
+ * de algún ISP. Se mira antes de pintar nada y es lo único que distingue «no
+ * sé todavía quién es, pero viene uno» de «no hay ninguno»: en el primer caso
+ * se espera con el fondo, en el segundo sale Palomera, que es lo correcto en
+ * una instalación nueva y en un site sin marca.
  */
-fun loQueSePinta(plan: Apertura, hayLogo: Boolean): LoQueSePinta =
-	if (plan == Apertura.MARCA_DEL_ISP && hayLogo) LoQueSePinta.MARCA_DEL_ISP
-	else LoQueSePinta.PALOMERA
+fun loQueSePinta(plan: Apertura, hayLogo: Boolean, hayMarcaGuardada: Boolean): LoQueSePinta = when {
+	plan == Apertura.MARCA_DEL_ISP && hayLogo -> LoQueSePinta.MARCA_DEL_ISP
+	plan == Apertura.RESOLVIENDO && hayMarcaGuardada -> LoQueSePinta.FONDO
+	else -> LoQueSePinta.PALOMERA
+}
 
 /**
  * Espera a la marca **sin atarla al plazo**, y es el segundo arreglo del

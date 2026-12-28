@@ -81,6 +81,22 @@ class CacheDeApertura(private val contexto: Context) {
 	 * El archivo lleva el hash de la URL en el nombre, así que buscar por host
 	 * no pierde la inmutabilidad: un logo nuevo es un nombre nuevo.
 	 */
+	/**
+	 * ¿Esta caja ya tiene guardado el logo de apertura de **algún** ISP?
+	 *
+	 * Se pregunta **antes de pintar el primer cuadro**, para no enseñar
+	 * Palomera a quien ya tiene marca propia (ver `loQueSePinta`). Por eso no
+	 * pide el host: averiguarlo exige leer la sesión, y eso tardó 2 s en la
+	 * Skyworth —medido el 28-dic—, mucho más que la pantalla en aparecer.
+	 * Listar un directorio con tres archivos no se nota.
+	 *
+	 * La imprecisión que admite es a favor de lo seguro: una caja que cambió
+	 * de site espera unos cuadros con el fondo y acaba en Palomera, que es
+	 * exactamente lo que habría visto de todas formas.
+	 */
+	fun hayAlguno(): Boolean =
+		directorio.listFiles { f -> f.name.startsWith(Pieza.LOGO.prefijo + "-") }?.isNotEmpty() == true
+
 	fun guardadoDe(host: String, pieza: Pieza = Pieza.LOGO): File? {
 		val prefijo = "${pieza.prefijo}-${sanear(host)}-"
 		return directorio.listFiles()

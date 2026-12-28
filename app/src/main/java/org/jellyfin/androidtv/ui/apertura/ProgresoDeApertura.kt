@@ -34,6 +34,10 @@ object ProgresoDeApertura {
 	private val _plan = MutableStateFlow(Apertura.SOLO_PALOMERA)
 	val plan = _plan.asStateFlow()
 
+	/** Si esta caja ya tenía en disco el logo de apertura de algún ISP. */
+	private val _marcaGuardada = MutableStateFlow(false)
+	val marcaGuardada = _marcaGuardada.asStateFlow()
+
 	private val _logoDelIsp = MutableStateFlow<File?>(null)
 	val logoDelIsp = _logoDelIsp.asStateFlow()
 
@@ -63,12 +67,15 @@ object ProgresoDeApertura {
 	 * Lo llama la actividad de arranque en el mismo sitio donde enseña la
 	 * pantalla, para que no puedan separarse.
 	 */
-	fun prepara() {
+	fun prepara(hayMarcaGuardada: Boolean) {
 		_terminada.value = false
+		_marcaGuardada.value = hayMarcaGuardada
 		// **Se empieza en «resolviendo», no en «solo Palomera»**: enseñar el
 		// logo nuestro para cambiarlo medio segundo después por el del ISP
 		// sería un parpadeo, y un parpadeo en la primera pantalla parece una
-		// app que falla.
+		// app que falla. Quien decide qué se ve mientras tanto es
+		// `loQueSePinta`, y necesita saber si ya hay marca en disco — por eso
+		// el dato entra aquí y no se descubre después.
 		_plan.value = Apertura.RESOLVIENDO
 		_logoDelIsp.value = null
 		_simboloDelIsp.value = null

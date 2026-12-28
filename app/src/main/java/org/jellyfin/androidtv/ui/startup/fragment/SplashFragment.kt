@@ -33,10 +33,12 @@ fun SplashScreen() {
 	val nombre by ProgresoDeApertura.nombreDelIsp.collectAsState()
 	val efecto by ProgresoDeApertura.efecto.collectAsState()
 	val acento by ProgresoDeApertura.acento.collectAsState()
+	val marcaGuardada by ProgresoDeApertura.marcaGuardada.collectAsState()
 
 	PantallaDeApertura(
 		plan = plan,
 		logoDelIsp = logo,
+		hayMarcaGuardada = marcaGuardada,
 		simboloDelIsp = simbolo,
 		nombreDelIsp = nombre,
 		efecto = efecto,

@@ -265,7 +265,14 @@ class StartupActivity : FragmentActivity() {
 	private fun prepararApertura() {
 		// Primero se cierra la puerta y después se averigua qué enseñar: al
 		// revés hay una carrera que se salta la apertura entera.
-		ProgresoDeApertura.prepara()
+		//
+		// **Y se mira el disco aquí, antes de pintar nada.** Saber si esta caja
+		// ya tiene la marca de su ISP es lo único que evita el parpadeo de
+		// Palomera: si se averiguara dentro de la corrutina llegaría tarde, que
+		// es lo que pasaba —medido el 28-dic en la Skyworth, 308 ms de logo
+		// nuestro antes del suyo—. Es un `listFiles` sobre un directorio con
+		// tres archivos; lo que tardaba era leer la sesión para saber el host.
+		ProgresoDeApertura.prepara(hayMarcaGuardada = CacheDeApertura(this).hayAlguno())
 
 		// **Un 403 corta la apertura.** A un abonado al que le han cortado el
 		// servicio no se le hacen esperar dos segundos y medio de marca del

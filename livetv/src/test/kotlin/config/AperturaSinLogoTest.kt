@@ -15,24 +15,38 @@ import kotlinx.coroutines.runBlocking
  */
 class AperturaSinLogoTest : StringSpec({
 
-	"mientras se resuelve quién es el ISP se pinta Palomera, nunca la firma sola" {
-		loQueSePinta(Apertura.RESOLVIENDO, hayLogo = false) shouldBe LoQueSePinta.PALOMERA
-		loQueSePinta(Apertura.RESOLVIENDO, hayLogo = true) shouldBe LoQueSePinta.PALOMERA
+	"sin nada guardado, mientras se resuelve se pinta Palomera, nunca la firma sola" {
+		loQueSePinta(Apertura.RESOLVIENDO, hayLogo = false, hayMarcaGuardada = false) shouldBe
+			LoQueSePinta.PALOMERA
+	}
+
+	"con la marca del ISP ya guardada, mientras se resuelve no se enseña Palomera" {
+		// El fallo del 28-dic por la tarde: la caja ya tenía el logo de Ondaria
+		// en disco y aun así parpadeaba Palomera 308 ms antes de enseñarlo.
+		loQueSePinta(Apertura.RESOLVIENDO, hayLogo = false, hayMarcaGuardada = true) shouldBe
+			LoQueSePinta.FONDO
 	}
 
 	"sin ISP reconocido, Palomera" {
-		loQueSePinta(Apertura.SOLO_PALOMERA, hayLogo = false) shouldBe LoQueSePinta.PALOMERA
+		loQueSePinta(Apertura.SOLO_PALOMERA, hayLogo = false, hayMarcaGuardada = false) shouldBe
+			LoQueSePinta.PALOMERA
+		// Y aunque haya algo guardado de otro site: si el plan dice que no hay
+		// ISP, la apertura es la de siempre.
+		loQueSePinta(Apertura.SOLO_PALOMERA, hayLogo = false, hayMarcaGuardada = true) shouldBe
+			LoQueSePinta.PALOMERA
 	}
 
 	"con marca del ISP pero sin logo decodificado, también Palomera" {
 		// El plan puede decir «marca del ISP» y el PNG no haberse podido
-		// decodificar. Enseñar el fondo con la firma sería el mismo defecto
-		// por otra puerta.
-		loQueSePinta(Apertura.MARCA_DEL_ISP, hayLogo = false) shouldBe LoQueSePinta.PALOMERA
+		// decodificar. Aquí ya no se espera a nadie, así que dejar el fondo
+		// vacío sería el defecto de la firma sola por otra puerta.
+		loQueSePinta(Apertura.MARCA_DEL_ISP, hayLogo = false, hayMarcaGuardada = true) shouldBe
+			LoQueSePinta.PALOMERA
 	}
 
 	"con marca del ISP y logo, su marca" {
-		loQueSePinta(Apertura.MARCA_DEL_ISP, hayLogo = true) shouldBe LoQueSePinta.MARCA_DEL_ISP
+		loQueSePinta(Apertura.MARCA_DEL_ISP, hayLogo = true, hayMarcaGuardada = true) shouldBe
+			LoQueSePinta.MARCA_DEL_ISP
 	}
 
 	// --- el segundo fallo: el plazo no acotaba nada ---

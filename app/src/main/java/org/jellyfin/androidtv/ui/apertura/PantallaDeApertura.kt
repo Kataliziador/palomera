@@ -72,6 +72,7 @@ import kotlin.math.sin
 fun PantallaDeApertura(
 	plan: Apertura,
 	logoDelIsp: File?,
+	hayMarcaGuardada: Boolean,
 	simboloDelIsp: File?,
 	nombreDelIsp: File?,
 	efecto: EfectoDeApertura,
@@ -95,9 +96,19 @@ fun PantallaDeApertura(
 		// parpadeo Palomera → ISP, y el remedio salió peor que la enfermedad.
 		// Un parpadeo dura un cuadro; lo que Edgar vio el 28-dic en la caja
 		// fueron casi tres segundos de fondo oscuro con una línea gris.
-		if (loQueSePinta(plan, hayLogo = logo != null) == LoQueSePinta.PALOMERA) {
-			LogoDePalomera()
-			return@Box
+		when (loQueSePinta(plan, hayLogo = logo != null, hayMarcaGuardada = hayMarcaGuardada)) {
+			LoQueSePinta.PALOMERA -> {
+				LogoDePalomera()
+				return@Box
+			}
+
+			// Unos cuadros con el fondo, esperando al logo del ISP que ya está
+			// en disco. Lo de antes es la ventana de arranque de Android, del
+			// mismo color, así que no se ve nada: ni un parpadeo de Palomera
+			// ni un salto.
+			LoQueSePinta.FONDO -> return@Box
+
+			LoQueSePinta.MARCA_DEL_ISP -> Unit
 		}
 
 		var ms by remember { mutableLongStateOf(0L) }
