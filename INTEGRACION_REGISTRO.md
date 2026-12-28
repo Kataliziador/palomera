@@ -277,6 +277,22 @@ cual**: si mandáis sólo `displayName`, `accent` y `logoUrl`, nada cambia.
 | `fondo` | pinta la sección con ese fondo | uno que no conoce → **el neutro**, y lo registra |
 | `accent2` | detalles pequeños | no llega a 3:1 → **se descarta solo**, el resto de la marca se queda |
 | `logoAperturaUrl` | la apertura al arrancar | pasa de 1280×720 o 512 KB → **se descarta**, la apertura cae al nombre |
+| `simboloAperturaUrl` | el símbolo solo, para los efectos que lo mueven aparte | **opcional**: sin él el efecto se aplica al logo entero |
+| `nombreAperturaUrl` | el nombre solo, para lo mismo | **opcional**, igual |
+
+**Trece efectos desde el 28-dic**, no cinco: a `ninguna`, `aparecer`,
+`acercar`, `deslizar` y `pulso` se añaden `destello`, `rebote`, `cortina`,
+`impacto`, `particulas`, `orbita`, `neon` y `moneda`. Los tiempos exactos de
+cada uno están en `REGISTRY_SCHEMA.md` §3; el color siempre es el `accent` de
+esa marca.
+
+**Y un `animacion` que una APK vieja no conozca ya no se ignora: se funde.**
+Cae a `aparecer`, que es lo más parecido a lo que pedisteis. Lo que no mandéis
+sigue siendo `ninguna`.
+
+**Ojo con una cosa que cambia lo que ve el abonado:** con el ISP reconocido, el
+logo de Palomera **ya no sale primero**. Sale el vuestro, y Palomera queda en
+una firma pequeña debajo. Si no os reconocemos, sale Palomera como siempre.
 | `animacion` | la anima | una que no conoce → **`ninguna`** |
 | `soporte` | teléfono en las pantallas de suspensión y sin conexión | se recorta en silencio si no cabe |
 

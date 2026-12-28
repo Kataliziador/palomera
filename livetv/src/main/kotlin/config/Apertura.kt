@@ -38,6 +38,32 @@ enum class EfectoDeApertura {
 
 	/** Un latido y se queda. */
 	PULSO,
+
+	// ---- los ocho de la ampliación del 28-dic ----
+
+	/** El símbolo crece girando con un halo del acento, y un brillo cruza el logo. */
+	DESTELLO,
+
+	/** Cae desde arriba, rebota dos veces y se aplasta; el nombre sale de detrás. */
+	REBOTE,
+
+	/** Dos franjas inclinadas, del acento y blanca, cruzan y dejan el logo detrás. */
+	CORTINA,
+
+	/** Entra enorme y se clava, con onda circular y halo. */
+	IMPACTO,
+
+	/** Veintiocho puntos convergen y dejan el símbolo. */
+	PARTICULAS,
+
+	/** Dos luces giran alrededor mientras aparece. */
+	ORBITA,
+
+	/** Se enciende como un tubo de neón, con dos parpadeos como mucho. */
+	NEON,
+
+	/** El símbolo gira sobre su eje vertical, como una moneda. */
+	MONEDA,
 }
 
 /**
@@ -54,7 +80,12 @@ fun efectoDeApertura(crudo: String?): EfectoDeApertura {
 	val efecto = EfectoDeApertura.entries.firstOrNull { it.name.lowercase() == texto }
 	if (efecto == null) {
 		LiveLog.warn("marca.efectoDesconocido", "animacion" to texto)
-		return EfectoDeApertura.NINGUNA
+		// **Cae a `aparecer`, no a `ninguna`** (28-dic). Un efecto que esta
+		// versión no conoce viene de un registro más nuevo, y lo que ese ISP
+		// pidió fue una entrada animada: un fundido se parece mucho más a eso
+		// que un corte seco. Un campo vacío sí es `ninguna`, porque entonces
+		// nadie pidió nada.
+		return EfectoDeApertura.APARECER
 	}
 	return efecto
 }
@@ -79,15 +110,33 @@ fun logoDeAperturaValido(bytes: Long, ancho: Int, alto: Int): Boolean {
 
 /** Qué se enseña al abrir. */
 enum class Apertura {
-	/** Sólo el logo de Palomera: no hay marca de ISP que enseñar, o no toca. */
+	/**
+	 * Todavía no se sabe: fondo oscuro con la firma, y nada más.
+	 *
+	 * Dura lo que tarde en resolverse la marca, que en la primera apertura es
+	 * una ida y vuelta al registro. Enseñar aquí el logo de Palomera para
+	 * cambiarlo medio segundo después por el del ISP sería un parpadeo, y un
+	 * parpadeo en la primera pantalla parece una app que falla.
+	 */
+	RESOLVIENDO,
+
+	/** Sólo el logo de Palomera: no hay ISP reconocido, o hay algo más urgente. */
 	SOLO_PALOMERA,
 
-	/** El de Palomera y, detrás, el del ISP con su efecto. */
-	PALOMERA_Y_ISP,
+	/** La marca del ISP con su efecto, y la firma discreta debajo. */
+	MARCA_DEL_ISP,
 }
 
 /**
  * Qué apertura toca.
+ *
+ * **Con el ISP reconocido, Palomera deja de abrir.** Decisión de Edgar del
+ * 28-dic, que revisa la que él mismo había tomado esa tarde. El argumento que
+ * la cambia es el de §8 de `CLAUDE.md` desde el principio: dentro de la app la
+ * marca es la del ISP, y un logo nuestro delante compite con la de nuestro
+ * propio cliente en su propia caja. La app se sigue identificando, pero con una
+ * firma pequeña debajo del logo, que es lo que hace un fabricante y no un
+ * competidor.
  *
  * **El caso del suspendido no es una optimización, es lo que hay que hacer.**
  * Un abonado al que le han cortado el servicio no puede esperar dos segundos y
@@ -97,8 +146,27 @@ enum class Apertura {
  */
 fun aperturaQueToca(hayLogoDelIsp: Boolean, suspendido: Boolean): Apertura = when {
 	suspendido -> Apertura.SOLO_PALOMERA
-	hayLogoDelIsp -> Apertura.PALOMERA_Y_ISP
+	hayLogoDelIsp -> Apertura.MARCA_DEL_ISP
 	else -> Apertura.SOLO_PALOMERA
+}
+
+/**
+ * Cuánto lleva recorrido un tramo de la animación, de 0 a 1.
+ *
+ * Los efectos se describen con tiempos absolutos —«el nombre a los 900 ms, el
+ * brillo de 1450 a 2380»— porque así es como se leen y se corrigen mirando la
+ * pantalla. Esto es lo que convierte el reloj en progreso, y está aquí y con
+ * pruebas porque un tramo de duración cero divide por cero, y eso en una
+ * animación no se ve: deja un `NaN` que borra el logo sin decir nada.
+ */
+fun tramo(ms: Long, desde: Long, hasta: Long): Float {
+	// **El tope se comprueba primero**, y no es un detalle de estilo: un tramo
+	// instantáneo tiene `desde == hasta`, y al revés salía 0 —el efecto no
+	// llegaba a ocurrir nunca—.
+	if (ms >= hasta) return 1f
+	if (ms <= desde) return 0f
+	val largo = hasta - desde
+	return ((ms - desde).toFloat() / largo).coerceIn(0f, 1f)
 }
 
 /**

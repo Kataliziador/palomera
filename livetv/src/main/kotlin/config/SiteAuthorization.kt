@@ -87,6 +87,8 @@ object RegistryParser {
 				b.str("logoUrl"),
 				b.str("logoAperturaUrl"),
 				b.str("animacion"),
+				b.str("simboloAperturaUrl"),
+				b.str("nombreAperturaUrl"),
 			)
 		}
 

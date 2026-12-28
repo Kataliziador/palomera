@@ -33,6 +33,17 @@ data class Brand(
 	 */
 	val logoAperturaUrl: String? = null,
 	val animacion: EfectoDeApertura = EfectoDeApertura.NINGUNA,
+	/**
+	 * El logo partido en dos, para los efectos que lo necesitan.
+	 *
+	 * Varios de los efectos del 28-dic mueven el símbolo y el nombre por
+	 * separado —el símbolo entra, se corre y el nombre sale de detrás—, y eso
+	 * no se puede hacer con un PNG entero. **Los dos son opcionales**: sin
+	 * ellos el efecto se aplica a [logoAperturaUrl] completo, que sigue siendo
+	 * lo único obligatorio para tener apertura.
+	 */
+	val simboloAperturaUrl: String? = null,
+	val nombreAperturaUrl: String? = null,
 ) {
 	companion object {
 		/**
@@ -86,10 +97,14 @@ object BrandParser {
 		logoUrl: String?,
 		logoAperturaUrl: String? = null,
 		animacion: String? = null,
+		simboloAperturaUrl: String? = null,
+		nombreAperturaUrl: String? = null,
 	): Brand {
 		val nombre = displayName?.trim()?.takeIf { it.isNotEmpty() }
 		val logo = logoUrl?.trim()?.takeIf { it.isNotEmpty() }
 		val apertura = logoAperturaUrl?.trim()?.takeIf { it.isNotEmpty() }
+		val simbolo = simboloAperturaUrl?.trim()?.takeIf { it.isNotEmpty() }
+		val nombreLogo = nombreAperturaUrl?.trim()?.takeIf { it.isNotEmpty() }
 		val efecto = efectoDeApertura(animacion)
 		val color = colorValidado(accent)
 
@@ -106,6 +121,8 @@ object BrandParser {
 			origen = if (completa) "servidor" else "parcial",
 			logoAperturaUrl = apertura,
 			animacion = efecto,
+			simboloAperturaUrl = simbolo,
+			nombreAperturaUrl = nombreLogo,
 		)
 	}
 

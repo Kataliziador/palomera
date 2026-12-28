@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.fragment.app.Fragment
+import androidx.compose.ui.graphics.Color
 import androidx.fragment.compose.content
 import org.jellyfin.androidtv.ui.apertura.PantallaDeApertura
 import org.jellyfin.androidtv.ui.apertura.ProgresoDeApertura
@@ -28,12 +29,18 @@ import org.jellyfin.androidtv.ui.base.JellyfinTheme
 fun SplashScreen() {
 	val plan by ProgresoDeApertura.plan.collectAsState()
 	val logo by ProgresoDeApertura.logoDelIsp.collectAsState()
+	val simbolo by ProgresoDeApertura.simboloDelIsp.collectAsState()
+	val nombre by ProgresoDeApertura.nombreDelIsp.collectAsState()
 	val efecto by ProgresoDeApertura.efecto.collectAsState()
+	val acento by ProgresoDeApertura.acento.collectAsState()
 
 	PantallaDeApertura(
 		plan = plan,
 		logoDelIsp = logo,
+		simboloDelIsp = simbolo,
+		nombreDelIsp = nombre,
 		efecto = efecto,
+		acento = Color(acento),
 		alTerminarElTope = ProgresoDeApertura::cumpleElTope,
 	)
 }

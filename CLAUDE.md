@@ -796,6 +796,30 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      termina— viven en `livetv/config/Apertura.kt` con pruebas, porque son las
      mismas que leen Roku y las smart TV. Aquí arriba queda sólo la pantalla.
 
+     **Y el mismo día se revisó dos veces, con lo que eso dice.** La primera
+     versión abría con el logo de Palomera y detrás el del ISP; Edgar la cambió
+     esa misma tarde: con el ISP reconocido **abre su marca**, y Palomera queda
+     en una firma pequeña abajo, «Con tecnología de Palomera». Lo que decide el
+     cambio es el argumento de §8 desde el principio — dentro de la app la
+     marca es la del ISP, y un logo nuestro delante compite con la de nuestro
+     propio cliente en su propia caja. Mientras se resuelve quién es el ISP no
+     se enseña nada más que la firma: poner Palomera para cambiarlo medio
+     segundo después es un parpadeo, y un parpadeo en la primera pantalla
+     parece una app que falla.
+
+     **Trece efectos, no cinco**, y dos campos opcionales más
+     —`simboloAperturaUrl` y `nombreAperturaUrl`— porque varios de los nuevos
+     mueven el símbolo y el nombre por separado y eso no se puede con un PNG de
+     una pieza. Sin ellos el efecto se aplica al logo entero. Los tiempos de
+     cada efecto viven en un **único reloj en milisegundos**, para que
+     corregir una animación mirando la pantalla sea cambiar un número.
+
+     **Medido en la Android TV virtual, los ocho efectos nuevos: cero
+     fotogramas perdidos** y los ocho cierran en el tope (2 542–2 564 ms). Eso
+     es una sola caja y además un emulador sobre una máquina rápida: **no dice
+     nada de lo que hará una caja barata**, y es lo segundo que hay que mirar
+     en la Skyworth.
+
      **Esto cambia lo que se ve en cada encendido, así que es de lo que §7
      congela**: entra porque Edgar lo decidió explícitamente el 28-dic, no «de
      paso». Y vive en el camino de arranque compartido con el VOD, así que

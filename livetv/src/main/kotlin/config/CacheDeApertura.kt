@@ -39,8 +39,21 @@ class CacheDeApertura(private val contexto: Context) {
 		return bytes.take(8).joinToString("") { "%02x".format(it) }
 	}
 
-	internal fun archivoDe(host: String, url: String) =
-		File(directorio, "apertura-${sanear(host)}-${huella(url)}.png")
+	internal fun archivoDe(host: String, url: String, pieza: Pieza = Pieza.LOGO) =
+		File(directorio, "${pieza.prefijo}-${sanear(host)}-${huella(url)}.png")
+
+	/**
+	 * Las tres piezas que puede tener una apertura.
+	 *
+	 * El logo entero es lo único obligatorio. El símbolo y el nombre son para
+	 * los efectos que los mueven por separado —el símbolo entra, se corre y el
+	 * nombre sale de detrás—, y sin ellos el efecto se aplica al logo entero.
+	 */
+	enum class Pieza(val prefijo: String) {
+		LOGO("apertura"),
+		SIMBOLO("aperturasim"),
+		NOMBRE("aperturanom"),
+	}
 
 	/**
 	 * El logo listo para pintar, o nulo.
@@ -68,8 +81,8 @@ class CacheDeApertura(private val contexto: Context) {
 	 * El archivo lleva el hash de la URL en el nombre, así que buscar por host
 	 * no pierde la inmutabilidad: un logo nuevo es un nombre nuevo.
 	 */
-	fun guardadoDe(host: String): File? {
-		val prefijo = "apertura-${sanear(host)}-"
+	fun guardadoDe(host: String, pieza: Pieza = Pieza.LOGO): File? {
+		val prefijo = "${pieza.prefijo}-${sanear(host)}-"
 		return directorio.listFiles()
 			?.filter { it.isFile && it.name.startsWith(prefijo) && it.name.endsWith(".png") && it.length() > 0 }
 			?.maxByOrNull { it.lastModified() }
@@ -87,9 +100,9 @@ class CacheDeApertura(private val contexto: Context) {
 	 * Palomera, que es un resultado correcto, no un error que el abonado deba
 	 * ver.
 	 */
-	fun asegura(host: String, url: String?) {
+	fun asegura(host: String, url: String?, pieza: Pieza = Pieza.LOGO) {
 		if (url.isNullOrBlank()) return
-		val destino = archivoDe(host, url)
+		val destino = archivoDe(host, url, pieza)
 		if (destino.isFile && destino.length() > 0) return
 
 		runCatching { descargar(url, destino) }.onFailure {
@@ -156,8 +169,8 @@ class CacheDeApertura(private val contexto: Context) {
 			// acumulando un PNG por cada vez que el ISP cambie su marca, y
 			// `guardadoDe` tendría que adivinar cuál vale.
 			directorio.listFiles()
-				?.filter { it.isFile && it != destino && it.name.startsWith("apertura-") && it.name.endsWith(".png") }
-				?.filter { it.name.startsWith(destino.name.substringBeforeLast('-')) }
+				?.filter { it.isFile && it != destino && it.name.endsWith(".png") }
+				?.filter { it.name.startsWith(destino.name.substringBeforeLast('-') + "-") }
 				?.forEach { it.delete() }
 			LiveLog.info("marca.aperturaGuardada", "bytes" to leidos, "ancho" to medidas.outWidth, "alto" to medidas.outHeight)
 		} finally {

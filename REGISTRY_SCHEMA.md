@@ -242,12 +242,54 @@ el neutro, y se registra.
 | `acercar` | entra creciendo |
 | `deslizar` | entra desde un lado |
 | `pulso` | un latido y se queda |
+| `destello` | el símbolo crece girando con un halo del acento; el nombre sale a los 900 ms y un brillo cruza el logo de 1450 a 2380 |
+| `rebote` | cae desde arriba, bota dos veces y se aplasta al tocar; el nombre sale de detrás a los 1240 |
+| `cortina` | dos franjas inclinadas, del acento y blanca, cruzan de izquierda a derecha hasta 1280; el logo queda detrás desde 640 |
+| `impacto` | entra de escala 5 a 1 en 650 ms, con onda circular y halo desde 390 |
+| `particulas` | 28 puntos del acento y blancos convergen hasta 1150; el símbolo aparece a 880 y el nombre a 1410 |
+| `orbita` | dos luces giran alrededor hasta 1300; el símbolo aparece de 500 a 1200 y el nombre a 1460 |
+| `neon` | se enciende como un tubo, con dos parpadeos como mucho, de 150 a 1300, y halo |
+| `moneda` | el símbolo gira sobre su eje vertical hasta 1250; el nombre a 1380 |
 
-**Palomera va primero, y después el logo del ISP.** Decisión de Edgar del
-28-dic. El logo de la app identifica el aparato en la caja de un abonado que si
-algo falla no sabe a quién reclamar, y en Roku el logo propio es obligatorio, así
-que las cuatro apps se comportan igual. La apertura del ISP no sustituye a la de
-Palomera: va detrás de ella.
+**Los ocho de abajo se añadieron el 28-dic** y las cinco de arriba siguen
+igual. El color de todos es el `accent` de esa marca, nunca uno fijo.
+
+**Un `animacion` que la app no conozca cae a `aparecer`, no a `ninguna`**
+—cambiado también el 28-dic—. Un nombre que una APK vieja no reconoce viene de
+un registro más nuevo, y lo que ese ISP pidió fue una entrada animada: un
+fundido se parece mucho más a eso que un corte seco. El campo **ausente o
+vacío** sigue siendo `ninguna`, porque entonces nadie pidió nada.
+
+#### El logo puede venir partido, y algunos efectos lo necesitan
+
+| campo | obligatorio | si falta |
+|---|---|---|
+| `simboloAperturaUrl` | no | el efecto se aplica a `logoAperturaUrl` entero |
+| `nombreAperturaUrl` | no | lo mismo |
+
+Varios de los efectos nuevos mueven el símbolo y el nombre por separado —el
+símbolo entra, se corre y el nombre sale de detrás—, y eso no se puede hacer
+con un PNG de una pieza. Los dos son **PNG con transparencia y con los mismos
+límites** que `logoAperturaUrl`, y los dos son opcionales: sin ellos el efecto
+sigue funcionando sobre el logo completo. Se ve peor que lo pedido y
+muchísimo mejor que no verse.
+
+**Con el ISP reconocido abre su marca, y Palomera queda en una firma.**
+Decisión de Edgar del 28-dic, que revisa otra suya de esa misma tarde —primero
+dijo que el logo de Palomera fuera delante—. Lo que la cambia es el argumento de
+§8 de `CLAUDE.md` desde el principio: dentro de la app la marca es la del ISP, y
+un logo nuestro por delante compite con la de nuestro propio cliente en su
+propia caja.
+
+| cuándo | qué se ve |
+|---|---|
+| mientras se resuelve quién es el ISP | fondo oscuro y **sólo la firma** |
+| ISP reconocido, con logo de apertura | **su logo** con su efecto, y la firma debajo |
+| sin ISP reconocido | el logo de Palomera, como siempre |
+
+La firma es «Con tecnología de Palomera», blanca al 60 %, centrada abajo, y
+aparece hacia los 1500 ms. No se enseña Palomera mientras se resuelve y se
+cambia después: ese parpadeo en la primera pantalla parece una app que falla.
 
 **Las programa cada app con el logo y los colores del ISP.** Nunca es un vídeo
 ni una animación libre: un vídeo por ISP pesa, tarda y en un Roku Express o una

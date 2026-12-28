@@ -44,6 +44,8 @@ import org.jellyfin.androidtv.auth.model.SessionFailure
 import org.jellyfin.androidtv.ui.apertura.ProgresoDeApertura
 import org.jellyfin.androidtv.ui.startup.fragment.SplashFragment
 import org.jellyfin.livetv.LiveTuning
+import org.jellyfin.livetv.config.ACENTO_NEUTRO
+import org.jellyfin.livetv.config.Brand
 import org.jellyfin.livetv.config.CacheDeApertura
 import org.jellyfin.livetv.config.EfectoDeApertura
 import org.jellyfin.livetv.config.RegistryRepository
@@ -285,7 +287,7 @@ class StartupActivity : FragmentActivity() {
 			// que la apertura funcione en un arranque sin internet — y eso no
 			// es un caso raro: es el de una caja encendida antes que su router.
 			if (yaEnLaCaja != null) {
-				empezarApertura(yaEnLaCaja, marcaGuardada?.animacion)
+				empezarApertura(host, yaEnLaCaja, marcaGuardada, cache)
 				return@runCatching
 			}
 
@@ -301,25 +303,46 @@ class StartupActivity : FragmentActivity() {
 					?: BuildConfig.REGISTRY_URL.takeIf { it.isNotBlank() }
 				val r = registro.proveedor(direccion)
 				val porIp = (r as? RespuestaProveedor.Encontrado)?.proveedor ?: return@withTimeoutOrNull null
-				val url = porIp.brand?.logoAperturaUrl ?: return@withTimeoutOrNull null
+				val marca = porIp.brand ?: return@withTimeoutOrNull null
+				val url = marca.logoAperturaUrl ?: return@withTimeoutOrNull null
 				val clave = runCatching { URI(porIp.serverUrl).host }.getOrNull() ?: return@withTimeoutOrNull null
-				withContext(Dispatchers.IO) { cache.asegura(clave, url) }
-				cache.guardado(clave, url)?.let { it to porIp.brand?.animacion }
+				withContext(Dispatchers.IO) {
+					cache.asegura(clave, url)
+					// El símbolo y el nombre son opcionales y van detrás del
+					// logo a propósito: lo que no llegue deja el efecto
+					// aplicándose al logo entero, que se ve peor que lo pedido
+					// y muchísimo mejor que no verse.
+					cache.asegura(clave, marca.simboloAperturaUrl, CacheDeApertura.Pieza.SIMBOLO)
+					cache.asegura(clave, marca.nombreAperturaUrl, CacheDeApertura.Pieza.NOMBRE)
+				}
+				cache.guardadoDe(clave)?.let { Triple(clave, it, marca) }
 			}
 
-			empezarApertura(listo?.first, listo?.second)
+			if (listo == null) empezarApertura(null, null, null, cache)
+			else empezarApertura(listo.first, listo.second, listo.third, cache)
 		}.onFailure {
 			Timber.w(it, "No se pudo preparar la apertura; se sigue con la de siempre")
-			empezarApertura(null, null)
+			empezarApertura(null, null, null, CacheDeApertura(this@StartupActivity))
 		}
 	}
 
-	private fun empezarApertura(logo: File?, efecto: EfectoDeApertura?) =
+	private suspend fun empezarApertura(
+		host: String?,
+		logo: File?,
+		marca: Brand?,
+		cache: CacheDeApertura,
+	) {
+		val simbolo = host?.let { withContext(Dispatchers.IO) { cache.guardadoDe(it, CacheDeApertura.Pieza.SIMBOLO) } }
+		val nombre = host?.let { withContext(Dispatchers.IO) { cache.guardadoDe(it, CacheDeApertura.Pieza.NOMBRE) } }
 		ProgresoDeApertura.empieza(
 			plan = aperturaQueToca(hayLogoDelIsp = logo != null, suspendido = false),
 			logo = logo,
-			efecto = efecto ?: EfectoDeApertura.NINGUNA,
+			efecto = marca?.animacion ?: EfectoDeApertura.NINGUNA,
+			simbolo = simbolo,
+			nombre = nombre,
+			acento = marca?.accent ?: ACENTO_NEUTRO,
 		)
+	}
 
 	override fun onNewIntent(intent: Intent) {
 		super.onNewIntent(intent)

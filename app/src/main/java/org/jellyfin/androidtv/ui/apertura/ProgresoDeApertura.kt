@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.livetv.LiveTuning
+import org.jellyfin.livetv.config.ACENTO_NEUTRO
 import org.jellyfin.livetv.config.Apertura
 import org.jellyfin.livetv.config.EfectoDeApertura
 import org.jellyfin.livetv.config.aperturaTerminada
@@ -39,6 +40,15 @@ object ProgresoDeApertura {
 	private val _efecto = MutableStateFlow(EfectoDeApertura.NINGUNA)
 	val efecto = _efecto.asStateFlow()
 
+	private val _simboloDelIsp = MutableStateFlow<File?>(null)
+	val simboloDelIsp = _simboloDelIsp.asStateFlow()
+
+	private val _nombreDelIsp = MutableStateFlow<File?>(null)
+	val nombreDelIsp = _nombreDelIsp.asStateFlow()
+
+	private val _acento = MutableStateFlow(ACENTO_NEUTRO)
+	val acento = _acento.asStateFlow()
+
 	private var inicioMs = 0L
 
 	/**
@@ -55,19 +65,37 @@ object ProgresoDeApertura {
 	 */
 	fun prepara() {
 		_terminada.value = false
-		_plan.value = Apertura.SOLO_PALOMERA
+		// **Se empieza en «resolviendo», no en «solo Palomera»**: enseñar el
+		// logo nuestro para cambiarlo medio segundo después por el del ISP
+		// sería un parpadeo, y un parpadeo en la primera pantalla parece una
+		// app que falla.
+		_plan.value = Apertura.RESOLVIENDO
 		_logoDelIsp.value = null
+		_simboloDelIsp.value = null
+		_nombreDelIsp.value = null
 		_efecto.value = EfectoDeApertura.NINGUNA
+		_acento.value = ACENTO_NEUTRO
 		inicioMs = 0L
 	}
 
 	/** Arranca la apertura con el plan que toque. */
-	fun empieza(plan: Apertura, logo: File?, efecto: EfectoDeApertura) {
+	@Suppress("LongParameterList")
+	fun empieza(
+		plan: Apertura,
+		logo: File?,
+		efecto: EfectoDeApertura,
+		simbolo: File? = null,
+		nombre: File? = null,
+		acento: Int = ACENTO_NEUTRO,
+	) {
 		_plan.value = plan
 		_logoDelIsp.value = logo
+		_simboloDelIsp.value = simbolo
+		_nombreDelIsp.value = nombre
 		_efecto.value = efecto
-		if (plan == Apertura.SOLO_PALOMERA) {
-			// Sin fase del ISP no hay nada que esperar: la apertura de
+		_acento.value = acento
+		if (plan != Apertura.MARCA_DEL_ISP) {
+			// Sin marca del ISP no hay nada que esperar: la apertura de
 			// Palomera es la de siempre y dura lo que tarde el arranque.
 			_terminada.value = true
 			return
