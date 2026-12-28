@@ -979,6 +979,67 @@ object LiveTuning {
 	 * con el `config.json`, y es lo que permite que el tope sea tan alto: lo
 	 * que nunca cabe en una caja de 2 GB es el documento entero como `String`.
 	 */
+	/**
+	 * Techo de la apertura con la marca del ISP, en milisegundos.
+	 *
+	 * **2,5 s, acordado en `diseno/tokens.json` (`tiempo.aperturaMax`) y en
+	 * `REGISTRY_SCHEMA.md` §3**, y existe por una razón sola: la marca de un ISP
+	 * no puede alargar el arranque de la caja de su abonado. Cualquier tecla lo
+	 * salta.
+	 *
+	 * Para ponerlo en contexto: medido el 28-dic en la Skyworth, **una muestra**
+	 * y con la APK de depuración, desde que arranca el proceso hasta que se
+	 * pinta el primer fotograma pasan 5,8 s, y el logo de Palomera está en
+	 * pantalla 1,3 s. O sea que la apertura cabe casi entera en hueco que hoy ya
+	 * se pasa esperando.
+	 */
+	const val APERTURA_MAX_MS = 2_500L
+
+	/**
+	 * Los tres límites del PNG de apertura (`REGISTRY_SCHEMA.md` §3).
+	 *
+	 * Mismo criterio que el logo de la barra: la caja lo descarga por la red del
+	 * ISP y lo guarda, así que el tope protege su red y el disco de un aparato
+	 * de 2 GB. Lo que no cumple se descarta y la apertura se queda en Palomera.
+	 */
+	const val APERTURA_MAX_BYTES = 512L * 1024
+	const val APERTURA_MAX_ANCHO = 1280
+	const val APERTURA_MAX_ALTO = 720
+
+	/**
+	 * Cuánto se espera al registro en la **primera** apertura, cuando la caja
+	 * todavía no sabe de qué ISP es.
+	 *
+	 * **Decisión de Edgar del 28-dic**, que cambia la regla anterior de
+	 * «neutra la primera vez». Se pregunta por IP pública mientras se ve el
+	 * logo de Palomera, así que esta espera **no se nota si cabe en el hueco**
+	 * que el arranque ya gasta. Lo que no puede es alargarlo: si el registro no
+	 * contesta en este plazo, se sigue sin marca y lo descargado servirá para la
+	 * próxima.
+	 */
+	const val APERTURA_ESPERA_REGISTRO_MS = 1_200L
+
+	/**
+	 * Cuánto dura la parte de Palomera antes de ceder a la del ISP.
+	 *
+	 * **Palomera va primero, y es decisión de Edgar del 28-dic**: es lo que
+	 * identifica la app en la caja de un abonado que no sabe a quién reclamar,
+	 * y en Roku el logo propio es obligatorio, así que las cuatro apps se
+	 * comportan igual. Novecientos milisegundos es lo que tarda en leerse un
+	 * logo sin que parezca un parpadeo, y deja 1,6 s de los 2,5 para el ISP.
+	 */
+	const val APERTURA_PALOMERA_MS = 900L
+
+	/**
+	 * Margen de la espera de seguridad sobre [APERTURA_MAX_MS].
+	 *
+	 * Lo usa quien espera a la apertura, no la apertura misma: si el fragmento
+	 * que la pinta muere antes de que salte su temporizador, nadie la cerraría
+	 * y el arranque se quedaría colgado. Una marca que no se ve es un defecto;
+	 * una caja que no arranca es una llamada a soporte.
+	 */
+	const val APERTURA_MARGEN_MS = 1_000L
+
 	const val EPG_MAX_BYTES = 24L * 1024 * 1024
 
 	/** Si el `config.json` no dice `refreshMinutes`. Una guía diaria no cambia más. */

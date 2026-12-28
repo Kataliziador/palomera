@@ -38,7 +38,22 @@ import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.startup.fragment.SelectServerFragment
 import org.jellyfin.androidtv.ui.startup.fragment.ServerFragment
+import kotlinx.coroutines.flow.first
+import org.jellyfin.androidtv.BuildConfig
+import org.jellyfin.androidtv.auth.model.SessionFailure
+import org.jellyfin.androidtv.ui.apertura.ProgresoDeApertura
 import org.jellyfin.androidtv.ui.startup.fragment.SplashFragment
+import org.jellyfin.livetv.LiveTuning
+import org.jellyfin.livetv.config.CacheDeApertura
+import org.jellyfin.livetv.config.EfectoDeApertura
+import org.jellyfin.livetv.config.RegistryRepository
+import org.jellyfin.livetv.config.RespuestaProveedor
+import org.jellyfin.livetv.config.aperturaQueToca
+import org.jellyfin.livetv.diagnostics.DevOptions
+import java.io.File
+import java.net.URI
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.androidtv.ui.startup.fragment.StartupToolbarFragment
 import org.jellyfin.androidtv.util.applyTheme
 import org.jellyfin.sdk.api.client.ApiClient
@@ -90,7 +105,10 @@ class StartupActivity : FragmentActivity() {
 		binding.screensaver.isVisible = false
 		setContentView(binding.root)
 
-		if (!intent.getBooleanExtra(EXTRA_HIDE_SPLASH, false)) showSplash()
+		if (!intent.getBooleanExtra(EXTRA_HIDE_SPLASH, false)) {
+			showSplash()
+			prepararApertura()
+		}
 
 		// Ensure basic permissions
 		networkPermissionsRequester.launch(arrayOf(Manifest.permission.INTERNET, Manifest.permission.ACCESS_NETWORK_STATE))
@@ -164,6 +182,13 @@ class StartupActivity : FragmentActivity() {
 
 		navigationRepository.reset(destination, true)
 
+		// **La apertura se espera aquí y en ningún otro sitio.** Es el único
+		// punto por el que se sale del arranque, así que es donde la marca del
+		// ISP tiene su turno — y donde se garantiza que termina **antes** de
+		// los perfiles, nunca encima. `espera()` trae su propio tope: una
+		// apertura que no cerrase no puede colgar la caja.
+		ProgresoDeApertura.espera()
+
 		val intent = Intent(this, MainActivity::class.java)
 		// Clear navigation history
 		intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_TASK_ON_HOME)
@@ -195,6 +220,106 @@ class StartupActivity : FragmentActivity() {
 		replace<StartupToolbarFragment>(R.id.content_view)
 		add<SelectServerFragment>(R.id.content_view)
 	}
+
+	/**
+	 * Cualquier tecla salta la apertura.
+	 *
+	 * Va en `dispatchKeyEvent` y no en un `onKeyDown` de la pantalla porque la
+	 * apertura se pinta en un fragmento de Compose sin foco: con el mando en la
+	 * mano, las teclas no llegan a nadie más. No consume el evento — saltar la
+	 * marca no puede comerse la pulsación que el abonado quería dar.
+	 */
+	override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+		if (event.action == android.view.KeyEvent.ACTION_DOWN) ProgresoDeApertura.saltar()
+		return super.dispatchKeyEvent(event)
+	}
+
+	/**
+	 * Resuelve qué apertura toca, sin bloquear el arranque.
+	 *
+	 * Dos caminos, y el segundo es la decisión de Edgar del 28-dic:
+	 *
+	 * - **lo guardado manda y no espera a la red.** Si esta caja ya vio la
+	 *   marca de su site, se usa tal cual. Es lo que hace que la apertura
+	 *   funcione en un arranque sin internet, que no es un caso raro;
+	 * - **en la primera apertura se pregunta al registro por la IP pública**,
+	 *   con una espera corta, mientras se ve el logo de Palomera. Antes la
+	 *   regla era «neutra la primera vez»; ahora se intenta, y si el registro
+	 *   no contesta o no reconoce la red, se sigue con Palomera y lo
+	 *   descargado sirve para la próxima.
+	 *
+	 * Nada de esto puede trabar el arranque: todo va en una corrutina aparte y
+	 * cualquier fallo deja la apertura en el logo de siempre.
+	 */
+	private fun prepararApertura() {
+		// Primero se cierra la puerta y después se averigua qué enseñar: al
+		// revés hay una carrera que se salta la apertura entera.
+		ProgresoDeApertura.prepara()
+
+		// **Un 403 corta la apertura.** A un abonado al que le han cortado el
+		// servicio no se le hacen esperar dos segundos y medio de marca del
+		// proveedor para decirle que está suspendido: está mirando la tele sin
+		// saber por qué no entra.
+		lifecycleScope.launch {
+			sessionRepository.ultimoFallo.first { it == SessionFailure.SUSPENDED }
+			ProgresoDeApertura.cortaPorSuspension()
+		}
+		resolverLaMarca()
+	}
+
+	private fun resolverLaMarca() = lifecycleScope.launch {
+		runCatching {
+			val cache = CacheDeApertura(this@StartupActivity)
+			val registro = RegistryRepository(this@StartupActivity)
+
+			val host = withContext(Dispatchers.IO) {
+				startupViewModel.getLastServer()?.address?.let { runCatching { URI(it).host }.getOrNull() }
+			}
+			val marcaGuardada = host?.let { withContext(Dispatchers.IO) { registro.guardada(it) }?.brand }
+			// Se busca **por host y no por URL**: la marca que resolvió el
+			// selector por IP no quedó guardada en ninguna caché, así que la
+			// URL puede no saberse aunque el PNG esté en el disco.
+			val yaEnLaCaja = host?.let { withContext(Dispatchers.IO) { cache.guardadoDe(it) } }
+
+			// **Lo guardado manda y no espera a la red**, que es lo que hace
+			// que la apertura funcione en un arranque sin internet — y eso no
+			// es un caso raro: es el de una caja encendida antes que su router.
+			if (yaEnLaCaja != null) {
+				empezarApertura(yaEnLaCaja, marcaGuardada?.animacion)
+				return@runCatching
+			}
+
+			// **Primera apertura: se pregunta por IP mientras se ve Palomera.**
+			// Decisión de Edgar del 28-dic, que sustituye a la regla anterior
+			// de «neutra la primera vez». Todo —preguntar y bajar el PNG— cabe
+			// en un solo plazo: si no llega a tiempo, la apertura se queda en
+			// Palomera y lo descargado sirve para la próxima. Medido en la
+			// Android TV virtual contra un registro en la LAN: la consulta y la
+			// descarga juntas, 44 ms.
+			val listo = withTimeoutOrNull(LiveTuning.APERTURA_ESPERA_REGISTRO_MS) {
+				val direccion = DevOptions(this@StartupActivity).registryUrlOverride
+					?: BuildConfig.REGISTRY_URL.takeIf { it.isNotBlank() }
+				val r = registro.proveedor(direccion)
+				val porIp = (r as? RespuestaProveedor.Encontrado)?.proveedor ?: return@withTimeoutOrNull null
+				val url = porIp.brand?.logoAperturaUrl ?: return@withTimeoutOrNull null
+				val clave = runCatching { URI(porIp.serverUrl).host }.getOrNull() ?: return@withTimeoutOrNull null
+				withContext(Dispatchers.IO) { cache.asegura(clave, url) }
+				cache.guardado(clave, url)?.let { it to porIp.brand?.animacion }
+			}
+
+			empezarApertura(listo?.first, listo?.second)
+		}.onFailure {
+			Timber.w(it, "No se pudo preparar la apertura; se sigue con la de siempre")
+			empezarApertura(null, null)
+		}
+	}
+
+	private fun empezarApertura(logo: File?, efecto: EfectoDeApertura?) =
+		ProgresoDeApertura.empieza(
+			plan = aperturaQueToca(hayLogoDelIsp = logo != null, suspendido = false),
+			logo = logo,
+			efecto = efecto ?: EfectoDeApertura.NINGUNA,
+		)
 
 	override fun onNewIntent(intent: Intent) {
 		super.onNewIntent(intent)

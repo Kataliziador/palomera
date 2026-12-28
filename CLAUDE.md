@@ -756,6 +756,51 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      que observar—, y de eso se encarga la vigilancia del contrato. Es la
      puerta compartida con el VOD, así que **exige que Edgar compruebe en
      pantalla** que entrar y ver una película siguen igual;
+   - **la apertura con la marca del ISP** — `ui/apertura/`,
+     `ui/startup/fragment/SplashFragment.kt` y
+     `ui/startup/StartupActivity.kt` **(añadidos el 28-dic)**. Al abrir la app
+     se ve el logo de Palomera y, detrás, el del ISP animado. **Decisión de
+     Edgar de ese día, y el orden es parte de la decisión**: el logo propio
+     identifica el aparato en la caja de un abonado que si algo falla no sabe a
+     quién reclamar, y en Roku es obligatorio, así que las cuatro apps se
+     comportan igual.
+
+     **No es un vídeo, y eso también está decidido.** El logo lo anima la app
+     con uno de los cinco efectos del catálogo cerrado de `REGISTRY_SCHEMA.md`
+     §3. Un vídeo por ISP abriría un decodificador en el primer segundo del
+     arranque, en ~120 cajas que no podemos probar, y en esta pila un
+     decodificador falla con la pantalla en negro y sin decir nada (§6). Queda
+     como opción posterior para el ISP que lo pida.
+
+     **Lo que esto cambia del contrato es una frase, y se cambia en este mismo
+     commit** (regla de sincronía de §1): `REGISTRY_SCHEMA.md` decía que en la
+     primera instalación la apertura es la neutra y punto. Ahora se pregunta
+     por la IP —`POST /v1/proveedor` sin código, que ya existía— mientras se ve
+     el logo de Palomera, con **1,2 s** para la consulta y la descarga juntas.
+     Si no llega a tiempo, sale Palomera sola y lo descargado vale para el
+     arranque siguiente. **No rompe a Roku ni a las smart TV**: ese `brand` ya
+     era un campo opcional de esa respuesta, ninguna app tenía la apertura
+     implementada, y una respuesta sin él se comporta como antes.
+
+     **Tres defensas para que esto no pueda trabar un arranque**, que es el
+     único riesgo real de tocar aquí: el tope de 2,5 s, cualquier tecla que lo
+     salta, y una espera de seguridad **en quien espera**, no en quien pinta
+     —si el fragmento muriera antes de que salte su temporizador, nadie
+     cerraría la apertura—. Un logo que no se puede decodificar deja la
+     apertura en Palomera y no se ve ningún error.
+
+     **Y un 403 la corta.** A un abonado suspendido no se le hacen esperar dos
+     segundos y medio de marca del proveedor para decirle que está suspendido.
+
+     Las reglas —qué efecto, qué límites, qué apertura toca y cuándo
+     termina— viven en `livetv/config/Apertura.kt` con pruebas, porque son las
+     mismas que leen Roku y las smart TV. Aquí arriba queda sólo la pantalla.
+
+     **Esto cambia lo que se ve en cada encendido, así que es de lo que §7
+     congela**: entra porque Edgar lo decidió explícitamente el 28-dic, no «de
+     paso». Y vive en el camino de arranque compartido con el VOD, así que
+     **exige que Edgar compruebe en pantalla** que entrar y ver una película
+     siguen igual, y cuánto se alarga el arranque en la caja;
    - **la fuente de diseño** — `diseno/` **(añadido el 21-dic)**. Hoy es un
      archivo, `diseno/tokens.json`, y **no se compila ni viaja en el APK**: es
      el contrato de diseño que comparten las cuatro apps, del que se generan

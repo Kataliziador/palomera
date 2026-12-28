@@ -316,9 +316,24 @@ a la red**. Consecuencias para quien opera el registro:
   genérica;
 - **la marca se guarda por host**, igual que la autorización. Una caja que
   cambia de site no hereda la marca del anterior;
-- **en la primera instalación la apertura es la neutra de Palomera.** Si lo que
-  queréis es que un abonado nuevo vea su marca desde el primer arranque, eso no
-  se puede: la app todavía no sabe a qué site pertenece.
+- **en la primera instalación la app os pregunta por la IP.** Esto cambió el
+  28-dic, y antes aquí decía que un abonado nuevo no podía ver su marca en el
+  primer arranque. Sí puede: mientras se ve el logo de Palomera, la app llama a
+  `POST /v1/proveedor` **sin código** —se resuelve por la IP de origen, §5.bis—
+  y, si la respuesta trae `brand.logoAperturaUrl`, baja el PNG y lo enseña en
+  ese mismo arranque.
+
+  **Lo que eso os pide a vosotros es una cosa sola: que el `brand` de
+  `/v1/proveedor` lleve también los campos de apertura.** Ya era un campo
+  opcional de esa respuesta y sigue siéndolo; lo que se añade es que puede traer
+  `logoAperturaUrl` y `animacion`, exactamente con los mismos límites y el mismo
+  catálogo que en la autorización.
+
+  **Y hay un plazo corto, de 1,2 s.** No es un tope de cortesía: es lo que separa
+  «la marca aparece desde el primer día» de «la app tarda más en abrir en todas
+  las cajas». Si no contestáis dentro, el abonado ve sólo Palomera, el PNG se
+  guarda igual y la marca sale en el siguiente arranque. Un registro lento no
+  rompe nada; sólo retrasa la marca un encendido.
 
 ---
 

@@ -243,6 +243,12 @@ el neutro, y se registra.
 | `deslizar` | entra desde un lado |
 | `pulso` | un latido y se queda |
 
+**Palomera va primero, y después el logo del ISP.** Decisión de Edgar del
+28-dic. El logo de la app identifica el aparato en la caja de un abonado que si
+algo falla no sabe a quién reclamar, y en Roku el logo propio es obligatorio, así
+que las cuatro apps se comportan igual. La apertura del ISP no sustituye a la de
+Palomera: va detrás de ella.
+
 **Las programa cada app con el logo y los colores del ISP.** Nunca es un vídeo
 ni una animación libre: un vídeo por ISP pesa, tarda y en un Roku Express o una
 Samsung vieja puede trabar el arranque, que es el peor sitio donde trabar nada.
@@ -299,8 +305,25 @@ quien arranca sin red, y eso no es un caso raro.
    vez**, sin esperar a la red.
 2. En segundo plano pregunta al registro si cambió —de ahí `version` en la
    marca— y se descarga lo nuevo **para el siguiente arranque**.
-3. En la primera instalación, o si esa caja nunca vio la marca de su site, la
-   apertura es **la neutra de Palomera**.
+3. En la primera instalación, o si esa caja nunca vio la marca de su site, se
+   **pregunta por la IP** mientras se ve el logo de Palomera: `POST
+   /v1/proveedor` sin código (§5.bis), con un plazo de **1,2 s** para la
+   consulta y la descarga del PNG juntas. Si llega a tiempo, la marca sale en
+   ese mismo arranque; si no, sale la neutra de Palomera y lo descargado vale
+   para el siguiente.
+
+   **Cambiado el 28-dic, y antes esto decía que la primera vez era neutra y
+   punto.** La razón del cambio es que sí se puede: el registro ya sabe resolver
+   por IP de origen —es para lo que nació el selector de proveedor— y el plazo
+   corto hace que el intento no pueda alargar el arranque. Medido en la Android
+   TV virtual contra un registro en la LAN, la consulta y la descarga juntas
+   tardaron **44 ms**.
+
+   Consecuencia para quien escribe el autorizador: el `brand` opcional de
+   `/v1/proveedor` puede traer `logoAperturaUrl` y `animacion`, con los mismos
+   límites y el mismo catálogo de esta sección. **No rompe a nadie**: ese campo
+   ya existía, nadie lo tenía implementado para la apertura, y una respuesta
+   sin él se comporta como antes.
 
 La marca se indexa **por host**, como la autorización (`CLAUDE.md` §6): una caja
 que cambia de site no hereda la marca del anterior.

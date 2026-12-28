@@ -154,6 +154,11 @@ PERMITIDO = [
 	# y el único sitio desde el que se dispara.
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/ReintentoDeSesion\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/SessionInitializer\.kt$",
+	# La apertura con la marca del ISP (28-dic): la pantalla propia, y los dos
+	# archivos del arranque que la enseñan y la esperan.
+	r"^app/src/main/java/org/jellyfin/androidtv/ui/apertura/",
+	r"^app/src/main/java/org/jellyfin/androidtv/ui/startup/fragment/SplashFragment\.kt$",
+	r"^app/src/main/java/org/jellyfin/androidtv/ui/startup/StartupActivity\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/startup/UserLoginViewModel\.kt$",
 	# 25-dic: la vigilancia del contrato cubria solo la seccion de canales, asi
 	# que una pelicula de un abonado suspendido llegaba al final. Esta actividad
