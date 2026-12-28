@@ -152,13 +152,13 @@ class LiveTvSuspension private constructor(context: Context) : KoinComponent {
 			}
 			// Un «no contesta» no gasta el cuarto de hora: se vuelve a
 			// preguntar en un minuto. Ver [Decision.REINTENTAR_PRONTO].
-			ultimaMs = if (decision == Decision.REINTENTAR_PRONTO) {
-				System.currentTimeMillis() -
-					LiveTuning.VIGILAR_SUSPENSION_CADA_MS +
-					LiveTuning.VIGILAR_SUSPENSION_REINTENTO_MS
-			} else {
-				System.currentTimeMillis()
-			}
+			// La cuenta vive en [proximaComprobacionMs], que es pura y tiene
+			// pruebas: aquí dentro no había forma de ejercitarla sin un
+			// servidor, y es el número que decide cuánto tarda en cerrarse la
+			// app de un abonado suspendido.
+			val ahora = System.currentTimeMillis()
+			ultimaMs = proximaComprobacionMs(decision, ahora) -
+				LiveTuning.VIGILAR_SUSPENSION_CADA_MS
 			preguntando = false
 		}
 	}
@@ -201,4 +201,27 @@ internal fun decidir(fallo: SessionFailure?): Decision = when (fallo) {
 	SessionFailure.SUSPENDED -> Decision.CERRAR
 	SessionFailure.UNREACHABLE -> Decision.REINTENTAR_PRONTO
 	SessionFailure.INVALID -> Decision.DEJARLO_COMO_ESTA
+}
+
+/**
+ * Cuándo toca la siguiente pregunta al Jellyfin del ISP, en milisegundos
+ * absolutos.
+ *
+ * **Tres cadencias, y cada una responde a quién está esperando:**
+ *
+ * - contrato vivo: los cinco minutos normales. Nadie mira nada;
+ * - el servidor no contestó: al minuto. Una caja que arranca antes que su
+ *   router no puede pasar cinco minutos sin saber si el contrato vive;
+ * - el aviso de suspensión puesto: al minuto también, y por la razón
+ *   contraria — el abonado **sí** está mirando. Acaba de llamar a su
+ *   proveedor y espera que vuelva la televisión.
+ *
+ * **Con la app ya cerrada se sigue preguntando**, y es lo que la reabre sola:
+ * si al cerrarse dejara de preguntar, reactivar exigiría que el abonado
+ * reiniciara la caja.
+ */
+internal fun proximaComprobacionMs(decision: Decision, ahoraMs: Long): Long = when (decision) {
+	Decision.REINTENTAR_PRONTO -> ahoraMs + LiveTuning.VIGILAR_SUSPENSION_REINTENTO_MS
+	Decision.CERRAR -> ahoraMs + LiveTuning.VIGILAR_SUSPENSION_SUSPENDIDO_MS
+	else -> ahoraMs + LiveTuning.VIGILAR_SUSPENSION_CADA_MS
 }

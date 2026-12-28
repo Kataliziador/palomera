@@ -70,6 +70,16 @@ fun PantallaSuspendido(
 	modifier: Modifier = Modifier,
 	titulo: String = stringResource(R.string.livetv_acceso_suspendido_titulo),
 	mensaje: String = stringResource(R.string.livetv_acceso_suspendido_mensaje),
+	// **El pie se parametriza desde el 25-dic, y puede no haberlo.** Decía
+	// siempre «tus películas y series siguen disponibles en Inicio», que era
+	// cierto mientras la suspensión cerraba sólo la sección de canales. Desde
+	// que cierra la app entera (decisión de Edgar del 19-dic) esa frase sería
+	// justo lo contrario de lo que el abonado tiene delante, y una pantalla que
+	// miente es peor que una pantalla escueta.
+	//
+	// El valor de fábrica es el de siempre, así que las dos pantallas que ya
+	// estaban validadas no cambian ni un píxel.
+	pie: String? = "Tus películas y series siguen disponibles en Inicio.",
 ) {
 	Box(
 		modifier = modifier
@@ -98,11 +108,13 @@ fun PantallaSuspendido(
 			// Igual que en las demás pantallas de sección cerrada: el VOD no
 			// depende de esto y decirlo es la diferencia entre «se rompió la
 			// aplicación» y «esta parte no está disponible».
-			Text(
-				text = "Tus películas y series siguen disponibles en Inicio.",
-				color = LiveTvPaleta.tintaSutil,
-				fontSize = 15.sp,
-			)
+			if (pie != null) {
+				Text(
+					text = pie,
+					color = LiveTvPaleta.tintaSutil,
+					fontSize = 15.sp,
+				)
+			}
 		}
 	}
 }

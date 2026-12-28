@@ -726,13 +726,53 @@ object LiveTuning {
 	 * porque **el coste no es la petición, es el corte de más**: una caja que
 	 * pregunta cada minuto multiplica por quince las veces que puede toparse
 	 * con un servidor a medio reiniciar, y un falso corte molesta mucho más que
-	 * enterarse de la suspensión un cuarto de hora tarde. El abonado que acaba
-	 * de pagar tampoco espera volver en segundos.
+	 * enterarse de la suspensión unos minutos tarde.
 	 *
-	 * Y no se sube más porque quince minutos ya es el tiempo que un abonado
-	 * suspendido sigue viendo televisión gratis.
+	 * **Cinco minutos desde el 25-dic, y antes eran quince.** El argumento de
+	 * los quince valía mientras esto sólo cerraba la sección de canales: el
+	 * coste de enterarse tarde era televisión en vivo gratis. Desde que cierra
+	 * la app entera el coste es otro — medido ese día por Panel-Abonados, una
+	 * película de dos horas se terminaba entera — y un cuarto de hora de
+	 * margen pasó a ser demasiado.
+	 *
+	 * Lo que **no** cambia es que esto no decide nada: por muchas veces que se
+	 * pregunte, sólo un 403 cierra. Bajar la cadencia hace que se note antes,
+	 * no que se cierre más fácil.
 	 */
-	const val VIGILAR_SUSPENSION_CADA_MS = 15 * 60 * 1000L
+	const val VIGILAR_SUSPENSION_CADA_MS = 5 * 60 * 1000L
+
+	/**
+	 * Cada cuánto se pregunta **mientras el aviso de suspensión está puesto**.
+	 *
+	 * Un minuto, no cinco, y es lo que paga la cadencia de arriba. Con el aviso
+	 * en pantalla el abonado está mirando: acaba de llamar a su proveedor y
+	 * espera que la televisión vuelva. Hacerle esperar hasta cinco minutos con
+	 * el cartel delante es la peor forma de gastar ese margen.
+	 *
+	 * **No devuelve los 9 s** que se midieron cuando la app se enteraba al
+	 * reabrirse, y conviene no prometerlos: con sondeo, lo que vuelve pronto
+	 * vuelve en hasta un minuto. A cambio, el abonado no tiene que cerrar la
+	 * app ni reiniciar la caja para que le vuelva el servicio.
+	 */
+	const val VIGILAR_SUSPENSION_SUSPENDIDO_MS = 60_000L
+
+	/**
+	 * Cada cuánto **despierta** el bucle que vigila, que no es lo mismo que
+	 * cada cuánto pregunta.
+	 *
+	 * El bucle sólo mira el reloj y vuelve a dormirse; quien decide si toca
+	 * preguntar son las tres cadencias de arriba. Esto es la **resolución** con
+	 * la que se nota que un plazo venció.
+	 *
+	 * **Tiene que ser más fino que el plazo más corto, y hay una prueba que lo
+	 * fija.** Con un latido igual al plazo, un plazo de un minuto tarda hasta
+	 * dos: el bucle despierta justo antes de que venza y ya no vuelve hasta un
+	 * minuto después. Es un error que no se ve leyendo el código, porque los
+	 * dos números viven en archivos distintos.
+	 *
+	 * Quince segundos no cuesta nada: no hay petición, sólo una resta.
+	 */
+	const val VIGILAR_SUSPENSION_LATIDO_MS = 15_000L
 
 	/**
 	 * Lo que se espera antes de volver a preguntar tras un «no contesta».
