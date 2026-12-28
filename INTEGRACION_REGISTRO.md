@@ -351,6 +351,15 @@ a la red**. Consecuencias para quien opera el registro:
   guarda igual y la marca sale en el siguiente arranque. Un registro lento no
   rompe nada; sólo retrasa la marca un encendido.
 
+  **Y contad con que ese encendido perdido es el caso normal, no el raro.**
+  Medido el 28-dic en una caja de verdad contra el registro de producción, la
+  respuesta llegó a los **3,1 s** desde que arranca la app —tres arranques en
+  frío, una sola caja—, muy por encima del plazo. El registro no es el lento:
+  contestó en 1,05 s medido por separado. Lo que no cabe es todo junto dentro
+  del arranque. Así que **en la primera instalación se verá Palomera**, y
+  vuestra marca a partir del segundo arranque. Si eso os importa, lo que lo
+  arregla no es contestar más rápido.
+
 ---
 
 ## 6. Lo que la APK no va a hacer

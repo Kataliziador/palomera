@@ -37,6 +37,8 @@ import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.livetv.LiveTuning
 import org.jellyfin.livetv.config.Apertura
 import org.jellyfin.livetv.config.EfectoDeApertura
+import org.jellyfin.livetv.config.LoQueSePinta
+import org.jellyfin.livetv.config.loQueSePinta
 import org.jellyfin.livetv.config.tramo
 import java.io.File
 import kotlin.math.abs
@@ -86,20 +88,15 @@ fun PantallaDeApertura(
 		val simbolo = recordarMapa(simboloDelIsp) ?: logo
 		val nombre = recordarMapa(nombreDelIsp)
 
-		// Sin ISP reconocido —o con un PNG que no se pudo decodificar— esto es
-		// exactamente la apertura de siempre. **Un logo que falla no traba el
-		// arranque**: deja de verse, y ya.
-		if (plan == Apertura.SOLO_PALOMERA || (plan == Apertura.MARCA_DEL_ISP && logo == null)) {
+		// **La firma sola no sale nunca.** Mientras se resuelve quién es el
+		// ISP —y también si su PNG no se pudo decodificar— se pinta la
+		// apertura de Palomera de siempre. La regla y su porqué están en
+		// [loQueSePinta]: el estado «resolviendo» existía para evitar un
+		// parpadeo Palomera → ISP, y el remedio salió peor que la enfermedad.
+		// Un parpadeo dura un cuadro; lo que Edgar vio el 28-dic en la caja
+		// fueron casi tres segundos de fondo oscuro con una línea gris.
+		if (loQueSePinta(plan, hayLogo = logo != null) == LoQueSePinta.PALOMERA) {
 			LogoDePalomera()
-			return@Box
-		}
-
-		// Mientras se resuelve la marca, sólo la firma sobre el fondo. Enseñar
-		// aquí el logo de Palomera para cambiarlo medio segundo después sería
-		// un parpadeo, y un parpadeo en la primera pantalla parece una app que
-		// falla.
-		if (plan == Apertura.RESOLVIENDO) {
-			Firma(alpha = 0.6f)
 			return@Box
 		}
 

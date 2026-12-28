@@ -46,11 +46,13 @@ import org.jellyfin.androidtv.ui.startup.fragment.SplashFragment
 import org.jellyfin.livetv.LiveTuning
 import org.jellyfin.livetv.config.ACENTO_NEUTRO
 import org.jellyfin.livetv.config.Brand
+import org.jellyfin.androidtv.ui.apertura.AperturaEnSegundoPlano
 import org.jellyfin.livetv.config.CacheDeApertura
 import org.jellyfin.livetv.config.EfectoDeApertura
 import org.jellyfin.livetv.config.RegistryRepository
 import org.jellyfin.livetv.config.RespuestaProveedor
 import org.jellyfin.livetv.config.aperturaQueToca
+import org.jellyfin.livetv.config.marcaSiLlegaATiempo
 import org.jellyfin.livetv.diagnostics.DevOptions
 import java.io.File
 import java.net.URI
@@ -305,14 +307,27 @@ class StartupActivity : FragmentActivity() {
 			// Palomera y lo descargado sirve para la próxima. Medido en la
 			// Android TV virtual contra un registro en la LAN: la consulta y la
 			// descarga juntas, 44 ms.
-			val listo = withTimeoutOrNull(LiveTuning.APERTURA_ESPERA_REGISTRO_MS) {
+			// **El trabajo va por su cuenta y el plazo sólo mira si llega.**
+			// Arreglo del 28-dic: antes todo esto iba *dentro* del
+			// `withTimeoutOrNull`, y como la petición es `HttpURLConnection`
+			// bloqueante, el plazo no podía cancelarla. Se esperaba la red
+			// entera —2 940 ms medidos en la caja— y encima se tiraba el
+			// resultado, porque al volver ya había vencido. Y la descarga
+			// moría con el bloque, así que no quedaba nada en disco y el
+			// arranque siguiente repetía lo mismo: la marca no habría salido
+			// nunca. Ver [marcaSiLlegaATiempo].
+			//
+			// El ámbito es el del proceso a propósito: esta actividad se
+			// destruye un par de segundos después de navegar, y con ella se
+			// llevaría la descarga por delante otra vez.
+			val trabajo = AperturaEnSegundoPlano.resuelve {
 				val direccion = DevOptions(this@StartupActivity).registryUrlOverride
 					?: BuildConfig.REGISTRY_URL.takeIf { it.isNotBlank() }
 				val r = registro.proveedor(direccion)
-				val porIp = (r as? RespuestaProveedor.Encontrado)?.proveedor ?: return@withTimeoutOrNull null
-				val marca = porIp.brand ?: return@withTimeoutOrNull null
-				val url = marca.logoAperturaUrl ?: return@withTimeoutOrNull null
-				val clave = runCatching { URI(porIp.serverUrl).host }.getOrNull() ?: return@withTimeoutOrNull null
+				val porIp = (r as? RespuestaProveedor.Encontrado)?.proveedor ?: return@resuelve null
+				val marca = porIp.brand ?: return@resuelve null
+				val url = marca.logoAperturaUrl ?: return@resuelve null
+				val clave = runCatching { URI(porIp.serverUrl).host }.getOrNull() ?: return@resuelve null
 				withContext(Dispatchers.IO) {
 					cache.asegura(clave, url)
 					// El símbolo y el nombre son opcionales y van detrás del
@@ -324,6 +339,7 @@ class StartupActivity : FragmentActivity() {
 				}
 				cache.guardadoDe(clave)?.let { Triple(clave, it, marca) }
 			}
+			val listo = marcaSiLlegaATiempo(LiveTuning.APERTURA_ESPERA_REGISTRO_MS, trabajo)
 
 			if (listo == null) empezarApertura(null, null, null, cache)
 			else empezarApertura(listo.first, listo.second, listo.third, cache)

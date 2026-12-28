@@ -1,5 +1,8 @@
 package org.jellyfin.livetv.config
 
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.withTimeoutOrNull
+
 import org.jellyfin.livetv.LiveTuning
 import org.jellyfin.livetv.diagnostics.LiveLog
 
@@ -183,3 +186,66 @@ fun aperturaTerminada(
 	suspendido: Boolean,
 	topeMs: Long = LiveTuning.APERTURA_MAX_MS,
 ): Boolean = teclaPulsada || suspendido || transcurridoMs >= topeMs
+
+/** Qué se dibuja de verdad, una vez se sabe si hay un logo que dibujar. */
+enum class LoQueSePinta {
+	/** El logo de Palomera, la apertura de siempre. */
+	PALOMERA,
+
+	/** El logo del ISP con su efecto, y la firma debajo. */
+	MARCA_DEL_ISP,
+}
+
+/**
+ * Qué se pinta, y existe porque **la firma sola no puede salir nunca**.
+ *
+ * El 28-dic Edgar abrió la app en la Skyworth y vio durante casi tres segundos
+ * un fondo oscuro con «Con tecnología de Palomera» en gris pequeño, sin logo y
+ * sin animación: la app no identificaba nada y parecía rota. El estado
+ * [Apertura.RESOLVIENDO] se había diseñado para evitar un parpadeo
+ * Palomera → ISP, y el remedio salió peor que la enfermedad — un parpadeo dura
+ * un cuadro y aquello duraba tres segundos.
+ *
+ * La regla, decidida ese día: **sin logo del ISP listo, la apertura de
+ * Palomera de siempre.** La firma acompaña al logo del ISP; nunca va sola.
+ *
+ * `hayLogo` es si hay un mapa de bits **decodificado**, no si el plan lo
+ * prometía: un PNG que no se puede decodificar tiene que caer aquí también, o
+ * el mismo fondo vacío vuelve por otra puerta.
+ */
+fun loQueSePinta(plan: Apertura, hayLogo: Boolean): LoQueSePinta =
+	if (plan == Apertura.MARCA_DEL_ISP && hayLogo) LoQueSePinta.MARCA_DEL_ISP
+	else LoQueSePinta.PALOMERA
+
+/**
+ * Espera a la marca **sin atarla al plazo**, y es el segundo arreglo del
+ * 28-dic.
+ *
+ * ## Qué estaba mal
+ *
+ * La consulta al registro y la descarga del logo iban **dentro** de un
+ * `withTimeoutOrNull(1200)`. Pero la petición es `HttpURLConnection` bloqueante
+ * dentro de `withContext(Dispatchers.IO)` (`RegistryRepository`), y la E/S de
+ * socket bloqueante **no se interrumpe por cancelación de corrutina**: el plazo
+ * sólo surte efecto en el siguiente punto de suspensión, o sea cuando la
+ * llamada ya ha vuelto.
+ *
+ * El resultado era lo peor de las dos cosas, y está medido en la caja el
+ * 28-dic: la apertura se quedó en pantalla **2 940 ms** —de `onActivityResumed`
+ * a «Opening next activity»— y soltó exactamente 8 ms después de que el
+ * registro contestara, no al cumplirse el plazo. Se esperó todo, y además el
+ * resultado se tiró: el `withTimeoutOrNull` devuelve `null` cuando el plazo ya
+ * había vencido. Y como la descarga vivía dentro del bloque cancelado, **no se
+ * guardaba nada**: `files/livetv/` seguía vacío tras varios arranques, así que
+ * la promesa de «lo descargado vale para el arranque siguiente» era falsa y la
+ * marca no habría salido nunca, ni al décimo arranque.
+ *
+ * ## Qué hace ahora
+ *
+ * El trabajo corre por su cuenta y esto sólo **espera un rato a ver si llega**.
+ * Esperar un [Deferred] sí es un punto de suspensión, así que el plazo se
+ * cumple de verdad; y como no se cancela a quien trabaja, la descarga termina
+ * y el arranque siguiente ya la encuentra en disco.
+ */
+suspend fun <T> marcaSiLlegaATiempo(tope: Long, trabajo: Deferred<T>): T? =
+	withTimeoutOrNull(tope) { trabajo.await() }

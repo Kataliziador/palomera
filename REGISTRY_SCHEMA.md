@@ -361,6 +361,21 @@ quien arranca sin red, y eso no es un caso raro.
    TV virtual contra un registro en la LAN, la consulta y la descarga juntas
    tardaron **44 ms**.
 
+   **Corregido el mismo 28-dic, y conviene leerlo antes de contar con esto.**
+   Aquellos 44 ms son de un emulador contra un servidor de la misma LAN. En la
+   caja real, contra el registro de producción, la consulta tardó **3 111,
+   3 150 y 3 062 ms** desde que se crea la actividad (tres arranques en frío,
+   una sola caja, Skyworth). O sea que **en la primera instalación la marca del
+   ISP no va a salir casi nunca**: sale Palomera, y la del ISP aparece en el
+   segundo arranque. Eso no es un fallo del registro —contestó en 1,05 s medido
+   aparte—, es que el plazo compite con todo lo demás del arranque.
+
+   Y la frase «lo descargado vale para el siguiente» **era falsa hasta ese
+   día**: la descarga vivía dentro del plazo, así que al vencer se cancelaba y
+   no quedaba nada en disco. La marca no habría salido nunca, ni al décimo
+   arranque. Ahora la descarga corre por su cuenta y el plazo sólo decide si se
+   usa en **este** arranque.
+
    Consecuencia para quien escribe el autorizador: el `brand` opcional de
    `/v1/proveedor` puede traer `logoAperturaUrl` y `animacion`, con los mismos
    límites y el mismo catálogo de esta sección. **No rompe a nadie**: ese campo
