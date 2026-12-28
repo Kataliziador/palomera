@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.auth.model.AuthenticatingState
 import org.jellyfin.androidtv.auth.model.AutomaticAuthenticateMethod
+import org.jellyfin.androidtv.auth.model.CaducadoQuickConnectState
 import org.jellyfin.androidtv.auth.model.ConnectedQuickConnectState
 import org.jellyfin.androidtv.auth.model.CredentialAuthenticateMethod
 import org.jellyfin.androidtv.auth.model.LoginState
@@ -124,9 +125,19 @@ class UserLoginViewModel(
 					is SondeoDelCodigo.Fallido -> {
 						fallosSeguidos++
 						if (!seguirSondeando(r.err, fallosSeguidos)) {
-							// Sólo ahora se le dice al abonado que no hay
-							// código. Antes se decía al primer tropiezo.
-							_quickConnectState.emit(UnavailableQuickConnectState)
+							// **Caducado, no «no disponible»** (23-dic). Aquí ya
+							// se enseñó un código, así que este servidor **sí**
+							// hace Quick Connect: lo que se acabó es el secreto.
+							//
+							// Decirlo mal apagaba «Activar con código» y mandaba
+							// al formulario de contraseña, o sea que la app
+							// apagaba el único botón que pediría otro código, y
+							// la pantalla sólo se destrababa reiniciando. Lo vio
+							// Panel-Abonados y se reprodujo en el virtual.
+							//
+							// `Unavailable` se queda para lo que de verdad lo
+							// es: que `initiateQuickConnect` no dé un código.
+							_quickConnectState.emit(CaducadoQuickConnectState)
 							break
 						}
 						Timber.w(

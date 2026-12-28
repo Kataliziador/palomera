@@ -33,6 +33,7 @@ import org.jellyfin.androidtv.util.apiclient.JellyfinImageSource
 import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.apiclient.primaryImage
 import org.jellyfin.androidtv.util.sdk.forUser
+import org.jellyfin.androidtv.auth.model.sesionQuedoPuesta
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
@@ -77,7 +78,8 @@ class AuthenticationRepositoryImpl(
 		return when (method) {
 			is AutomaticAuthenticateMethod -> authenticateAutomatic(server, method.user)
 			is CredentialAuthenticateMethod -> authenticateCredential(server, method.username, method.password)
-			is QuickConnectAuthenticateMethod -> authenticateQuickConnect(server, method.secret, method.dispositivo)
+			is QuickConnectAuthenticateMethod ->
+				authenticateQuickConnect(server, method.secret, method.dispositivo, method.esPerfil)
 		}
 	}
 
@@ -117,7 +119,12 @@ class AuthenticationRepositoryImpl(
 		emitAll(authenticateAuthenticationResult(server, result, dispositivo.id))
 	}.flowOn(Dispatchers.IO)
 
-	private fun authenticateQuickConnect(server: Server, secret: String, idDeInicio: String?) = flow {
+	private fun authenticateQuickConnect(
+		server: Server,
+		secret: String,
+		idDeInicio: String?,
+		esPerfil: Boolean,
+	) = flow {
 		val dispositivo = dispositivoDeQuickConnect(defaultDeviceInfo, idDeInicio)
 		val api = jellyfin.createApi(server.address, deviceInfo = dispositivo)
 		val result = try {
@@ -134,14 +141,19 @@ class AuthenticationRepositoryImpl(
 			return@flow
 		}
 
-		emitAll(authenticateAuthenticationResult(server, result, dispositivo.id))
+		emitAll(authenticateAuthenticationResult(server, result, dispositivo.id, esPerfil))
 	}.flowOn(Dispatchers.IO)
 
 	/**
 	 * @param dispositivo el `DeviceId` con el que se sacó el token: se guarda con
 	 *   la cuenta para que la sesión hable con ese mismo ([dispositivoDeSesion]).
 	 */
-	private fun authenticateAuthenticationResult(server: Server, result: AuthenticationResult, dispositivo: String) = flow {
+	private fun authenticateAuthenticationResult(
+		server: Server,
+		result: AuthenticationResult,
+		dispositivo: String,
+		esPerfil: Boolean = false,
+	) = flow {
 		val accessToken = result.accessToken ?: return@flow emit(RequireSignInState)
 		val userInfo = result.user ?: return@flow emit(RequireSignInState)
 		val user = PrivateUser(
@@ -153,9 +165,9 @@ class AuthenticationRepositoryImpl(
 			lastUsed = Instant.now().toEpochMilli(),
 		)
 
-		authenticateFinish(server, userInfo, accessToken, dispositivo)
+		authenticateFinish(server, userInfo, accessToken, dispositivo, esPerfil)
 		val outcome = setActiveSession(user, server)
-		if (outcome == SessionOutcome.Ok) {
+		if (sesionQuedoPuesta(outcome)) {
 			emit(AuthenticatedState)
 		} else {
 			Timber.w("Failed to set active session after authenticating")
@@ -167,7 +179,7 @@ class AuthenticationRepositoryImpl(
 		emit(AuthenticatingState)
 
 		val outcome = setActiveSession(user, server)
-		if (outcome != SessionOutcome.Ok) {
+		if (!sesionQuedoPuesta(outcome)) {
 			emit(loginStateFor(outcome, server))
 		} else try {
 			// Update user info
@@ -188,7 +200,13 @@ class AuthenticationRepositoryImpl(
 	 * @param dispositivo el `DeviceId` del token, cuando se acaba de sacar uno.
 	 *   `null` al reutilizar un token guardado: se queda el que ya tenía.
 	 */
-	private suspend fun authenticateFinish(server: Server, userInfo: UserDto, accessToken: String, dispositivo: String? = null) {
+	private suspend fun authenticateFinish(
+		server: Server,
+		userInfo: UserDto,
+		accessToken: String,
+		dispositivo: String? = null,
+		esPerfil: Boolean = false,
+	) {
 		val currentUser = authenticationStore.getUser(server.id, userInfo.id)
 
 		val updatedUser = currentUser?.copy(
@@ -197,11 +215,16 @@ class AuthenticationRepositoryImpl(
 			imageTag = userInfo.primaryImage?.tag,
 			accessToken = accessToken,
 			deviceId = dispositivo ?: currentUser.deviceId,
+			// **Una vez perfil, siempre perfil.** Si esta cuenta ya estaba
+			// marcada, una autenticación posterior no la devuelve a la lista
+			// visible: el nombre interno seguiría siendo el mismo.
+			esPerfil = currentUser.esPerfil || esPerfil,
 		) ?: AuthenticationStoreUser(
 			name = userInfo.name!!,
 			imageTag = userInfo.primaryImage?.tag,
 			accessToken = accessToken,
 			deviceId = dispositivo,
+			esPerfil = esPerfil,
 		)
 		authenticationStore.putUser(server.id, userInfo.id, updatedUser)
 	}

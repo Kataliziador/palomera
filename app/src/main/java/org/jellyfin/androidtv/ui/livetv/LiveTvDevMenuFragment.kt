@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
@@ -16,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -25,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.app.Fragment
 import androidx.fragment.compose.content
+import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
@@ -36,6 +39,17 @@ import org.jellyfin.livetv.config.RegistryRepository
 import org.jellyfin.livetv.diagnostics.DevOptions
 import org.jellyfin.livetv.diagnostics.Diagnostico
 import org.jellyfin.livetv.diagnostics.LiveLog
+import org.jellyfin.livetv.perfiles.AccesoAPerfiles
+import org.jellyfin.livetv.perfiles.ListaDePerfiles
+import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.ui.perfiles.EntradaAPerfil
+import org.jellyfin.androidtv.ui.perfiles.PantallaDePerfiles
+import org.jellyfin.livetv.perfiles.CambioDePerfil
+import org.jellyfin.livetv.perfiles.PerfilDeLaCaja
+import org.jellyfin.livetv.perfiles.RespuestaDelPanel
+import org.koin.compose.koinInject
+import org.jellyfin.androidtv.ui.perfiles.PeticionDePin
+import org.jellyfin.androidtv.ui.perfiles.TecladoDePin
 
 /**
  * Menú de degradación y diagnóstico (LIVETV_ENGINE.md §7).
@@ -78,6 +92,49 @@ private fun DevMenu() {
 	// no en estado de Compose.
 	var tick by remember { mutableIntStateOf(0) }
 	var verDecoders by remember { mutableStateOf(false) }
+	// La lista que devolvió el panel, o null mientras nadie la haya pedido. El
+	// resumen guarda **qué pasó** cuando no vino, que es lo que hay que poder
+	// leer sin abrir el log: «suspendido (403)» y «no_se_supo (sin respuesta)»
+	// mandan a sitios muy distintos.
+	var perfiles by remember { mutableStateOf<ListaDePerfiles?>(null) }
+	var resumenPerfiles by remember { mutableStateOf("sin pedir") }
+	// Qué PIN se está pidiendo, si es que se está pidiendo alguno. Null = no hay
+	// teclado en pantalla.
+	var pidiendoPin by remember { mutableStateOf<PeticionDePin?>(null) }
+	var errorDePin by remember { mutableStateOf<String?>(null) }
+	var pinBloqueado by remember { mutableStateOf(false) }
+	var esperandoAlPanel by remember { mutableStateOf(false) }
+	var resumenAdultos by remember { mutableStateOf("sin probar") }
+	val alcance = rememberCoroutineScope()
+
+	// **Las piezas del cambio de sesión.** Viven en Koin porque son las mismas
+	// que usa la pantalla de acceso: no hay una segunda forma de autenticarse.
+	val entrada = EntradaAPerfil(
+		jellyfin = koinInject(),
+		servidores = koinInject(),
+		sesiones = koinInject(),
+		autenticacion = koinInject(),
+		liberador = koinInject(),
+		catalogo = LiveTvCatalog.of(context),
+		perfilDeLaCaja = PerfilDeLaCaja(context),
+	)
+
+	// Devuelve lo que el teclado del PIN espera, para que el camino con PIN y el
+	// camino sin PIN sean el mismo.
+	suspend fun cambiarDePerfil(perfilId: String, pin: String?): RespuestaDelPanel {
+		val cambio = entrada.entrar(perfilId, pin)
+		return RespuestaDelPanel(
+			acceso = when (cambio.paso) {
+				CambioDePerfil.Paso.HECHO -> AccesoAPerfiles.OK
+				else -> when (cambio.fallo) {
+					CambioDePerfil.Fallo.PIN_INCORRECTO -> AccesoAPerfiles.PIN_INCORRECTO
+					CambioDePerfil.Fallo.PIN_BLOQUEADO -> AccesoAPerfiles.PIN_BLOQUEADO
+					else -> AccesoAPerfiles.NO_SE_SUPO
+				}
+			},
+			codigo = null,
+		)
+	}
 	fun change(block: () -> Unit) { block(); tick++ }
 
 	val videoDecoders = remember(tick) {
@@ -85,6 +142,106 @@ private fun DevMenu() {
 			.filter { it.mime.startsWith("video/") }
 			.distinctBy { it.name }
 			.sortedWith(compareByDescending<org.jellyfin.livetv.capabilities.DecoderInfo> { it.hardware }.thenBy { it.name })
+	}
+
+	// La pantalla se enseña **encima** del menú en vez de navegar a otro
+	// destino: así no se toca `Destinations.kt` ni la navegación compartida
+	// para algo que hoy sólo mira quien abre el menú de desarrollador. ATRÁS la
+	// cierra y devuelve el menú donde estaba.
+	// El teclado va **antes** que la pantalla de perfiles en este `when`
+	// implícito: si está pidiendo un PIN, es lo único que hay que ver. ATRÁS lo
+	// cierra y devuelve a donde estaba, sin mandar nada al panel.
+	pidiendoPin?.let { peticion ->
+		BackHandler {
+			pidiendoPin = null
+			errorDePin = null
+			pinBloqueado = false
+		}
+		TecladoDePin(
+			titulo = peticion.titulo,
+			mensajeDeError = errorDePin,
+			bloqueado = pinBloqueado,
+			esperando = esperandoAlPanel,
+			onAceptar = { marcado ->
+				esperandoAlPanel = true
+				alcance.launch {
+					val r = peticion.enviar(marcado)
+					esperandoAlPanel = false
+					// **La decisión no se toma aquí.** Qué significa cada código
+					// y si se deja teclear otra vez lo dice `AccesoAPerfiles`,
+					// que tiene pruebas; esta pantalla sólo elige el texto.
+					when (r.acceso) {
+						AccesoAPerfiles.OK -> {
+							pidiendoPin = null
+							errorDePin = null
+							Toast.makeText(context, peticion.exito, Toast.LENGTH_LONG).show()
+						}
+						AccesoAPerfiles.PIN_INCORRECTO -> {
+							// Con intentos si el panel los dijo, y sin ellos si
+							// no: inventar el número es peor que no darlo (§6).
+							errorDePin = when (val quedan = r.intentosRestantes) {
+								null -> context.getString(R.string.livetv_pin_incorrecto)
+								1 -> context.getString(R.string.livetv_pin_incorrecto_intentos, 1)
+								else -> context.getString(R.string.livetv_pin_incorrecto_intentos_pl, quedan)
+							}
+						}
+						AccesoAPerfiles.PIN_BLOQUEADO -> {
+							pinBloqueado = true
+							errorDePin = r.reintentarEnS?.let { s ->
+								// **Minutos escritos, nunca un reloj tipo 15:00**
+								// (decisión de Edgar, 22-dic): un reloj en una
+								// pantalla que no tiene reloj obliga a restar.
+								//
+								// Hacia arriba: decir «0 minutos» a quien tiene
+								// que esperar cuarenta segundos es mentir.
+								val minutos = ((s + 59) / 60).coerceAtLeast(1)
+								if (minutos == 1) context.getString(R.string.livetv_pin_bloqueado, 1)
+								else context.getString(R.string.livetv_pin_bloqueado_pl, minutos)
+							} ?: context.getString(R.string.livetv_pin_bloqueado_sin_tiempo)
+						}
+						else -> {
+							errorDePin = "${r.acceso.name.lowercase()} (${r.codigo ?: "sin respuesta"})"
+						}
+					}
+				}
+			},
+		)
+		return@DevMenu
+	}
+
+	perfiles?.let { lista ->
+		BackHandler { perfiles = null }
+		PantallaDePerfiles(
+			lista = lista,
+			onElegir = { elegido ->
+				LiveLog.info("perfiles.elegido", "id" to elegido.id, "infantil" to elegido.infantil)
+				if (elegido.tienePin) {
+					// **El PIN se valida de verdad contra el panel**, porque §4
+					// lo comprueba en su paso 3, antes de usar el `secret` del
+					// paso 5. Lo que todavía no ocurre es recoger el token nuevo
+					// y cerrar la sesión anterior: eso es el camino compartido
+					// con el VOD y va aparte, con su propia validación.
+					errorDePin = null
+					pinBloqueado = false
+					pidiendoPin = PeticionDePin(
+						titulo = context.getString(R.string.livetv_pin_titulo_perfil, elegido.nombre),
+						exito = elegido.nombre,
+						// **El PIN y el cambio de sesión son la misma llamada**, no
+						// dos: §4 valida el PIN en el paso 3 del mismo `entrar`
+						// que autoriza el código del paso 5. Hacerlo en dos
+						// viajes gastaría dos intentos del abonado por cada uno
+						// que teclea.
+						enviar = { pin -> cambiarDePerfil(elegido.id, pin) },
+					)
+				} else {
+					// **Sin PIN se entra directamente, y «entrar» ya es entrar de
+					// verdad desde el 22-dic**: hasta ese día aquí sólo salía un
+					// aviso con el nombre, y la sesión de Jellyfin no se movía.
+					alcance.launch { cambiarDePerfil(elegido.id, pin = null) }
+				}
+			},
+		)
+		return@DevMenu
 	}
 
 	LazyColumn(
@@ -102,6 +259,65 @@ private fun DevMenu() {
 			)
 		}
 		item { Info("degradación activa: ${dev.describe()}", warn = dev.isDegraded) }
+
+		item { Header("Perfiles") }
+		item {
+			// **Es lo único que hoy pide la lista de perfiles al panel.** La
+			// pantalla no está enganchada a la entrada de la app: mientras no se
+			// valide en pantalla, una caja de abonado se comporta igual que
+			// antes (CLAUDE.md §3 y §4.7). Desde aquí se ve de verdad, con el
+			// token real y contra el panel del site, que es lo que hace falta
+			// para juzgarla — una pantalla con datos inventados no dice si los
+			// nombres caben ni si el foco se sigue a tres metros.
+			Row(label = "Ver «¿Quién está viendo?»", value = resumenPerfiles) {
+				alcance.launch {
+					val r = LiveTvCatalog.of(context).cargarPerfiles()
+					val recibida = r.lista
+					perfiles = recibida
+					resumenPerfiles = if (recibida != null) {
+						"${recibida.perfiles.size} perfiles"
+					} else {
+						"${r.acceso.name.lowercase()} (${r.codigo ?: "sin respuesta"})"
+					}
+					if (recibida == null) {
+						Toast.makeText(context, resumenPerfiles, Toast.LENGTH_LONG).show()
+					}
+				}
+			}
+		}
+
+		item {
+			// **Esto sí se prueba de punta a punta sin tocar la puerta del VOD**:
+			// `/v1/perfiles/adultos/desbloquear` sólo lleva el PIN, sin Quick
+			// Connect y sin cambiar de sesión (§7). Es el camino por el que se
+			// puede ver en una tele qué contesta el panel a un PIN equivocado.
+			Row(label = "Desbloquear adultos (pide PIN)", value = resumenAdultos) {
+				errorDePin = null
+				pinBloqueado = false
+				pidiendoPin = PeticionDePin(
+					titulo = context.getString(R.string.livetv_pin_titulo_adultos),
+					exito = context.getString(R.string.livetv_adultos_desbloqueado),
+					enviar = { pin -> LiveTvCatalog.of(context).desbloquearAdultos(pin) },
+				)
+			}
+		}
+		item {
+			Row(label = "Bloquear adultos", value = "") {
+				alcance.launch {
+					val r = LiveTvCatalog.of(context).bloquearAdultos()
+					resumenAdultos = "${r.acceso.name.lowercase()} (${r.codigo ?: "sin respuesta"})"
+					Toast.makeText(
+						context,
+						if (r.acceso == AccesoAPerfiles.OK) {
+							context.getString(R.string.livetv_adultos_bloqueado)
+						} else {
+							resumenAdultos
+						},
+						Toast.LENGTH_LONG,
+					).show()
+				}
+			}
+		}
 
 		item { Header("Diagnóstico") }
 		item {

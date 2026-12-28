@@ -1,7 +1,9 @@
 package org.jellyfin.androidtv.auth.repository
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.jellyfin.androidtv.auth.model.LiberarTele
 import org.jellyfin.androidtv.auth.model.SalidaDeCuenta
@@ -71,7 +73,14 @@ class LiberadorDeTele(
 		)
 
 		try {
-			withTimeout(ESPERA_MS) { api.sessionApi.reportSessionEnded() }
+			// **Fuera del hilo principal**, como la llamada al panel. Las dos
+			// salidas que liberan —cerrar sesión y borrar un servidor— se
+			// pulsan desde una pantalla, así que sin esto Android puede tirar
+			// `NetworkOnMainThreadException` y la tele se queda ocupada. Es el
+			// mismo agujero que el 26-dic dejó a un PIN correcto pareciendo
+			// equivocado, un paso más allá; aquí **no se ha visto ocurrir**,
+			// se arregla por ser la misma forma.
+			withTimeout(ESPERA_MS) { withContext(Dispatchers.IO) { api.sessionApi.reportSessionEnded() } }
 			Timber.i(
 				"tele.liberada salida=%s servidor=%s usuario=%s",
 				salida, direccion, usuario,

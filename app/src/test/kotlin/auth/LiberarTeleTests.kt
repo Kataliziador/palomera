@@ -68,4 +68,22 @@ class LiberarTeleTests : FunSpec({
 		(porFaltaDeToken as LiberarTele.NoLibera).motivo shouldBe "sin token que liberar"
 		(porPerfil.motivo == porFaltaDeToken.motivo) shouldBe false
 	}
+
+	test("entrar a otro perfil sí libera: la caja deja de ser de ese perfil") {
+		decidirLiberarTele(SalidaDeCuenta.CAMBIO_DE_PERFIL, tieneToken = true) shouldBe
+			LiberarTele.Libera
+	}
+
+	// Es justo lo contrario de CAMBIAR_DE_USUARIO, y por eso son dos valores y
+	// no uno con un booleano: ahí la caja conserva el perfil y aquí lo abandona.
+	test("cambiar de usuario y cambiar de perfil deciden al revés") {
+		val deUsuario = decidirLiberarTele(SalidaDeCuenta.CAMBIAR_DE_USUARIO, tieneToken = true)
+		val dePerfil = decidirLiberarTele(SalidaDeCuenta.CAMBIO_DE_PERFIL, tieneToken = true)
+		(deUsuario == dePerfil) shouldBe false
+	}
+
+	test("sin token tampoco se libera al cambiar de perfil") {
+		(decidirLiberarTele(SalidaDeCuenta.CAMBIO_DE_PERFIL, tieneToken = false)
+			is LiberarTele.NoLibera) shouldBe true
+	}
 })

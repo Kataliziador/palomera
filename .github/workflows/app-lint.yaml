@@ -35,3 +35,29 @@ jobs:
         if: ${{ always() }}
         with:
           sarif_file: .
+
+  comprobaciones:
+    # Las comprobaciones propias del fork, las de `CLAUDE.md` §4.7 y §9: que
+    # nada se toque fuera del territorio permitido, que el camino del VOD siga
+    # intacto, que ningún idioma llame Jellyfin a la app y que no se cuele la
+    # dirección de un servidor en un repositorio público.
+    #
+    # **Por qué hacen falta aquí**, medido el 26-dic: no las corría nadie más.
+    # El gancho de pre-commit sólo corre `--rapido` en la máquina de quien
+    # comprometa —así que no protege de un `--no-verify` ni de un clon ajeno— y
+    # ningún flujo mencionaba `comprobar.py`. Las dos que el CI sí duplica, las
+    # pruebas de `:livetv:` y detekt, son justo las que `--rapido` se salta, así
+    # que esto no repite trabajo: lo completa.
+    name: Comprobaciones del fork
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          # Historia entera **y etiquetas**: las comprobaciones a) y b) comparan
+          # contra la etiqueta `upstream-base`, y con un clon superficial no
+          # existe ni el commit ni la etiqueta.
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Run comprobar.py
+        run: python3 -I herramientas/comprobar.py --rapido

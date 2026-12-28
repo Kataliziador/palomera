@@ -48,4 +48,19 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp" />
+
+    <!--
+        Sólo se ve cuando el código venció. Está aquí, y no en la fila de abajo,
+        porque ahí no hay un botón para pedir código mientras ya se está en esta
+        pantalla: el abonado tendría que ir al formulario de contraseña y volver.
+        Con esto es una sola pulsación, que es lo que hace falta cuando alguien
+        está esperando al teléfono.
+    -->
+    <Button
+        android:id="@+id/pedir_otro_codigo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="@string/livetv_acceso_pedir_otro_codigo"
+        android:visibility="gone" />
 </LinearLayout>
