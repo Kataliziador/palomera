@@ -226,14 +226,21 @@ class StartupActivity : FragmentActivity() {
 	/**
 	 * Cualquier tecla salta la apertura.
 	 *
-	 * Va en `dispatchKeyEvent` y no en un `onKeyDown` de la pantalla porque la
-	 * apertura se pinta en un fragmento de Compose sin foco: con el mando en la
-	 * mano, las teclas no llegan a nadie más. No consume el evento — saltar la
-	 * marca no puede comerse la pulsación que el abonado quería dar.
+	 * Va aquí y no en un `onKeyDown` de la pantalla porque la apertura se pinta
+	 * en un fragmento de Compose sin foco: con el mando en la mano, las teclas
+	 * no llegan a nadie más.
+	 *
+	 * **Y va en `onUserInteraction` y no en `dispatchKeyEvent`**, que fue lo
+	 * primero que se escribió: `ComponentActivity.dispatchKeyEvent` está
+	 * anotado `@RestrictTo` en androidx.core, así que sobrescribirlo deja tres
+	 * errores de Android Lint —vistos en el CI, no leídos—. `Activity` llama a
+	 * esto al principio de `dispatchKeyEvent`, antes de repartir nada, así que
+	 * se entera de lo mismo; y como no devuelve nada, **no puede comerse la
+	 * pulsación** que el abonado quería dar, que era la otra condición.
 	 */
-	override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-		if (event.action == android.view.KeyEvent.ACTION_DOWN) ProgresoDeApertura.saltar()
-		return super.dispatchKeyEvent(event)
+	override fun onUserInteraction() {
+		super.onUserInteraction()
+		ProgresoDeApertura.saltar()
 	}
 
 	/**
