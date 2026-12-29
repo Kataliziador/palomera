@@ -48,6 +48,7 @@ import org.jellyfin.livetv.config.ACENTO_NEUTRO
 import org.jellyfin.livetv.config.Brand
 import org.jellyfin.androidtv.ui.apertura.AperturaEnSegundoPlano
 import org.jellyfin.livetv.config.CacheDeApertura
+import org.jellyfin.livetv.config.MarcaEnDisco
 import org.jellyfin.livetv.config.EfectoDeApertura
 import org.jellyfin.livetv.config.RegistryRepository
 import org.jellyfin.livetv.config.RespuestaProveedor
@@ -293,7 +294,12 @@ class StartupActivity : FragmentActivity() {
 			val host = withContext(Dispatchers.IO) {
 				startupViewModel.getLastServer()?.address?.let { runCatching { URI(it).host }.getOrNull() }
 			}
-			val marcaGuardada = host?.let { withContext(Dispatchers.IO) { registro.guardada(it) }?.brand }
+			// **La autorización guardada no sabe de marca**: medido el 29-dic,
+			// `registro-<host>.json` sólo lleva `authorized`, `site` y `until`,
+			// porque la marca que resolvió la consulta por IP nunca pasó por
+			// ahí. Leerla de ahí era leer siempre `null`, y de ahí el logo sin
+			// animación. Lo que manda es la ficha que se guardó con el PNG.
+			val enDisco = host?.let { withContext(Dispatchers.IO) { cache.marcaDe(it) } }
 			// Se busca **por host y no por URL**: la marca que resolvió el
 			// selector por IP no quedó guardada en ninguna caché, así que la
 			// URL puede no saberse aunque el PNG esté en el disco.
@@ -303,7 +309,7 @@ class StartupActivity : FragmentActivity() {
 			// que la apertura funcione en un arranque sin internet — y eso no
 			// es un caso raro: es el de una caja encendida antes que su router.
 			if (yaEnLaCaja != null) {
-				empezarApertura(host, yaEnLaCaja, marcaGuardada, cache)
+				empezarApertura(host, yaEnLaCaja, enDisco, cache)
 				return@runCatching
 			}
 
@@ -343,8 +349,12 @@ class StartupActivity : FragmentActivity() {
 					// y muchísimo mejor que no verse.
 					cache.asegura(clave, marca.simboloAperturaUrl, CacheDeApertura.Pieza.SIMBOLO)
 					cache.asegura(clave, marca.nombreAperturaUrl, CacheDeApertura.Pieza.NOMBRE)
+					// **Y cómo animarlo, que es la otra mitad.** Sin esta línea
+					// el arranque siguiente —que es el que de verdad usa lo
+					// guardado— dibuja el logo plano. Ver [MarcaEnDisco].
+					cache.guardaLaMarca(clave, MarcaEnDisco(marca.animacion, marca.accent))
 				}
-				cache.guardadoDe(clave)?.let { Triple(clave, it, marca) }
+				cache.guardadoDe(clave)?.let { Triple(clave, it, MarcaEnDisco(marca.animacion, marca.accent)) }
 			}
 			val listo = marcaSiLlegaATiempo(LiveTuning.APERTURA_ESPERA_REGISTRO_MS, trabajo)
 
@@ -359,7 +369,7 @@ class StartupActivity : FragmentActivity() {
 	private suspend fun empezarApertura(
 		host: String?,
 		logo: File?,
-		marca: Brand?,
+		marca: MarcaEnDisco?,
 		cache: CacheDeApertura,
 	) {
 		val simbolo = host?.let { withContext(Dispatchers.IO) { cache.guardadoDe(it, CacheDeApertura.Pieza.SIMBOLO) } }
@@ -367,10 +377,10 @@ class StartupActivity : FragmentActivity() {
 		ProgresoDeApertura.empieza(
 			plan = aperturaQueToca(hayLogoDelIsp = logo != null, suspendido = false),
 			logo = logo,
-			efecto = marca?.animacion ?: EfectoDeApertura.NINGUNA,
+			efecto = marca?.efecto ?: EfectoDeApertura.NINGUNA,
 			simbolo = simbolo,
 			nombre = nombre,
-			acento = marca?.accent ?: ACENTO_NEUTRO,
+			acento = marca?.acento ?: ACENTO_NEUTRO,
 		)
 	}
 

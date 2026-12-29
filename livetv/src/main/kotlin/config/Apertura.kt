@@ -279,3 +279,43 @@ fun loQueSePinta(plan: Apertura, hayLogo: Boolean, hayMarcaGuardada: Boolean): L
  */
 suspend fun <T> marcaSiLlegaATiempo(tope: Long, trabajo: Deferred<T>): T? =
 	withTimeoutOrNull(tope) { trabajo.await() }
+
+/**
+ * Lo que hay que recordar de la marca, aparte del PNG.
+ *
+ * **Guardar el logo y no guardar cómo animarlo era guardar la mitad.** El
+ * 29-dic Edgar vio la marca de su ISP salir plana en la caja: la apertura
+ * dibujaba el logo sin entrada, sin brillo y sin acento. La causa, leída en el
+ * código y no deducida, es que el camino de disco sacaba la marca de la
+ * autorización guardada del registro —`registro-<host>.json`, que medido ese
+ * día sólo lleva `authorized`, `site` y `until`—, nunca de lo que resolvió la
+ * consulta por IP. Sin marca, el efecto caía a [EfectoDeApertura.NINGUNA].
+ *
+ * Y el arranque de disco **es el que importa**: la consulta por IP casi nunca
+ * llega a tiempo (3,1 s medidos en la caja contra un plazo de 1,2 s), así que
+ * lo que el abonado ve a partir del segundo encendido sale siempre de aquí.
+ */
+data class MarcaEnDisco(val efecto: EfectoDeApertura, val acento: Int?) {
+	fun aTexto() = "efecto=${efecto.name.lowercase()}\nacento=${acento ?: ""}"
+}
+
+/**
+ * Lee lo guardado, y **nada de lo que traiga puede tirar la apertura**.
+ *
+ * Un archivo ausente, truncado o de una versión que no entendemos vale lo
+ * mismo que no tenerlo: se sigue con el logo y sin efecto, que es lo que ya
+ * pasaba. Un efecto desconocido cae en `aparecer` por la misma razón que en
+ * [efectoDeApertura]: vino de un registro más nuevo que pidió una entrada
+ * animada.
+ */
+fun marcaEnDiscoDe(texto: String?): MarcaEnDisco? {
+	val lineas = texto?.lineSequence()
+		?.mapNotNull { l -> l.split('=', limit = 2).takeIf { it.size == 2 } }
+		?.associate { it[0].trim() to it[1].trim() }
+		.orEmpty()
+	val crudo = lineas["efecto"]?.takeIf { it.isNotEmpty() } ?: return null
+	return MarcaEnDisco(
+		efecto = efectoDeApertura(crudo),
+		acento = lineas["acento"]?.takeIf { it.isNotEmpty() }?.toIntOrNull(),
+	)
+}

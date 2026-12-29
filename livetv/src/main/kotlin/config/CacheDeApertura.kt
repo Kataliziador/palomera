@@ -94,6 +94,29 @@ class CacheDeApertura(private val contexto: Context) {
 	 * de site espera unos cuadros con el fondo y acaba en Palomera, que es
 	 * exactamente lo que habría visto de todas formas.
 	 */
+	/** Dónde se guarda cómo animar el logo de este site. */
+	private fun fichaDe(host: String) = File(directorio, "marca-${sanear(host)}.txt")
+
+	/**
+	 * Guarda **con el PNG** cómo hay que animarlo.
+	 *
+	 * Sin esto el arranque siguiente dibuja el logo plano, que es lo que pasó
+	 * el 29-dic: ver [MarcaEnDisco]. Un fallo de escritura no se traga —queda
+	 * en el registro— pero tampoco rompe nada: se pierde el efecto, no el logo.
+	 */
+	fun guardaLaMarca(host: String, marca: MarcaEnDisco) {
+		runCatching {
+			directorio.mkdirs()
+			fichaDe(host).writeText(marca.aTexto())
+		}.onFailure {
+			LiveLog.warn("marca.fichaNoSeGuardo", "detalle" to (it.message ?: it::class.simpleName))
+		}
+	}
+
+	/** Lo guardado por [guardaLaMarca], o `null` si esta caja no lo tiene. */
+	fun marcaDe(host: String): MarcaEnDisco? =
+		marcaEnDiscoDe(runCatching { fichaDe(host).takeIf { it.isFile }?.readText() }.getOrNull())
+
 	fun hayAlguno(): Boolean =
 		directorio.listFiles { f -> f.name.startsWith(Pieza.LOGO.prefijo + "-") }?.isNotEmpty() == true
 
