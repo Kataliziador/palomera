@@ -114,17 +114,27 @@ fun PantallaDeApertura(
 		// vector y [EfectoDibujado] trabaja con mapas de bits. Si no se pudiera,
 		// se pinta quieta como hasta hoy — una apertura sin animación es un
 		// detalle, una pantalla en negro no lo es.
-		val palomera = recordarLogoDePalomera()
+		val palomera = recordarVector(R.drawable.app_logo)
 		if (que == LoQueSePinta.PALOMERA && palomera == null) {
 			LogoDePalomera()
 			return@Box
 		}
+		// **Partida en dos, igual que la marca de un ISP que manda las tres
+		// piezas** (decisión de Edgar del 29-dic). Con el logo entero,
+		// `destello` giraba la palabra, y a media vuelta «Palomera» se lee al
+		// revés. Si alguna de las dos no se pudiera rasterizar, `partido` se
+		// apaga solo y vuelve a girar el logo completo.
+		val palomeraSimbolo = recordarVector(R.drawable.app_logo_simbolo)
+		val palomeraNombre = recordarVector(R.drawable.app_logo_nombre)
+		val palomeraPartida = palomeraSimbolo != null && palomeraNombre != null
 
 		val esDelIsp = que == LoQueSePinta.MARCA_DEL_ISP
-		// Sin símbolo aparte, el efecto se aplica al logo entero: es la misma
-		// regla que para un ISP que no manda `simboloAperturaUrl`.
-		val suSimbolo = if (esDelIsp) simbolo else palomera
-		val suNombre = if (esDelIsp) nombre else null
+		val suSimbolo = when {
+			esDelIsp -> simbolo
+			palomeraPartida -> palomeraSimbolo
+			else -> palomera
+		}
+		val suNombre = if (esDelIsp) nombre else palomeraNombre
 		val suLogo = if (esDelIsp) logo else palomera
 		// El acento de un ISP no pinta el halo de **nuestro** logo. Pasa cuando
 		// su PNG no se pudo decodificar: el plan es del ISP y lo que se ve es
@@ -503,21 +513,28 @@ private fun Firma(alpha: Float) {
 }
 
 /**
- * El logo de Palomera como mapa de bits, para que [EfectoDibujado] pueda moverlo.
+ * Un vector de la app como mapa de bits, para que [EfectoDibujado] pueda moverlo.
  *
- * Es un vector —`drawable/app_logo.xml`, 366×72— y se rasteriza una sola vez por
- * pantalla. El ancho fijo es holgado a propósito: el logo ocupa el 35 % de la
- * pantalla, o sea ~670 px en una caja de 1080p, así que a 1098 no se ve el pixel
- * ni en una de 4K escalando.
+ * El motor de efectos trabaja con mapas de bits porque las piezas de un ISP
+ * llegan como PNG; las nuestras son vectores, así que hay que rasterizarlas. Se
+ * hace una vez por pantalla.
+ *
+ * **La proporción sale del propio dibujo**, no de un número escrito aquí: las
+ * tres piezas tienen recuadros distintos y escribir sus altos a mano era pedir
+ * que una saliera aplastada el día que alguien ajuste un recuadro.
+ *
+ * El ancho es holgado a propósito: el logo ocupa el 35 % de la pantalla, o sea
+ * ~670 px en una caja de 1080p, así que a 1098 no se ve el pixel ni en una de 4K
+ * escalando.
  */
 @Composable
-private fun recordarLogoDePalomera(): ImageBitmap? {
+private fun recordarVector(id: Int): ImageBitmap? {
 	val contexto = LocalContext.current
-	return remember(contexto) {
+	return remember(contexto, id) {
 		runCatching {
-			val d = AppCompatResources.getDrawable(contexto, R.drawable.app_logo)
-			d?.toBitmap(width = ANCHO_PALOMERA_PX, height = ANCHO_PALOMERA_PX * 72 / 366)
-				?.asImageBitmap()
+			val d = AppCompatResources.getDrawable(contexto, id) ?: return@runCatching null
+			val alto = ANCHO_PALOMERA_PX * d.intrinsicHeight / d.intrinsicWidth
+			d.toBitmap(width = ANCHO_PALOMERA_PX, height = alto).asImageBitmap()
 		}.getOrNull()
 	}
 }

@@ -403,7 +403,10 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      **los tres sitios donde la app dice su propio nombre al servidor del ISP
      —`di/AppModule.kt`, `telemetry/TelemetryService.kt` y
      `util/profile/deviceProfileReport.kt`— (añadidos el 27-oct)**,
-     los recursos de marca (`app_logo`, `app_icon*`,
+     los recursos de marca (`app_logo` y sus dos piezas
+     `app_logo_simbolo` y `app_logo_nombre` —**añadidas el 29-dic**, porque
+     `destello` gira el símbolo y deja entrar el nombre después, y con el logo
+     de una pieza giraba la palabra entera—, `app_icon*`,
      `app_banner*`, `mipmap/`) y los atributos `icon`, `banner` y `label` del
      `AndroidManifest.xml`.
 

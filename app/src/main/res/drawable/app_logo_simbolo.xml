@@ -1,0 +1,40 @@
+<!--
+  El símbolo de Palomera, solo: el cubo, su doblez y las palomitas.
+
+  **Es `app_logo.xml` partido en dos, y los trazos son los mismos**, con el
+  recuadro ajustado a lo que pintan: x de 8,5 a 61,5 y de 16,5 a 60,5,
+  contando el medio trazo que sobresale por los extremos redondeados. Si se
+  retoca el dibujo, se retoca en los dos sitios — y si algún día estorba,
+  lo que sobra es el entero, no éstos.
+
+  Existe porque la apertura de Palomera se anima con `destello` y ese efecto
+  **gira el símbolo y deja entrar el nombre después**. Con el logo de una
+  pieza giraba la palabra entera, que a media vuelta se lee al revés.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="53dp"
+    android:height="44dp"
+    android:viewportWidth="53"
+    android:viewportHeight="44"
+    android:tint="#F4F5F7">
+
+    <group android:translateX="-8.5" android:translateY="-16.5">
+        <path
+            android:pathData="M14,33 L21,57 L49,57 L56,33"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="7"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M16.5,41 L53.5,41"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="5"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M12,34 A8.5,8.5 0 0 1 27,28 A11,11 0 0 1 44,26 A8.5,8.5 0 0 1 58,34"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="7"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>
