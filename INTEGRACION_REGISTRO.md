@@ -292,7 +292,20 @@ sigue siendo `ninguna`.
 
 **Ojo con una cosa que cambia lo que ve el abonado:** con el ISP reconocido, el
 logo de Palomera **ya no sale primero**. Sale el vuestro, y Palomera queda en
-una firma pequeña debajo. Si no os reconocemos, sale Palomera como siempre.
+una firma pequeña debajo. Si no os reconocemos, sale Palomera —desde el 29-dic
+animada con `destello` y **sin esa firma**, porque bajo nuestro propio logo
+diría dos veces lo mismo—.
+
+**Y desde el 29-dic esto os pide una cosa más, que es la que de verdad puede
+morderos:** si vuestros sites se resuelven **por código** y no por IP, mandad
+el `brand` con los campos de apertura **también en la respuesta al código**.
+Hasta ese día la app sólo guardaba las piezas de apertura de la consulta por
+IP, así que un site con la marca perfectamente configurada tenía a todos sus
+abonados viendo Palomera en cada arranque. La app ya guarda por los dos
+caminos; lo que falta es que la respuesta las traiga.
+
+Si no las trae no se rompe nada: se ve la apertura de Palomera, igual que
+antes.
 | `animacion` | la anima | una que no conoce → **`ninguna`** |
 | `soporte` | teléfono en las pantallas de suspensión y sin conexión | se recorta en silencio si no cabe |
 
