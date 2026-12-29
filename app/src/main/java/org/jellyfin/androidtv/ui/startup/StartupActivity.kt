@@ -305,21 +305,6 @@ class StartupActivity : FragmentActivity() {
 			// URL puede no saberse aunque el PNG esté en el disco.
 			val yaEnLaCaja = host?.let { withContext(Dispatchers.IO) { cache.guardadoDe(it) } }
 
-			// **Lo guardado manda y no espera a la red**, que es lo que hace
-			// que la apertura funcione en un arranque sin internet — y eso no
-			// es un caso raro: es el de una caja encendida antes que su router.
-			if (yaEnLaCaja != null) {
-				empezarApertura(host, yaEnLaCaja, enDisco, cache)
-				return@runCatching
-			}
-
-			// **Primera apertura: se pregunta por IP mientras se ve Palomera.**
-			// Decisión de Edgar del 28-dic, que sustituye a la regla anterior
-			// de «neutra la primera vez». Todo —preguntar y bajar el PNG— cabe
-			// en un solo plazo: si no llega a tiempo, la apertura se queda en
-			// Palomera y lo descargado sirve para la próxima. Medido en la
-			// Android TV virtual contra un registro en la LAN: la consulta y la
-			// descarga juntas, 44 ms.
 			// **El trabajo va por su cuenta y el plazo sólo mira si llega.**
 			// Arreglo del 28-dic: antes todo esto iba *dentro* del
 			// `withTimeoutOrNull`, y como la petición es `HttpURLConnection`
@@ -356,6 +341,23 @@ class StartupActivity : FragmentActivity() {
 				}
 				cache.guardadoDe(clave)?.let { Triple(clave, it, MarcaEnDisco(marca.animacion, marca.accent)) }
 			}
+			// **Lo guardado manda y no espera a la red**, que es lo que hace
+			// que la apertura funcione en un arranque sin internet — y eso no
+			// es un caso raro: es el de una caja encendida antes que su router.
+			//
+			// Pero se pregunta igual, **sin esperar**: es lo que
+			// `REGISTRY_SCHEMA.md` promete —«en segundo plano pregunta al
+			// registro si cambió y se descarga lo nuevo para el siguiente
+			// arranque»— y hasta el 29-dic no lo hacía nadie, porque este
+			// `return` se iba antes. Medido ese día en la caja: tenía los tres
+			// PNG de la vez anterior y **ninguna ficha**, así que el logo salía
+			// quieto y habría salido quieto para siempre. `asegura` no vuelve a
+			// bajar lo que ya está, así que esto cuesta una consulta.
+			if (yaEnLaCaja != null) {
+				empezarApertura(host, yaEnLaCaja, enDisco, cache)
+				return@runCatching
+			}
+
 			val listo = marcaSiLlegaATiempo(LiveTuning.APERTURA_ESPERA_REGISTRO_MS, trabajo)
 
 			if (listo == null) empezarApertura(null, null, null, cache)
