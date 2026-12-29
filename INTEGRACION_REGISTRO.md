@@ -277,6 +277,22 @@ cual**: si mandáis sólo `displayName`, `accent` y `logoUrl`, nada cambia.
 | `fondo` | pinta la sección con ese fondo | uno que no conoce → **el neutro**, y lo registra |
 | `accent2` | detalles pequeños | no llega a 3:1 → **se descarta solo**, el resto de la marca se queda |
 | `logoAperturaUrl` | la apertura al arrancar | pasa de 1280×720 o 512 KB → **se descarta**, la apertura cae al nombre |
+| `simboloAperturaUrl` | el símbolo solo, para los efectos que lo mueven aparte | **opcional**: sin él el efecto se aplica al logo entero |
+| `nombreAperturaUrl` | el nombre solo, para lo mismo | **opcional**, igual |
+
+**Trece efectos desde el 28-dic**, no cinco: a `ninguna`, `aparecer`,
+`acercar`, `deslizar` y `pulso` se añaden `destello`, `rebote`, `cortina`,
+`impacto`, `particulas`, `orbita`, `neon` y `moneda`. Los tiempos exactos de
+cada uno están en `REGISTRY_SCHEMA.md` §3; el color siempre es el `accent` de
+esa marca.
+
+**Y un `animacion` que una APK vieja no conozca ya no se ignora: se funde.**
+Cae a `aparecer`, que es lo más parecido a lo que pedisteis. Lo que no mandéis
+sigue siendo `ninguna`.
+
+**Ojo con una cosa que cambia lo que ve el abonado:** con el ISP reconocido, el
+logo de Palomera **ya no sale primero**. Sale el vuestro, y Palomera queda en
+una firma pequeña debajo. Si no os reconocemos, sale Palomera como siempre.
 | `animacion` | la anima | una que no conoce → **`ninguna`** |
 | `soporte` | teléfono en las pantallas de suspensión y sin conexión | se recorta en silencio si no cabe |
 
@@ -316,9 +332,33 @@ a la red**. Consecuencias para quien opera el registro:
   genérica;
 - **la marca se guarda por host**, igual que la autorización. Una caja que
   cambia de site no hereda la marca del anterior;
-- **en la primera instalación la apertura es la neutra de Palomera.** Si lo que
-  queréis es que un abonado nuevo vea su marca desde el primer arranque, eso no
-  se puede: la app todavía no sabe a qué site pertenece.
+- **en la primera instalación la app os pregunta por la IP.** Esto cambió el
+  28-dic, y antes aquí decía que un abonado nuevo no podía ver su marca en el
+  primer arranque. Sí puede: mientras se ve el logo de Palomera, la app llama a
+  `POST /v1/proveedor` **sin código** —se resuelve por la IP de origen, §5.bis—
+  y, si la respuesta trae `brand.logoAperturaUrl`, baja el PNG y lo enseña en
+  ese mismo arranque.
+
+  **Lo que eso os pide a vosotros es una cosa sola: que el `brand` de
+  `/v1/proveedor` lleve también los campos de apertura.** Ya era un campo
+  opcional de esa respuesta y sigue siéndolo; lo que se añade es que puede traer
+  `logoAperturaUrl` y `animacion`, exactamente con los mismos límites y el mismo
+  catálogo que en la autorización.
+
+  **Y hay un plazo corto, de 1,2 s.** No es un tope de cortesía: es lo que separa
+  «la marca aparece desde el primer día» de «la app tarda más en abrir en todas
+  las cajas». Si no contestáis dentro, el abonado ve sólo Palomera, el PNG se
+  guarda igual y la marca sale en el siguiente arranque. Un registro lento no
+  rompe nada; sólo retrasa la marca un encendido.
+
+  **Y contad con que ese encendido perdido es el caso normal, no el raro.**
+  Medido el 28-dic en una caja de verdad contra el registro de producción, la
+  respuesta llegó a los **3,1 s** desde que arranca la app —tres arranques en
+  frío, una sola caja—, muy por encima del plazo. El registro no es el lento:
+  contestó en 1,05 s medido por separado. Lo que no cabe es todo junto dentro
+  del arranque. Así que **en la primera instalación se verá Palomera**, y
+  vuestra marca a partir del segundo arranque. Si eso os importa, lo que lo
+  arregla no es contestar más rápido.
 
 ---
 

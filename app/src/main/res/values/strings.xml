@@ -146,6 +146,10 @@
     <string name="livetv_perfiles_m_avatar" translatable="false">Esa imagen no est\u00e1 disponible.</string>
     <string name="livetv_perfiles_m_necesita_pin" translatable="false">Tu perfil necesita un PIN antes de que haya un perfil infantil.</string>
     <string name="livetv_perfiles_entrando" translatable="false">Entrando…</string>
+	<!-- La firma de la apertura cuando la marca es la del ISP. «Con tecnología
+	     de» es la forma que usa el español de México para «powered by»; «by»
+	     a secas no se traduce y suena a autoría, que no es lo que dice. -->
+	<string name="livetv_apertura_firma" translatable="false">Con tecnología de Palomera</string>
 	<string name="livetv_perfiles_m_infantil_sin_pin" translatable="false">Un perfil infantil no lleva PIN.</string>
     <string name="livetv_perfiles_m_no_permitido" translatable="false">El proveedor no permite ese cambio.</string>
     <string name="livetv_pin_titulo_perfil" translatable="false">PIN de %1$s</string>
