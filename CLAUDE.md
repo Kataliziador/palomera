@@ -312,19 +312,41 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      otra entrada durante 19,5 s. Las teclas llegaban a la ventana de la app y
      nadie las atendía, porque no había nada con el foco.
 
-     **Parecía el PIN y no lo era.** La ventana muerta coincide con lo que
-     tarda el inicio en terminar de cargar sus filas, y el perfil del titular
-     ve todas las bibliotecas mientras que el infantil ve cuatro: 53 filas y
-     19,8 s contra 6 filas y 1,6 s, con las teclas recuperándose a +19,5 s y a
-     +4,7 s. Cuatro entradas medidas, las cuatro correlacionadas.
+     **Parecía el PIN y no lo era, y tampoco era lo segundo que pareció.**
+     El 29-dic la ventana muerta correlacionaba con lo que tardaba el inicio en
+     cargar sus filas —53 filas y 19,8 s en el perfil del titular contra 6 y
+     1,6 s en el infantil, cuatro entradas y las cuatro correlacionadas—, y
+     este apartado llegó a decir que la causa era ésa. **Era falso**, y lo
+     tumbó la medida del 30-dic en la misma caja: las 27 filas de Oficina
+     terminaron de cargar a los **+2,2 s**, la app se quedó muda a los +2,25 s
+     y las teclas siguieron muertas hasta **+11,2 s**.
 
-     **La causa es del upstream.** `HomeFragment` pide el foco **una sola vez**,
-     al componerse, cuando el fragmento de filas de Leanback todavía está
-     vacío; el propio upstream deja escrito ahí que ese foco «doesn't work
-     properly with Compose view interop». La petición no encuentra nada a lo
-     que dárselo y nadie la repite. Ahora se insiste cada 150 ms hasta que algo
-     lo coja, con un tope de 25 s —por encima de los 19,8 s peores medidos—
-     para no pedirlo eternamente en un inicio sin ninguna fila.
+     **La causa, medida el 30-dic en la tele virtual** retrasando las filas
+     15 s y registrando dentro del propio bucle: la petición de foco
+     **funciona a la primera** y se la queda el contenedor de filas de Leanback
+     **todavía vacío** —`findFocus=VerticalGridView`, cero hijos—. Un
+     contenedor sin hijos tiene el foco y no tiene a dónde mover la selección,
+     así que toda flecha cae al vacío; y el `onExit` que el upstream pone ahí
+     **cancela** el cambio de foco en toda dirección que no sea arriba, que es
+     por lo que arriba lo recupera y las demás no. `HomeFragment` lo pide una
+     sola vez, al componerse, y nadie lo repite; el propio upstream deja
+     escrito ahí que ese foco «doesn't work properly with Compose view
+     interop».
+
+     **El primer arreglo no sirvió, y por eso esto se cuenta entero.** Paraba
+     en cuanto algo tenía el foco, y lo tenía el contenedor vacío: medido,
+     **una sola vuelta del bucle**. Se probó en la Skyworth el 30-dic y el
+     mando seguía muerto. Ahora se insiste cada 150 ms **hasta que haya una
+     fila pintada que pueda recibir una flecha**, con un tope de 25 s para no
+     pedirlo eternamente en un inicio sin ninguna fila, y queda una línea
+     `foco.inicio` en el registro con lo que costó, para que la próxima vez no
+     haga falta compilar nada especial para saberlo.
+
+     **Lo que no está probado, y se dice:** la tele virtual **no reproduce el
+     síntoma**. No escribe «Unhandled key» —es un registro del fabricante de la
+     Skyworth— y con las filas retrasadas la flecha abajo funciona con arreglo
+     y sin él. Lo que allí se reprodujo es el estado interno, no el fallo. El
+     único instrumento que puede confirmarlo es la caja.
 
      **No le quita el foco a nadie**: se mira la pantalla entera, no sólo las
      filas, así que si el abonado se movió a la barra a propósito se para.

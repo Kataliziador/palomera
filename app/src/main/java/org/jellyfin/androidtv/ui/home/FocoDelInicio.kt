@@ -27,34 +27,46 @@ const val FOCO_INICIO_TOPE_MS = 25_000L
  * perfil Oficina el mando dejaba de responder: `WindowManager` registró
  * **30 teclas seguidas** como «Unhandled key» durante 9 s, y en otra entrada
  * durante 19,5 s. Las flechas llegaban a la ventana de la app y nadie las
- * atendía, porque no había nada con el foco.
+ * atendía.
  *
- * **No era el PIN**, que es lo que parecía. La ventana muerta coincide con lo
- * que tarda el inicio en terminar de cargar sus filas, y el perfil Oficina ve
- * todas las bibliotecas mientras que el infantil ve cuatro:
+ * **No es que el inicio tarde en llenarse, y eso costó un intento fallido.**
+ * La primera versión de esta función paraba en cuanto algo tenía el foco, y no
+ * arregló nada: medido el 30-dic en la Skyworth, las 27 filas de Oficina
+ * terminaron de cargar a los **+2,2 s** y las teclas siguieron muertas hasta
+ * **+11,2 s**, con la app muda en medio. La carga no lo explicaba.
  *
- * | perfil  | filas | última fila | teclas muertas hasta |
- * |---------|-------|-------------|----------------------|
- * | Peques  |     6 |     +1,6 s  |  +4,7 s              |
- * | Oficina |    53 |    +19,8 s  | +19,5 s              |
- * | Peques  |     6 |     +0,9 s  |  ninguna             |
- * | Oficina |    27 |     +2,2 s  |  +2,5 s              |
+ * **Lo que pasa de verdad**, medido en la tele virtual retrasando las filas 15 s
+ * y registrando dentro del propio bucle:
  *
- * La causa está en `HomeFragment`, que es **código del upstream** y pide el
- * foco una sola vez, al componerse, cuando el fragmento de filas de Leanback
- * todavía está vacío. El propio upstream deja escrito ahí que el foco de
- * Leanback «doesn't work properly with Compose view interop». Esa petición no
- * encuentra nada a lo que dárselo y **nadie la repite**, así que el inicio se
- * queda sin foco hasta que llega una fila o hasta que una flecha arriba
- * alcanza la barra, que sí es enfocable.
+ * ```
+ * t=1  findFocus=VerticalGridView  pedir=ok     ← y el bucle terminaba aquí
+ * ```
  *
- * @param algoTieneElFoco si **cualquier** cosa de la pantalla lo tiene ya. Se
- *   mira la pantalla entera y no sólo las filas, para no robarle el foco a
- *   quien se haya movido a la barra a propósito.
+ * La petición **funciona a la primera**, y se la queda el contenedor de filas
+ * de Leanback **todavía vacío**. Un contenedor sin hijos tiene el foco y no
+ * tiene a dónde mover la selección, así que toda flecha cae al vacío; y cuando
+ * las filas llegan, nadie vuelve a mover el foco dentro. Se recupera pulsando
+ * arriba porque eso lo saca del contenedor vacío y lo lleva a la barra.
+ *
+ * Así que «algo tiene el foco» no era la pregunta. La pregunta es **si hay una
+ * fila pintada que pueda recibir una flecha**.
+ *
+ * @param filasPintadas si el contenedor de filas ya tiene algún hijo.
+ * @param laFilaTieneElFoco si el contenedor de filas, o algo dentro, lo tiene.
+ * @param algoFueraTieneElFoco si lo tiene algo que no son las filas —la barra—.
+ *   Se mira para **no quitarle el foco a nadie**: si el abonado se movió a la
+ *   barra a propósito, esto se para.
  * @param transcurridoMs desde que se empezó a pedir.
  */
 fun hayQuePedirElFoco(
-	algoTieneElFoco: Boolean,
+	filasPintadas: Boolean,
+	laFilaTieneElFoco: Boolean,
+	algoFueraTieneElFoco: Boolean,
 	transcurridoMs: Long,
 	topeMs: Long = FOCO_INICIO_TOPE_MS,
-): Boolean = !algoTieneElFoco && transcurridoMs < topeMs
+): Boolean = when {
+	transcurridoMs >= topeMs -> false
+	algoFueraTieneElFoco -> false
+	laFilaTieneElFoco && filasPintadas -> false
+	else -> true
+}

@@ -35,6 +35,7 @@ import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbar
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbarActiveButton
 import org.koin.android.ext.android.inject
+import timber.log.Timber
 
 class HomeFragment : Fragment() {
 	private val sessionRepository by inject<SessionRepository>()
@@ -48,25 +49,43 @@ class HomeFragment : Fragment() {
 	) = content {
 		val rowsFocusRequester = remember { FocusRequester() }
 
-		// **Se pide hasta que alguien lo coja, no una sola vez.** Al componerse
-		// el inicio, el fragmento de filas de Leanback está vacío y no hay a
-		// qué darle el foco; esa petición se perdía y nadie la repetía, así que
-		// el mando se quedaba muerto hasta que las filas llegaban o hasta que
-		// una flecha arriba alcanzaba la barra. Medido en la Skyworth: 30
-		// teclas seguidas sin atender durante 19,5 s al entrar a un perfil con
-		// muchas bibliotecas. Ver [hayQuePedirElFoco].
 		val vista = LocalView.current
-		LaunchedEffect(rowsFocusRequester) {
+		var filas by remember { mutableStateOf<HomeRowsFragment?>(null) }
+
+		// **Se pide hasta que haya una fila que pueda recibir una flecha.** El
+		// upstream lo pide una sola vez, al componerse, y entonces el contenedor
+		// de filas de Leanback está vacío: se queda el foco y no tiene a dónde
+		// mover la selección, así que el mando muere. Ver [hayQuePedirElFoco].
+		LaunchedEffect(rowsFocusRequester, filas) {
 			val desde = System.currentTimeMillis()
-			while (
-				hayQuePedirElFoco(
-					algoTieneElFoco = vista.rootView.findFocus() != null,
-					transcurridoMs = System.currentTimeMillis() - desde,
-				)
-			) {
-				// **Falla mientras no haya nada enfocable**, que es justo el
-				// caso que esto cubre, así que no se deja escapar la excepción.
+			var vueltas = 0
+			while (true) {
+				val rejilla = filas?.verticalGridView
+				val laFilaTieneElFoco = rejilla?.hasFocus() == true
+				if (
+					!hayQuePedirElFoco(
+						filasPintadas = (rejilla?.childCount ?: 0) > 0,
+						laFilaTieneElFoco = laFilaTieneElFoco,
+						algoFueraTieneElFoco = vista.rootView.findFocus() != null && !laFilaTieneElFoco,
+						transcurridoMs = System.currentTimeMillis() - desde,
+					)
+				) {
+					// **Queda escrito cuánto costó.** La próxima vez que una
+					// caja se quede sin responder, esta línea dice si fue esto
+					// —y lo dice sin tener que compilar nada especial—.
+					Timber.i(
+						"foco.inicio ms=%d vueltas=%d filas=%d loTiene=%b",
+						System.currentTimeMillis() - desde,
+						vueltas,
+						rejilla?.childCount ?: 0,
+						laFilaTieneElFoco,
+					)
+					break
+				}
+				// **Falla mientras no haya nada enfocable**, que es parte del caso
+				// que esto cubre, así que no se deja escapar la excepción.
 				runCatching { rowsFocusRequester.requestFocus() }
+				vueltas++
 				delay(FOCO_INICIO_REINTENTO_MS)
 			}
 		}
@@ -78,25 +97,24 @@ class HomeFragment : Fragment() {
 				// The leanback code has its own awful focus handling that doesn't work properly with Compose view inteop to workaround this
 				// issue we add custom behavior that only allows focus exit when the current selected row is the first one. Additionally when
 				// we do switch the focus, we reset the leanback state so it won't cause weird behavior when focus is regained
-				var rowsSupportFragment by remember { mutableStateOf<HomeRowsFragment?>(null) }
 				AndroidFragment<HomeRowsFragment>(
 					modifier = Modifier
 						.focusGroup()
 						.focusRequester(rowsFocusRequester)
 						.focusProperties {
 							onExit = {
-								val isFirstRowSelected = rowsSupportFragment?.selectedPosition?.let { it <= 0 } ?: false
+								val isFirstRowSelected = filas?.selectedPosition?.let { it <= 0 } ?: false
 								if (requestedFocusDirection != FocusDirection.Up || !isFirstRowSelected) {
 									cancelFocusChange()
 								} else {
-									rowsSupportFragment?.selectedPosition = 0
-									rowsSupportFragment?.verticalGridView?.clearFocus()
+									filas?.selectedPosition = 0
+									filas?.verticalGridView?.clearFocus()
 								}
 							}
 						}
 						.fillMaxSize(),
 					onUpdate = { fragment ->
-						rowsSupportFragment = fragment
+						filas = fragment
 					}
 				)
 			}
