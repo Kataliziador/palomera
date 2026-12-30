@@ -300,7 +300,43 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      VOD**, así que vale lo mismo que para la puerta de la sesión: el
      invariante se mantiene —los casos `MOVIES`, `TVSHOWS` y `MUSIC` no se
      tocan— y **exige que Edgar compruebe en pantalla que sus bibliotecas
-     siguen abriéndose igual**;
+     siguen abriéndose igual**.
+
+     **Y desde el 29-dic ese botón decide con lógica, no con una marca**
+     (`MainToolbar.kt`, más `livetv/perfiles/BotonDePerfil.kt` con pruebas).
+     Dentro de un perfil, el botón de usuario **cerraba la sesión** y mandaba
+     al abonado a pedir un código de activación a su proveedor.
+
+     **Medido ese día en la Skyworth**, con Edgar delante y el contrato 2:
+     entró a Peques, pulsó el botón para volver a Oficina y acabó en la
+     pantalla del código. **No hubo ningún 401 ni 403** en todo el episodio
+     —revisado el búfer entero—: la app se desconectó a sí misma, a propósito,
+     en `destroyCurrentSession()`.
+
+     La causa es que `SitiosConPerfiles` se apunta **por servidor y cuenta**, y
+     sólo se escribe cuando alguien pide la lista, cosa que hace la cuenta del
+     titular. Dentro de un perfil la cuenta activa es otra y no tiene nada
+     apuntado, así que la única rama que quedaba era cerrar sesión. Leído en
+     los archivos de la propia caja: su `livetv.perfiles.sitios.xml` tenía
+     **una** entrada, la del titular.
+
+     **Y es un callejón sin salida**: la marca de la cuenta nueva sólo se
+     escribiría volviendo a la pantalla de perfiles, que es justo adonde el
+     botón ya no deja ir. Ahora manda también `PerfilDeLaCaja`: si la caja está
+     dentro de un perfil, este botón es para cambiarlo.
+
+     **La decisión vive en una función pura con pruebas**, por lo mismo que
+     `LiberarTele`: equivocarse cuesta en los dos sentidos, y no igual.
+     Ofrecer perfiles donde no los hay enseña una pantalla que se reemplaza
+     sola por el inicio; cerrar la sesión de quien sí los tiene saca al abonado
+     a pedir un código. Hay una prueba que fija que un site **sin** perfiles
+     siga cerrando sesión, que es lo único que ese botón tiene para cambiar de
+     usuario.
+
+     **Es lógica en la barra que está en todas las pantallas**, VOD incluido,
+     así que **exige que Edgar compruebe en pantalla** que en un site sin
+     perfiles el botón sigue cerrando sesión como siempre, y que ver una
+     película sigue igual;
    - **la puerta de la interfaz táctil** — `ui/tactil/PalomeraTactilActivity.kt`
      y la pérdida de `LAUNCHER` en `StartupActivity` **(añadidos el 10-nov)**.
      Es la APK única: hasta ese día la app de teléfono era un
