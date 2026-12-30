@@ -944,6 +944,14 @@ sigue sin guía, nunca se tira la configuración.
 XMLTV y no vuelve a pedirlo hasta que caduque: una petición al día con el valor
 de 1440, no una por entrada a la sección. Si falta, se usan 6 h.
 
+**La misma guía por horas, en JSON (desde canales 1.13.0):** `GET /epg.json?horas=6`, junto a
+`/epg.xml`, para las apps que no pueden leer megas de XML (LG, Samsung, Roku).
+Parámetros: `horas` (1 a 72, por omisión 6), `desde` (ISO 8601, por omisión
+ahora) y `canales` (`id` separados por comas). Contesta `desde`, `hasta` y
+`programas`, cada uno con `canal`, `inicio`, `fin`, `titulo` y, si los hay,
+`subtitulo`, `descripcion` y `categorias`. 404 si el site no tiene guía. El
+documento no la anuncia: un servicio anterior contesta 404 y la app sigue sin guía.
+
 **La correspondencia es por `id`, exacta.** El `channel id` del XMLTV tiene que
 ser igual que el `id` de `channels`. Lo que no case se descarta, y si **nada**
 casa se registra `epg.canalesSinCorrespondencia`, que es la pista de que el
