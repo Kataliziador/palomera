@@ -55,6 +55,8 @@ import org.jellyfin.androidtv.util.coil.createCoilConnectivityChecker
 import org.jellyfin.androidtv.util.sdk.SdkPlaybackHelper
 import org.jellyfin.sdk.android.androidDevice
 import org.jellyfin.sdk.api.client.HttpClientOptions
+import okhttp3.OkHttpClient
+import org.jellyfin.livetv.config.RegistryTrust
 import org.jellyfin.sdk.api.okhttp.OkHttpFactory
 import org.jellyfin.sdk.createJellyfin
 import org.jellyfin.sdk.model.ClientInfo
@@ -69,7 +71,31 @@ val defaultDeviceInfo = named("defaultDeviceInfo")
 val appModule = module {
 	// SDK
 	single(defaultDeviceInfo) { androidDevice(get()) }
-	single { OkHttpFactory() }
+	single {
+		// **El Jellyfin del ISP también puede estar detrás de Let's Encrypt.**
+		// Desde que se entra desde fuera por `https://<nombre>/`, su certificado
+		// lo emite la misma autoridad que el del registro, y **Android no trae
+		// ninguna raíz de ISRG hasta la 7.1.1** (comprobado en un emulador de API
+		// 22: 162 certificados y ninguno de ISRG). Con `minSdk` 21 eso deja a una
+		// caja de Android 5.0 a 7.1.0 sin poder ni iniciar sesión.
+		//
+		// `RegistryTrust` ya era «la del sistema **o** las incluidas», así que
+		// esto **sólo añade**: lo que una caja aceptaba antes lo sigue aceptando,
+		// incluidas las autoridades que el abonado haya instalado y el
+		// `network_security_config`, porque la del sistema se prueba primero.
+		//
+		// Va en la fábrica compartida y no en cada llamada porque es la misma
+		// razón que escribió `RegistryTrust.aplicarA`: la decisión tiene una sola
+		// respuesta correcta, y repartirla es como el `config.json` se quedó tres
+		// semanas fuera.
+		val confianza = RegistryTrust.confianza(androidContext())
+		if (confianza == null) OkHttpFactory()
+		else OkHttpFactory(
+			OkHttpClient.Builder()
+				.sslSocketFactory(confianza.socketFactory, confianza.trustManager)
+				.build()
+		)
+	}
 	single { HttpClientOptions() }
 	single {
 		createJellyfin {

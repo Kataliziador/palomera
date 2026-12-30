@@ -499,6 +499,24 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      `app_banner*`, `mipmap/`) y los atributos `icon`, `banner` y `label` del
      `AndroidManifest.xml`.
 
+     **Y desde el 30-dic `di/AppModule.kt` lleva una segunda cosa, que no es
+     texto:** la confianza ampliada de `RegistryTrust` llega al cliente HTTP
+     con el que se habla con el Jellyfin del ISP. Desde que se entra desde
+     fuera por `https://<nombre>/`, su certificado lo emite Let's Encrypt, y
+     **Android no trae ninguna raíz de ISRG hasta la 7.1.1** —comprobado el
+     05-oct en un emulador de API 22: 162 certificados y ninguno—. Con
+     `minSdk` 21 eso deja a una caja de Android 5.0 a 7.1.0 sin poder **ni
+     iniciar sesión**, mientras las demás del mismo ISP entran.
+
+     **Sólo añade**: `RegistryTrust` ya era «la del sistema **o** las
+     incluidas» y prueba la del sistema primero, así que lo que una caja
+     aceptaba antes lo sigue aceptando, incluidas las autoridades que el
+     abonado tenga instaladas. Pero es el cliente que usa **todo** lo que
+     habla con ese servidor, películas y series incluidas, así que **exige que
+     Edgar compruebe en pantalla** que entrar y reproducir siguen igual. **El
+     caso que arregla no está probado**: hace falta un Jellyfin con nombre de
+     dominio y certificado de Let's Encrypt, y una caja vieja.
+
      **Por qué tres archivos para un nombre:** la app se presentaba al Jellyfin
      del ISP como «Jellyfin Android TV», y eso sale en su lista de sesiones y de
      dispositivos — justo lo que el panel de abonados enseña al operador al
