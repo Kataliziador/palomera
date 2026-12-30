@@ -62,23 +62,34 @@ class HomeFragment : Fragment() {
 			while (true) {
 				val rejilla = filas?.verticalGridView
 				val laFilaTieneElFoco = rejilla?.hasFocus() == true
+				val fuera = vista.rootView.findFocus().takeIf { !laFilaTieneElFoco }
 				if (
 					!hayQuePedirElFoco(
 						filasPintadas = (rejilla?.childCount ?: 0) > 0,
 						laFilaTieneElFoco = laFilaTieneElFoco,
-						algoFueraTieneElFoco = vista.rootView.findFocus() != null && !laFilaTieneElFoco,
+						algoFueraTieneElFoco = fuera != null,
 						transcurridoMs = System.currentTimeMillis() - desde,
 					)
 				) {
 					// **Queda escrito cuánto costó.** La próxima vez que una
 					// caja se quede sin responder, esta línea dice si fue esto
 					// —y lo dice sin tener que compilar nada especial—.
+					// **`fuera` es el dato que faltaba.** Cuando el bucle se
+					// aparta en la vuelta cero es porque algo que no son las
+					// filas ya tenía el foco, y sin saber **qué** no se puede
+					// decidir si apartarse estuvo bien. Medido el 30-dic en la
+					// Skyworth: dos entradas a un perfil salieron así
+					// —`ms=0 vueltas=0 filas=0`— y en una de ellas se perdieron
+					// dos pulsaciones.
 					Timber.i(
-						"foco.inicio ms=%d vueltas=%d filas=%d loTiene=%b",
+						"foco.inicio ms=%d vueltas=%d filas=%d loTiene=%b fuera=%s id=%s",
 						System.currentTimeMillis() - desde,
 						vueltas,
 						rejilla?.childCount ?: 0,
 						laFilaTieneElFoco,
+						fuera?.javaClass?.simpleName ?: "-",
+						fuera?.id?.takeIf { it != View.NO_ID }
+							?.let { runCatching { resources.getResourceEntryName(it) }.getOrNull() } ?: "-",
 					)
 					break
 				}
