@@ -63,6 +63,11 @@ PERMITIDO = [
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/shared/toolbar/MainToolbar\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/home/HomeFragmentLiveTVRow\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/home/HomeRowsFragment\.kt$",
+	# el inicio pedía el foco una sola vez, con las filas todavía vacías, y el
+	# mando se quedaba muerto hasta 19,5 s (29-dic, medido en la Skyworth)
+	r"^app/src/main/java/org/jellyfin/androidtv/ui/home/HomeFragment\.kt$",
+	r"^app/src/main/java/org/jellyfin/androidtv/ui/home/FocoDelInicio\.kt$",
+	r"^app/src/test/kotlin/home/",
 	# el tile de la biblioteca de TV en vivo del Jellyfin del ISP llevaba a la
 	# guía vieja y a DVR; ahora apunta a la sección nueva (04-nov)
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/itemhandling/ItemLauncher\.java$",

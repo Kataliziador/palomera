@@ -17,12 +17,14 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalView
 import androidx.fragment.app.Fragment
 import androidx.fragment.compose.AndroidFragment
 import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -45,7 +47,29 @@ class HomeFragment : Fragment() {
 		savedInstanceState: Bundle?
 	) = content {
 		val rowsFocusRequester = remember { FocusRequester() }
-		LaunchedEffect(rowsFocusRequester) { rowsFocusRequester.requestFocus() }
+
+		// **Se pide hasta que alguien lo coja, no una sola vez.** Al componerse
+		// el inicio, el fragmento de filas de Leanback está vacío y no hay a
+		// qué darle el foco; esa petición se perdía y nadie la repetía, así que
+		// el mando se quedaba muerto hasta que las filas llegaban o hasta que
+		// una flecha arriba alcanzaba la barra. Medido en la Skyworth: 30
+		// teclas seguidas sin atender durante 19,5 s al entrar a un perfil con
+		// muchas bibliotecas. Ver [hayQuePedirElFoco].
+		val vista = LocalView.current
+		LaunchedEffect(rowsFocusRequester) {
+			val desde = System.currentTimeMillis()
+			while (
+				hayQuePedirElFoco(
+					algoTieneElFoco = vista.rootView.findFocus() != null,
+					transcurridoMs = System.currentTimeMillis() - desde,
+				)
+			) {
+				// **Falla mientras no haya nada enfocable**, que es justo el
+				// caso que esto cubre, así que no se deja escapar la excepción.
+				runCatching { rowsFocusRequester.requestFocus() }
+				delay(FOCO_INICIO_REINTENTO_MS)
+			}
+		}
 
 		JellyfinTheme {
 			Column {

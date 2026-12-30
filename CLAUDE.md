@@ -301,6 +301,40 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      invariante se mantiene —los casos `MOVIES`, `TVSHOWS` y `MUSIC` no se
      tocan— y **exige que Edgar compruebe en pantalla que sus bibliotecas
      siguen abriéndose igual**;
+   - **el foco del inicio** — `ui/home/HomeFragment.kt`, más
+     `ui/home/FocoDelInicio.kt` y su prueba en `app/src/test/kotlin/home/`
+     **(añadidos el 29-dic)**. El mando dejaba de responder al llegar al
+     inicio: las flechas no hacían nada hasta que una flecha arriba alcanzaba
+     la barra.
+
+     **Medido ese día en la Skyworth**, con Edgar delante: `WindowManager`
+     registró **30 teclas seguidas** como «Unhandled key» durante 9 s, y en
+     otra entrada durante 19,5 s. Las teclas llegaban a la ventana de la app y
+     nadie las atendía, porque no había nada con el foco.
+
+     **Parecía el PIN y no lo era.** La ventana muerta coincide con lo que
+     tarda el inicio en terminar de cargar sus filas, y el perfil del titular
+     ve todas las bibliotecas mientras que el infantil ve cuatro: 53 filas y
+     19,8 s contra 6 filas y 1,6 s, con las teclas recuperándose a +19,5 s y a
+     +4,7 s. Cuatro entradas medidas, las cuatro correlacionadas.
+
+     **La causa es del upstream.** `HomeFragment` pide el foco **una sola vez**,
+     al componerse, cuando el fragmento de filas de Leanback todavía está
+     vacío; el propio upstream deja escrito ahí que ese foco «doesn't work
+     properly with Compose view interop». La petición no encuentra nada a lo
+     que dárselo y nadie la repite. Ahora se insiste cada 150 ms hasta que algo
+     lo coja, con un tope de 25 s —por encima de los 19,8 s peores medidos—
+     para no pedirlo eternamente en un inicio sin ninguna fila.
+
+     **No le quita el foco a nadie**: se mira la pantalla entera, no sólo las
+     filas, así que si el abonado se movió a la barra a propósito se para.
+     Comprobado en la tele virtual.
+
+     **Es el inicio, que es la pantalla del VOD**, así que vale el invariante
+     entero: **exige que Edgar compruebe en pantalla** que entrar al inicio,
+     moverse por las filas y abrir una película siguen igual. Y es código del
+     upstream que este fork parchea, así que agranda el diff del rebase: si
+     algún día lo arreglan arriba, esto se quita;
    - **la puerta de la interfaz táctil** — `ui/tactil/PalomeraTactilActivity.kt`
      y la pérdida de `LAUNCHER` en `StartupActivity` **(añadidos el 10-nov)**.
      Es la APK única: hasta ese día la app de teléfono era un
