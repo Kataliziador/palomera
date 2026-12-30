@@ -247,7 +247,15 @@ object LiveConfigParser {
 			deviceOverrides = ajustes,
 			message = parseMessage(raiz["message"] as? JsonObject),
 			brand = (raiz["brand"] as? JsonObject).let { b ->
-				BrandParser.parse(b?.str("displayName"), b?.str("accent"), b?.str("logoUrl"))
+				BrandParser.parse(
+					b?.str("displayName"),
+					b?.str("accent"),
+					b?.str("logoUrl"),
+					b?.str("logoAperturaUrl"),
+					b?.str("animacion"),
+					b?.str("simboloAperturaUrl"),
+					b?.str("nombreAperturaUrl"),
+				)
 			},
 			defaultChannel = porDefecto,
 			extras = parseExtras(raiz.array("extras"), "raíz"),

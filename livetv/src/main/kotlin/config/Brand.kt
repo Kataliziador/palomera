@@ -23,6 +23,27 @@ data class Brand(
 	val logoUrl: String? = null,
 	/** De dónde salió, para el diagnóstico: `servidor`, `neutra`, `parcial`. */
 	val origen: String = "neutra",
+	/**
+	 * El logo de apertura y su efecto (marca v2, `REGISTRY_SCHEMA.md` §3).
+	 *
+	 * Van aquí y no en una clase aparte porque viajan en el mismo objeto y se
+	 * guardan con él: una marca a medias —el logo sin el efecto— no es un
+	 * estado que tenga sentido. Los dos son opcionales, así que un servidor que
+	 * todavía no los manda produce exactamente la marca de antes.
+	 */
+	val logoAperturaUrl: String? = null,
+	val animacion: EfectoDeApertura = EfectoDeApertura.NINGUNA,
+	/**
+	 * El logo partido en dos, para los efectos que lo necesitan.
+	 *
+	 * Varios de los efectos del 28-dic mueven el símbolo y el nombre por
+	 * separado —el símbolo entra, se corre y el nombre sale de detrás—, y eso
+	 * no se puede hacer con un PNG entero. **Los dos son opcionales**: sin
+	 * ellos el efecto se aplica a [logoAperturaUrl] completo, que sigue siendo
+	 * lo único obligatorio para tener apertura.
+	 */
+	val simboloAperturaUrl: String? = null,
+	val nombreAperturaUrl: String? = null,
 ) {
 	companion object {
 		/**
@@ -70,12 +91,27 @@ object BrandParser {
 	 * y un `config.json` con una errata en el color no puede dejar la sección
 	 * sin identidad.
 	 */
-	fun parse(displayName: String?, accent: String?, logoUrl: String?): Brand {
+	fun parse(
+		displayName: String?,
+		accent: String?,
+		logoUrl: String?,
+		logoAperturaUrl: String? = null,
+		animacion: String? = null,
+		simboloAperturaUrl: String? = null,
+		nombreAperturaUrl: String? = null,
+	): Brand {
 		val nombre = displayName?.trim()?.takeIf { it.isNotEmpty() }
 		val logo = logoUrl?.trim()?.takeIf { it.isNotEmpty() }
+		val apertura = logoAperturaUrl?.trim()?.takeIf { it.isNotEmpty() }
+		val simbolo = simboloAperturaUrl?.trim()?.takeIf { it.isNotEmpty() }
+		val nombreLogo = nombreAperturaUrl?.trim()?.takeIf { it.isNotEmpty() }
+		val efecto = efectoDeApertura(animacion)
 		val color = colorValidado(accent)
 
-		if (nombre == null && color == null && logo == null) return Brand.NEUTRA
+		// **La apertura sola basta para que la marca exista.** Un ISP que sólo
+		// mande el logo de arranque no tiene por qué recibir la neutra entera:
+		// perdería justo lo que pidió.
+		if (nombre == null && color == null && logo == null && apertura == null) return Brand.NEUTRA
 
 		val completa = nombre != null && color != null
 		return Brand(
@@ -83,6 +119,10 @@ object BrandParser {
 			accent = color ?: ACENTO_NEUTRO,
 			logoUrl = logo,
 			origen = if (completa) "servidor" else "parcial",
+			logoAperturaUrl = apertura,
+			animacion = efecto,
+			simboloAperturaUrl = simbolo,
+			nombreAperturaUrl = nombreLogo,
 		)
 	}
 

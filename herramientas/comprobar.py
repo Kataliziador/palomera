@@ -63,6 +63,11 @@ PERMITIDO = [
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/shared/toolbar/MainToolbar\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/home/HomeFragmentLiveTVRow\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/home/HomeRowsFragment\.kt$",
+	# el inicio pedía el foco una sola vez, con las filas todavía vacías, y el
+	# mando se quedaba muerto hasta 19,5 s (29-dic, medido en la Skyworth)
+	r"^app/src/main/java/org/jellyfin/androidtv/ui/home/HomeFragment\.kt$",
+	r"^app/src/main/java/org/jellyfin/androidtv/ui/home/FocoDelInicio\.kt$",
+	r"^app/src/test/kotlin/home/",
 	# el tile de la biblioteca de TV en vivo del Jellyfin del ISP llevaba a la
 	# guía vieja y a DVR; ahora apunta a la sección nueva (04-nov)
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/itemhandling/ItemLauncher\.java$",
@@ -154,6 +159,11 @@ PERMITIDO = [
 	# y el único sitio desde el que se dispara.
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/ReintentoDeSesion\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/SessionInitializer\.kt$",
+	# La apertura con la marca del ISP (28-dic): la pantalla propia, y los dos
+	# archivos del arranque que la enseñan y la esperan.
+	r"^app/src/main/java/org/jellyfin/androidtv/ui/apertura/",
+	r"^app/src/main/java/org/jellyfin/androidtv/ui/startup/fragment/SplashFragment\.kt$",
+	r"^app/src/main/java/org/jellyfin/androidtv/ui/startup/StartupActivity\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/startup/UserLoginViewModel\.kt$",
 	# 25-dic: la vigilancia del contrato cubria solo la seccion de canales, asi
 	# que una pelicula de un abonado suspendido llegaba al final. Esta actividad

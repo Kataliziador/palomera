@@ -300,7 +300,99 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      VOD**, así que vale lo mismo que para la puerta de la sesión: el
      invariante se mantiene —los casos `MOVIES`, `TVSHOWS` y `MUSIC` no se
      tocan— y **exige que Edgar compruebe en pantalla que sus bibliotecas
-     siguen abriéndose igual**;
+     siguen abriéndose igual**.
+
+     **Y desde el 29-dic ese botón decide con lógica, no con una marca**
+     (`MainToolbar.kt`, más `livetv/perfiles/BotonDePerfil.kt` con pruebas).
+     Dentro de un perfil, el botón de usuario **cerraba la sesión** y mandaba
+     al abonado a pedir un código de activación a su proveedor.
+
+     **Medido ese día en la Skyworth**, con Edgar delante y el contrato 2:
+     entró a Peques, pulsó el botón para volver a Oficina y acabó en la
+     pantalla del código. **No hubo ningún 401 ni 403** en todo el episodio
+     —revisado el búfer entero—: la app se desconectó a sí misma, a propósito,
+     en `destroyCurrentSession()`.
+
+     La causa es que `SitiosConPerfiles` se apunta **por servidor y cuenta**, y
+     sólo se escribe cuando alguien pide la lista, cosa que hace la cuenta del
+     titular. Dentro de un perfil la cuenta activa es otra y no tiene nada
+     apuntado, así que la única rama que quedaba era cerrar sesión. Leído en
+     los archivos de la propia caja: su `livetv.perfiles.sitios.xml` tenía
+     **una** entrada, la del titular.
+
+     **Y es un callejón sin salida**: la marca de la cuenta nueva sólo se
+     escribiría volviendo a la pantalla de perfiles, que es justo adonde el
+     botón ya no deja ir. Ahora manda también `PerfilDeLaCaja`: si la caja está
+     dentro de un perfil, este botón es para cambiarlo.
+
+     **La decisión vive en una función pura con pruebas**, por lo mismo que
+     `LiberarTele`: equivocarse cuesta en los dos sentidos, y no igual.
+     Ofrecer perfiles donde no los hay enseña una pantalla que se reemplaza
+     sola por el inicio; cerrar la sesión de quien sí los tiene saca al abonado
+     a pedir un código. Hay una prueba que fija que un site **sin** perfiles
+     siga cerrando sesión, que es lo único que ese botón tiene para cambiar de
+     usuario.
+
+     **Es lógica en la barra que está en todas las pantallas**, VOD incluido,
+     así que **exige que Edgar compruebe en pantalla** que en un site sin
+     perfiles el botón sigue cerrando sesión como siempre, y que ver una
+     película sigue igual;
+   - **el foco del inicio** — `ui/home/HomeFragment.kt`, más
+     `ui/home/FocoDelInicio.kt` y su prueba en `app/src/test/kotlin/home/`
+     **(añadidos el 29-dic)**. El mando dejaba de responder al llegar al
+     inicio: las flechas no hacían nada hasta que una flecha arriba alcanzaba
+     la barra.
+
+     **Medido ese día en la Skyworth**, con Edgar delante: `WindowManager`
+     registró **30 teclas seguidas** como «Unhandled key» durante 9 s, y en
+     otra entrada durante 19,5 s. Las teclas llegaban a la ventana de la app y
+     nadie las atendía, porque no había nada con el foco.
+
+     **Parecía el PIN y no lo era, y tampoco era lo segundo que pareció.**
+     El 29-dic la ventana muerta correlacionaba con lo que tardaba el inicio en
+     cargar sus filas —53 filas y 19,8 s en el perfil del titular contra 6 y
+     1,6 s en el infantil, cuatro entradas y las cuatro correlacionadas—, y
+     este apartado llegó a decir que la causa era ésa. **Era falso**, y lo
+     tumbó la medida del 30-dic en la misma caja: las 27 filas de Oficina
+     terminaron de cargar a los **+2,2 s**, la app se quedó muda a los +2,25 s
+     y las teclas siguieron muertas hasta **+11,2 s**.
+
+     **La causa, medida el 30-dic en la tele virtual** retrasando las filas
+     15 s y registrando dentro del propio bucle: la petición de foco
+     **funciona a la primera** y se la queda el contenedor de filas de Leanback
+     **todavía vacío** —`findFocus=VerticalGridView`, cero hijos—. Un
+     contenedor sin hijos tiene el foco y no tiene a dónde mover la selección,
+     así que toda flecha cae al vacío; y el `onExit` que el upstream pone ahí
+     **cancela** el cambio de foco en toda dirección que no sea arriba, que es
+     por lo que arriba lo recupera y las demás no. `HomeFragment` lo pide una
+     sola vez, al componerse, y nadie lo repite; el propio upstream deja
+     escrito ahí que ese foco «doesn't work properly with Compose view
+     interop».
+
+     **El primer arreglo no sirvió, y por eso esto se cuenta entero.** Paraba
+     en cuanto algo tenía el foco, y lo tenía el contenedor vacío: medido,
+     **una sola vuelta del bucle**. Se probó en la Skyworth el 30-dic y el
+     mando seguía muerto. Ahora se insiste cada 150 ms **hasta que haya una
+     fila pintada que pueda recibir una flecha**, con un tope de 25 s para no
+     pedirlo eternamente en un inicio sin ninguna fila, y queda una línea
+     `foco.inicio` en el registro con lo que costó, para que la próxima vez no
+     haga falta compilar nada especial para saberlo.
+
+     **Lo que no está probado, y se dice:** la tele virtual **no reproduce el
+     síntoma**. No escribe «Unhandled key» —es un registro del fabricante de la
+     Skyworth— y con las filas retrasadas la flecha abajo funciona con arreglo
+     y sin él. Lo que allí se reprodujo es el estado interno, no el fallo. El
+     único instrumento que puede confirmarlo es la caja.
+
+     **No le quita el foco a nadie**: se mira la pantalla entera, no sólo las
+     filas, así que si el abonado se movió a la barra a propósito se para.
+     Comprobado en la tele virtual.
+
+     **Es el inicio, que es la pantalla del VOD**, así que vale el invariante
+     entero: **exige que Edgar compruebe en pantalla** que entrar al inicio,
+     moverse por las filas y abrir una película siguen igual. Y es código del
+     upstream que este fork parchea, así que agranda el diff del rebase: si
+     algún día lo arreglan arriba, esto se quita;
    - **la puerta de la interfaz táctil** — `ui/tactil/PalomeraTactilActivity.kt`
      y la pérdida de `LAUNCHER` en `StartupActivity` **(añadidos el 10-nov)**.
      Es la APK única: hasta ese día la app de teléfono era un
@@ -756,6 +848,75 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      que observar—, y de eso se encarga la vigilancia del contrato. Es la
      puerta compartida con el VOD, así que **exige que Edgar compruebe en
      pantalla** que entrar y ver una película siguen igual;
+   - **la apertura con la marca del ISP** — `ui/apertura/`,
+     `ui/startup/fragment/SplashFragment.kt` y
+     `ui/startup/StartupActivity.kt` **(añadidos el 28-dic)**. Al abrir la app
+     se ve el logo de Palomera y, detrás, el del ISP animado. **Decisión de
+     Edgar de ese día, y el orden es parte de la decisión**: el logo propio
+     identifica el aparato en la caja de un abonado que si algo falla no sabe a
+     quién reclamar, y en Roku es obligatorio, así que las cuatro apps se
+     comportan igual.
+
+     **No es un vídeo, y eso también está decidido.** El logo lo anima la app
+     con uno de los cinco efectos del catálogo cerrado de `REGISTRY_SCHEMA.md`
+     §3. Un vídeo por ISP abriría un decodificador en el primer segundo del
+     arranque, en ~120 cajas que no podemos probar, y en esta pila un
+     decodificador falla con la pantalla en negro y sin decir nada (§6). Queda
+     como opción posterior para el ISP que lo pida.
+
+     **Lo que esto cambia del contrato es una frase, y se cambia en este mismo
+     commit** (regla de sincronía de §1): `REGISTRY_SCHEMA.md` decía que en la
+     primera instalación la apertura es la neutra y punto. Ahora se pregunta
+     por la IP —`POST /v1/proveedor` sin código, que ya existía— mientras se ve
+     el logo de Palomera, con **1,2 s** para la consulta y la descarga juntas.
+     Si no llega a tiempo, sale Palomera sola y lo descargado vale para el
+     arranque siguiente. **No rompe a Roku ni a las smart TV**: ese `brand` ya
+     era un campo opcional de esa respuesta, ninguna app tenía la apertura
+     implementada, y una respuesta sin él se comporta como antes.
+
+     **Tres defensas para que esto no pueda trabar un arranque**, que es el
+     único riesgo real de tocar aquí: el tope de 2,5 s, cualquier tecla que lo
+     salta, y una espera de seguridad **en quien espera**, no en quien pinta
+     —si el fragmento muriera antes de que salte su temporizador, nadie
+     cerraría la apertura—. Un logo que no se puede decodificar deja la
+     apertura en Palomera y no se ve ningún error.
+
+     **Y un 403 la corta.** A un abonado suspendido no se le hacen esperar dos
+     segundos y medio de marca del proveedor para decirle que está suspendido.
+
+     Las reglas —qué efecto, qué límites, qué apertura toca y cuándo
+     termina— viven en `livetv/config/Apertura.kt` con pruebas, porque son las
+     mismas que leen Roku y las smart TV. Aquí arriba queda sólo la pantalla.
+
+     **Y el mismo día se revisó dos veces, con lo que eso dice.** La primera
+     versión abría con el logo de Palomera y detrás el del ISP; Edgar la cambió
+     esa misma tarde: con el ISP reconocido **abre su marca**, y Palomera queda
+     en una firma pequeña abajo, «Con tecnología de Palomera». Lo que decide el
+     cambio es el argumento de §8 desde el principio — dentro de la app la
+     marca es la del ISP, y un logo nuestro delante compite con la de nuestro
+     propio cliente en su propia caja. Mientras se resuelve quién es el ISP no
+     se enseña nada más que la firma: poner Palomera para cambiarlo medio
+     segundo después es un parpadeo, y un parpadeo en la primera pantalla
+     parece una app que falla.
+
+     **Trece efectos, no cinco**, y dos campos opcionales más
+     —`simboloAperturaUrl` y `nombreAperturaUrl`— porque varios de los nuevos
+     mueven el símbolo y el nombre por separado y eso no se puede con un PNG de
+     una pieza. Sin ellos el efecto se aplica al logo entero. Los tiempos de
+     cada efecto viven en un **único reloj en milisegundos**, para que
+     corregir una animación mirando la pantalla sea cambiar un número.
+
+     **Medido en la Android TV virtual, los ocho efectos nuevos: cero
+     fotogramas perdidos** y los ocho cierran en el tope (2 542–2 564 ms). Eso
+     es una sola caja y además un emulador sobre una máquina rápida: **no dice
+     nada de lo que hará una caja barata**, y es lo segundo que hay que mirar
+     en la Skyworth.
+
+     **Esto cambia lo que se ve en cada encendido, así que es de lo que §7
+     congela**: entra porque Edgar lo decidió explícitamente el 28-dic, no «de
+     paso». Y vive en el camino de arranque compartido con el VOD, así que
+     **exige que Edgar compruebe en pantalla** que entrar y ver una película
+     siguen igual, y cuánto se alarga el arranque en la caja;
    - **la fuente de diseño** — `diseno/` **(añadido el 21-dic)**. Hoy es un
      archivo, `diseno/tokens.json`, y **no se compila ni viaja en el APK**: es
      el contrato de diseño que comparten las cuatro apps, del que se generan

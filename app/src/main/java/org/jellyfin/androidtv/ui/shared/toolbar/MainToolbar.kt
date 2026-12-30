@@ -39,7 +39,10 @@ import org.jellyfin.androidtv.ui.navigation.ActivityDestinations
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import androidx.compose.ui.platform.LocalContext
+import org.jellyfin.livetv.perfiles.PerfilDeLaCaja
+import org.jellyfin.livetv.perfiles.QueHaceElBoton
 import org.jellyfin.livetv.perfiles.SitiosConPerfiles
+import org.jellyfin.livetv.perfiles.queHaceElBoton
 import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.util.apiclient.getUrl
@@ -81,9 +84,14 @@ private fun MainToolbar(
 	val focusRequester = remember { FocusRequester() }
 	val navigationRepository = koinInject<NavigationRepository>()
 	// Si este site sirve perfiles: lo dejó escrito la última carga de la lista
-	// (`SitiosConPerfiles`), así que aquí no hay que preguntarle a nadie.
+	// (`SitiosConPerfiles`), así que aquí no hay que preguntarle a nadie. **Pero
+	// no basta por sí sola**, y el porqué está en [queHaceElBoton].
 	val contexto = LocalContext.current
 	val sitiosConPerfiles = remember(contexto) { SitiosConPerfiles(contexto) }
+	// **Y en qué perfil está esta caja**, que es lo que faltaba el 29-dic: la
+	// marca de arriba es de la cuenta del titular, y dentro de un perfil la
+	// cuenta activa es otra. Ver [queHaceElBoton].
+	val perfilDeLaCaja = remember(contexto) { PerfilDeLaCaja(contexto) }
 	val currentServerId = koinInject<ServerRepository>().currentServer.collectAsState().value?.id?.toString()
 
 	// **La cuenta, no sólo el site** (ver `ClaveDePerfiles`): lo que el panel
@@ -124,7 +132,11 @@ private fun MainToolbar(
 							// (`CambioDePerfil`). Tirarla antes dejaría a la caja
 							// sin con qué pedirle al panel la lista de perfiles,
 							// que es justo lo que hay que enseñar.
-							if (sitiosConPerfiles.sirve(currentServerId, cuentaActual)) {
+							val que = queHaceElBoton(
+								sirveParaLaCuenta = sitiosConPerfiles.sirve(currentServerId, cuentaActual),
+								perfilDeLaCaja = perfilDeLaCaja.actual(currentServerId),
+							)
+							if (que == QueHaceElBoton.CAMBIAR_DE_PERFIL) {
 								navigationRepository.navigate(Destinations.perfiles)
 							} else {
 								mediaManager.clearAudioQueue()
