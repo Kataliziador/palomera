@@ -378,6 +378,22 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      `foco.inicio` en el registro con lo que costó, para que la próxima vez no
      haga falta compilar nada especial para saberlo.
 
+     **Y hubo un segundo intento fallido, por preguntarle a quien no era.**
+     La regla de «no le quites el foco a nadie» miraba el `findFocus()` de
+     Android, y medido el 30-dic en la Skyworth al entrar a un perfil eso
+     devuelve **`AndroidComposeView`**: el contenedor de toda la pantalla,
+     mientras dentro de Compose no lo tenía nadie y las teclas caían al vacío
+     —16 pulsaciones perdidas en 4,8 s—. Ese mismo contenedor es lo que
+     devuelve **también** cuando el foco lo tiene un botón de la barra, porque
+     los botones de Compose no son vistas de Android. Indistinguibles desde
+     fuera, así que la regla apagaba el bucle entero: `vueltas=0`.
+
+     Ahora **la barra avisa ella misma** con `onFocusChanged`, que es el único
+     sitio que lo sabe. Medido en la tele virtual retrasando las filas 15 s:
+     con el inicio vacío insiste **100 vueltas** hasta que llegan, y si el
+     abonado se mueve a la barra se para en seco —`vueltas=46 barra=true`— y
+     el foco se queda arriba.
+
      **Lo que no está probado, y se dice:** la tele virtual **no reproduce el
      síntoma**. No escribe «Unhandled key» —es un registro del fabricante de la
      Skyworth— y con las filas retrasadas la flecha abajo funciona con arreglo
