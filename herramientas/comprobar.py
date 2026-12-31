@@ -158,6 +158,10 @@ PERMITIDO = [
 	# El reintento de la sesión al volver la app al frente (28-dic): la regla
 	# y el único sitio desde el que se dispara.
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/ReintentoDeSesion\.kt$",
+	# el reproductor no mandaba la sesión, así que una película no abriría desde
+	# internet: la puerta de la v21 pregunta por ella en todo /Videos* (31-dic)
+	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/CredencialDelReproductor\.kt$",
+	r"^app/src/main/java/org/jellyfin/androidtv/di/PlaybackModule\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/SessionInitializer\.kt$",
 	# La apertura con la marca del ISP (28-dic): la pantalla propia, y los dos
 	# archivos del arranque que la enseñan y la esperan.
