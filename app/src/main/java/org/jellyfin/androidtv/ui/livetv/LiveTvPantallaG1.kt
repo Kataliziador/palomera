@@ -1,6 +1,12 @@
 package org.jellyfin.androidtv.ui.livetv
 
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.runtime.mutableFloatStateOf
+import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -442,10 +448,50 @@ private fun CarrilDeGrupos(
 	// y las acciones quedan ancladas a la derecha, fuera del desplazamiento:
 	// si viajaran dentro, buscar exigiría recorrer el carril entero.
 	val desplazamiento = rememberScrollState()
-	LaunchedEffect(elegido, accionConFoco) {
+
+	// **Se para en el borde de una pastilla, no donde caiga** (01-ene). Antes
+	// era `(elegido − 2) × 100`, cien píxeles a ojo por grupo, y los grupos no
+	// miden todos lo mismo: «Música 6» y «Internacionales 8» se llevan la
+	// mitad de diferencia. Medido en la tele virtual con nueve grupos, el
+	// carril paraba a media palabra y «Series 10» se leía «ries 10». Una
+	// palabra partida a media letra no dice «hay más a la izquierda»: parece
+	// un fallo de dibujo.
+	//
+	// Así que cada pastilla apunta dónde empieza y el desplazamiento va a una
+	// de esas marcas. Nada más las mueve —el carril no tiene vistas
+	// enfocables, lo recorre nuestro manejador de teclas—, así que lo que se
+	// pone aquí es lo que se ve. De paso se va el 100 mágico (§5.7).
+	// Se mide en coordenadas de pantalla y se desplaza **por diferencia**, no
+	// a una posición absoluta: así no hace falta saber en qué sistema de
+	// coordenadas vive cada pastilla —que depende de dónde caiga el modificador
+	// en la cadena, y fue el primer intento fallido— y además se corrige solo
+	// esté donde esté el carril en ese momento.
+	val inicioDePastilla = remember { mutableStateMapOf<Int, Float>() }
+	var bordeDelCarril by remember { mutableFloatStateOf(0f) }
+	LaunchedEffect(elegido, accionConFoco, inicioDePastilla.size) {
 		// Con una acción enfocada se va al final: están las últimas.
-		if (accionConFoco != null) desplazamiento.animateScrollTo(desplazamiento.maxValue)
-		else desplazamiento.animateScrollTo((elegido - 2).coerceAtLeast(0) * 100)
+		if (accionConFoco != null) {
+			desplazamiento.animateScrollTo(desplazamiento.maxValue)
+		} else {
+			// **Se elige la última pastilla a la que de verdad se puede
+			// llegar.** Ése era el fallo, y costó tres intentos: pedir el
+			// inicio de la pastilla «elegido − 2» daba 1271 con un tope de
+			// 597, el desplazamiento se quedaba pegado al final —medido—, y
+			// el final **no** es el borde de una pastilla: ahí es donde
+			// «Series 10» se partía en «ries 10». Retrocediendo hasta una que
+			// quepa, el borde izquierdo siempre cae donde empieza un grupo.
+			val ahora = desplazamiento.value
+			fun dentroDelCarril(k: Int): Int? =
+				inicioDePastilla[k]?.let { (it - bordeDelCarril + ahora).roundToInt() }
+
+			var cual = (elegido - 2).coerceAtLeast(0)
+			var destino = dentroDelCarril(cual) ?: return@LaunchedEffect
+			while (cual > 0 && destino > desplazamiento.maxValue) {
+				cual--
+				destino = dentroDelCarril(cual) ?: return@LaunchedEffect
+			}
+			desplazamiento.animateScrollTo(destino.coerceIn(0, desplazamiento.maxValue))
+		}
 	}
 
 	Row(
@@ -458,7 +504,11 @@ private fun CarrilDeGrupos(
 	// Internacionales, Todos y Favoritos. El ancho mínimo es lo que hace que
 	// las dos cosas convivan: dentro de un desplazamiento la fila se mide al
 	// contenido, y entonces repartir no reparte nada.
-	BoxWithConstraints(modifier = Modifier.weight(1f)) {
+	BoxWithConstraints(
+		modifier = Modifier
+			.weight(1f)
+			.onGloballyPositioned { bordeDelCarril = it.positionInRoot().x },
+	) {
 	val aLoAncho = maxWidth
 	Row(
 		modifier = Modifier.horizontalScroll(desplazamiento).widthIn(min = aLoAncho),
@@ -469,6 +519,7 @@ private fun CarrilDeGrupos(
 			val esEste = i == elegido
 			Row(
 				modifier = Modifier
+					.onGloballyPositioned { inicioDePastilla[i] = it.positionInRoot().x }
 					.clip(RoundedCornerShape(50))
 					.background(if (esEste) LiveTvPaleta.elevado else Color.Transparent)
 					// El anillo sólo cuando el foco está **en el carril**: si no,
@@ -524,29 +575,6 @@ private fun CarrilDeGrupos(
 		}
 	}
 
-	// **Un velo en el borde por el que el carril ya se movió** (01-ene). Con
-	// nueve grupos y el foco a la derecha, el desplazamiento se para donde le
-	// toca y la pastilla de la izquierda queda partida por la mitad: medido en
-	// la tele virtual, «Series 10» se leía «ries 10». Una palabra cortada a
-	// media letra no se lee como «hay más a la izquierda»; se lee como un
-	// fallo de dibujo.
-	//
-	// Velo y no recorte por pastilla: el desplazamiento lo lleva Compose al
-	// traer el foco a la vista, y forzarlo a posiciones concretas pelearía con
-	// eso cada vez. El velo no toca dónde para, sólo apaga lo partido. Y sólo
-	// a la izquierda: a la derecha, la pastilla cortada **sí** es la señal de
-	// que hay más, y es la que el lienzo enseña.
-	if (desplazamiento.value > 0) Box(
-		modifier = Modifier
-			.align(Alignment.CenterStart)
-			.fillMaxHeight()
-			.width(ANCHO_DEL_VELO)
-			.background(
-				Brush.horizontalGradient(
-					listOf(LiveTvPaleta.fondo, LiveTvPaleta.fondo.copy(alpha = 0f)),
-				),
-			),
-	)
 	}
 	}
 }
@@ -1052,6 +1080,3 @@ private val FORMATO_HORA: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm"
 
 private fun hora(ms: Long): String =
 	Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(FORMATO_HORA)
-
-/** Cuánto mide el velo del borde del carril. */
-private val ANCHO_DEL_VELO = 28.dp
