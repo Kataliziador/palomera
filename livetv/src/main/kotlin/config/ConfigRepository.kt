@@ -168,7 +168,16 @@ class ConfigRepository(context: Context) {
 
 			if (config != null) {
 				guardarCache(cacheFile, descargada)
-				LiveLog.info("config.desdeRed", "canales" to config.channels.size)
+				// **Dice si fue firmada**, y sin eso la lista por abonado no se
+				// puede diagnosticar: el 01-ene, probándola en la tele virtual,
+				// el canal excluido seguía saliendo y esta línea no permitía
+				// distinguir «la app no mandó la sesión» de «el panel devolvió
+				// la lista entera». Son dos fallos en dos proyectos distintos.
+				LiveLog.info(
+					"config.desdeRed",
+					"canales" to config.channels.size,
+					"firmada" to (cabecera != null),
+				)
 				return@withContext ConfigResult(config, ConfigOrigin.RED)
 			}
 		}

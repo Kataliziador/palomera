@@ -134,6 +134,112 @@ Samsung— no mandan `Authorization`, así que tienen que seguir recibiendo la
 lista común. Por eso la cabecera entra en la **1.0.1** de las tres y no en lo
 que ya está hecho (ver abajo).
 
+#### Quién decide si la app manda la cabecera: el site
+
+**Añadido el 28-dic, y es el campo que hace utilizable todo lo de arriba.**
+Hasta ese día lo decidía un interruptor del menú de desarrollador de cada caja,
+apagado de fábrica — o sea que la lista por abonado y la pantalla de perfiles
+**sólo funcionaban en una caja que alguien hubiera tocado a mano, de una en
+una**. Eso no es una preferencia del abonado: es una decisión de despliegue
+—«este site ya tiene panel»— guardada en el peor sitio posible, y es el mismo
+argumento que `CLAUDE.md` §6 hace para los `deviceOverrides`, sólo que peor,
+porque allí es por site y aquí era por caja.
+
+La raíz del `config.json` **común** —el que se sirve sin cabecera— gana un
+campo opcional:
+
+```json
+"listaPorAbonado": true
+```
+
+| lo que trae el config común | qué hace la app |
+|---|---|
+| `true` | vuelve a pedirlo **con** cabecera: su lista y sus perfiles |
+| `false` | lista común, y **borra lo que este site hubiera declarado antes** |
+| el campo no está | **lo que ese site declarara la última vez**; si nunca declaró nada, lista común |
+
+**Corregida el 01-ene, y decía lo contrario de lo que hacen las apps.** Esta
+tabla describía el **primer contacto** —una caja que llega a un site del que no
+sabe nada— como si fuera el estado estable, así que su fila del campo ausente
+decía «lista común» cuando lo que Android TV y Roku hacen, los dos, es
+conservar lo aprendido. El error estaba sólo en el documento: el código de las
+dos apps ya coincidía entre sí.
+
+**Así se apaga: `listaPorAbonado: false` explícito.** Quitar el campo **no**
+apaga nada en un site que ya lo había declarado. Es la única forma de volver a
+la lista común sin esperar a que caduque nada, y es lo que el panel emite.
+
+**Ausente y `false` no son lo mismo, y ahora se nota:** uno es «este servicio
+todavía no habla de esto» y el otro «este site dice que no».
+
+#### Qué ve el abonado cuando la lista no llega
+
+Desde el 01-ene, y **acordado con el port de Roku para que las dos apps se
+comporten igual**. Con lista por abonado, «la última lista que se bajó» deja de
+ser una sola cosa: cada perfil tiene la suya, y servir la equivocada es peor que
+no servir ninguna.
+
+| situación | qué se enseña |
+|---|---|
+| la petición firmada falla por red | la última lista guardada **de ese mismo perfil** |
+| ese perfil todavía no tiene copia | **sin canales**, con el aviso de que no se pudo hablar con el servidor |
+| **401** o **403** | lo que ya dice este documento: no se usa ninguna copia |
+
+**Nunca la lista común ni la de otro perfil.** El daño no es simétrico: de un
+perfil infantil al del titular sobran canales que el control parental no filtra,
+porque para la app están en su lista y se abren por número, por canal siguiente,
+desde favoritos y desde el último visto.
+
+**Consecuencia para quien escribe el servicio:** la caché de la app se indexa
+ahora por servidor **y abonado**, así que un site puede servir listas distintas
+a dos sesiones del mismo contrato sin que se pisen en la caja. Eso ya se
+esperaba del contrato; lo que no estaba escrito es que la app lo cumpliera.
+
+**Por qué ausente conserva y no borra.** El campo lo emite el servicio en
+tiempo de ejecución desde algo que ya tiene (`if sesion and
+config.panel_secreto:`), así que un `config.json` sin él es casi siempre una
+versión vieja del servicio, no un site que se quedó sin panel. Borrar por eso
+le quitaría a todos los abonados de ese site la lista de su plan mientras
+alguien redespliega — y el síntoma sería **ver más canales**, que es un fallo
+que no se parece a un fallo y que nadie reporta.
+
+**El riesgo de conservar está tapado por el otro lado.** Lo que daba miedo era
+un site que pierde el panel con cajas que siguen firmando: el 401 es
+`SESION_NO_VALE` y manda a la pantalla del código. **El panel entrega la lista
+común aunque le llegue la sesión**, así que ese camino ya no acaba en 401. El
+que sigue abierto es el secreto *mal* puesto, que por la decisión del 19-dic
+falla ruidosamente a propósito.
+
+**La regla es una sola y vive en un sitio:** `recordarDeclarado(previo,
+llegado)` en `livetv/config/SesionAlPedirConfig.kt`, con pruebas, porque es la
+misma que leen Roku y las smart TV. Antes vivía dentro de la clase que toca el
+almacenamiento de Android, donde no se podía ejercitar sin un `Context` — y por
+eso el documento pudo desviarse sin que nada saltara.
+
+**Por qué no se encendió de fábrica y ya.** Porque un site cuyo secreto de
+panel no esté puesto contesta **401**, y un 401 manda al abonado a la pantalla
+del código (tabla de arriba). Una APK que mandara siempre la cabecera no
+dejaría a esos abonados con la lista común: los mandaría a pedirle un código a
+su proveedor.
+
+**Y lo declara quien lo sabe, no quien se lo creyó.** El servicio ya decide en
+tiempo de ejecución con `if sesion and config.panel_secreto:` (`canales/app.py`,
+leído el 28-dic): emitir el campo es publicar algo que ya tiene. Un campo en el
+registro habría sido una línea que alguien teclea al dar de alta el site, y el
+día que se olvidara, ese site mandaría a sus abonados a la pantalla del código.
+
+**Lo que este campo no arregla:** el secreto *mal* puesto. El 401 es el mismo
+para «no configurado» y «no coincide», a propósito y por la decisión del
+19-dic, así que ése sigue fallando ruidosamente. La versión fuerte —que el
+servicio **pruebe** el secreto contra el panel antes de declarar el campo,
+igual que ya comprueba Flussonic y la guía en su `/health`— es trabajo de
+`servidor-canales` y está pedida en `INTEGRACION_CANALES.md`.
+
+**Coste: una petición de más, una sola vez por site.** La primera vez la app
+pregunta sin firmar, lee el campo y vuelve a preguntar firmando. A partir de
+ahí lo declarado está apuntado en la caja —por identificador de servidor, no
+por dirección— y la primera petición ya lleva la cabecera.
+
 **El 401 y el 403 los decide el panel, no el servidor de canales**, que sólo
 los propaga con su cuerpo. Así que la diferencia entre «vencida» y «suspendido»
 es la que Jellyfin le da al panel.
