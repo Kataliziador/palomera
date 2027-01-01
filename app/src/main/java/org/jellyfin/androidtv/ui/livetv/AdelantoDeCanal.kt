@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,6 +62,15 @@ import org.jellyfin.livetv.source.ChannelProfile
 fun AdelantoDeCanal(
 	/** El canal en el que el foco **ya se detuvo**. `null` no sintoniza nada. */
 	channel: ChannelProfile?,
+	/**
+	 * Avisa si hay imagen de verdad, para quien dibuje encima.
+	 *
+	 * Lo sabe sólo este componente, y hasta el 01-ene no se lo decía a nadie:
+	 * la pantalla G1 ponía «En vivo» sobre el recuadro pasara lo que pasara, y
+	 * en un canal que no entra eso es un rectángulo negro con las iniciales
+	 * del canal y un distintivo rojo encima diciendo que está en vivo.
+	 */
+	onImagen: (Boolean) -> Unit = {},
 	modifier: Modifier = Modifier,
 ) {
 	val context = LocalContext.current
@@ -69,6 +79,7 @@ fun AdelantoDeCanal(
 	// Mientras no llegue el primer fotograma se ve el logo: un rectángulo negro
 	// durante dos segundos se lee como un canal roto.
 	var hayImagen by remember(channel?.id) { mutableStateOf(false) }
+	LaunchedEffect(hayImagen, channel?.id) { onImagen(hayImagen) }
 	var vista by remember { mutableStateOf<SurfaceView?>(null) }
 
 	Box(

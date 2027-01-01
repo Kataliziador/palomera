@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.livetv
 
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -255,6 +256,17 @@ fun LiveTvPantallaG1(
 					}
 					if (enAccion != null) return@onKeyEvent true
 					if (evento.nativeKeyEvent.repeatCount == 1 && !largoServido) {
+						// **Antes de marcar, fijar dónde estamos** (01-ene).
+						// Marcar el primer favorito hace nacer el grupo «★» al
+						// principio del carril; si el abonado no había elegido
+						// grupo a mano, `grupoId` es nulo y la regla de abajo
+						// busca el primer grupo que contenga este canal, que a
+						// partir de ahora es Favoritos. Medido en la tele
+						// virtual: la lista saltaba sola y el abonado perdía el
+						// sitio en el grupo que estaba recorriendo. Fijarlo
+						// aquí es decir «me quedo donde estoy», que es lo que
+						// esa pulsación pidió y nada más.
+						carril.getOrNull(grupo)?.let { grupoId = it.id }
 						canal?.let(onChannelLongClick)
 						largoServido = true
 					}
@@ -511,6 +523,30 @@ private fun CarrilDeGrupos(
 			)
 		}
 	}
+
+	// **Un velo en el borde por el que el carril ya se movió** (01-ene). Con
+	// nueve grupos y el foco a la derecha, el desplazamiento se para donde le
+	// toca y la pastilla de la izquierda queda partida por la mitad: medido en
+	// la tele virtual, «Series 10» se leía «ries 10». Una palabra cortada a
+	// media letra no se lee como «hay más a la izquierda»; se lee como un
+	// fallo de dibujo.
+	//
+	// Velo y no recorte por pastilla: el desplazamiento lo lleva Compose al
+	// traer el foco a la vista, y forzarlo a posiciones concretas pelearía con
+	// eso cada vez. El velo no toca dónde para, sólo apaga lo partido. Y sólo
+	// a la izquierda: a la derecha, la pastilla cortada **sí** es la señal de
+	// que hay más, y es la que el lienzo enseña.
+	if (desplazamiento.value > 0) Box(
+		modifier = Modifier
+			.align(Alignment.CenterStart)
+			.fillMaxHeight()
+			.width(ANCHO_DEL_VELO)
+			.background(
+				Brush.horizontalGradient(
+					listOf(LiveTvPaleta.fondo, LiveTvPaleta.fondo.copy(alpha = 0f)),
+				),
+			),
+	)
 	}
 	}
 }
@@ -834,12 +870,21 @@ private fun PanelDelCanal(
 	// ese prefijo; el foco no puede pasar de ahí, que es lo que permite quitar
 	// el desplazamiento sin esconder nada que se pueda elegir.
 	Column(modifier = modifier) {
+		// **El distintivo sólo con imagen**, y es un defecto medido el 01-ene
+		// en la tele virtual con un canal de dirección muerta: el recuadro era
+		// negro con las iniciales del canal y encima, en rojo, «En vivo». Al
+		// abonado se le estaba diciendo lo contrario de lo que veía, en la
+		// única pantalla donde podría haberse enterado de que ese canal no
+		// entra. Mientras sintoniza tampoco: un distintivo que parpadea en
+		// cada movimiento del foco es peor que ninguno.
+		var hayImagen by remember(enReposo?.id) { mutableStateOf(false) }
 		Box {
 			AdelantoDeCanal(
 				channel = enReposo,
+				onImagen = { hayImagen = it },
 				modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
 			)
-			Text(
+			if (hayImagen) Text(
 				text = "En vivo",
 				color = LiveTvPaleta.tinta,
 				fontSize = 12.sp,
@@ -1007,3 +1052,6 @@ private val FORMATO_HORA: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm"
 
 private fun hora(ms: Long): String =
 	Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(FORMATO_HORA)
+
+/** Cuánto mide el velo del borde del carril. */
+private val ANCHO_DEL_VELO = 28.dp
