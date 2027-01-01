@@ -45,6 +45,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
+import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.ui.ScreensaverLock
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
@@ -1076,7 +1077,14 @@ private fun PantallaDeAviso(
 		Column(modifier = Modifier.align(Alignment.Center)) {
 			Text(text = titulo, color = Color.White, fontSize = 26.sp)
 			if (mensaje != null) Text(text = mensaje, color = LiveTvPaleta.tintaApagada)
-			if (detalle != null) Text(text = detalle, color = LiveTvPaleta.tintaSutil, fontSize = 14.sp)
+			// Sólo en depuración, por lo mismo que la línea de la barra: aquí
+			// se pinta `plan.reason`, que es la cadena del motor encadenando
+			// motivos —«detección propia», nombres de códec, banderas— y no
+			// una frase para nadie. Es la falla del detalle técnico por otra
+			// puerta, vista el 01-ene al repasar las capturas.
+			if (detalle != null && BuildConfig.DEBUG) {
+				Text(text = detalle, color = LiveTvPaleta.tintaSutil, fontSize = 14.sp)
+			}
 			// Se dice lo que se puede hacer, no solo lo que falla. Un canal que
 			// explica no genera una llamada a soporte (CLAUDE.md §2).
 			if (zapeoVivo) Text(

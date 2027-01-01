@@ -37,6 +37,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.Text
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import org.jellyfin.androidtv.ui.livetv.digitoDe
 import org.jellyfin.androidtv.ui.livetv.LiveTvPaleta
 import org.jellyfin.livetv.perfiles.MarcadoDePin
 
@@ -81,11 +86,53 @@ fun TecladoDePin(
 ) {
 	var marcado by remember { mutableStateOf("") }
 	val primera = remember { FocusRequester() }
+	// El manejador de teclas se declara antes que la rejilla, así que recibe
+	// la acción por aquí en vez de duplicar la regla de `MarcadoDePin`.
+	var marcarCifra by remember { mutableStateOf<((Char) -> Unit)?>(null) }
 
+	// **Abre con el «1» marcado, y eso hay que dejarlo escrito porque costó
+	// tres intentos creer lo contrario.** El 01-ene, en la tele virtual, esta
+	// rejilla abría con las nueve teclas apagadas, y la pantalla de perfiles
+	// igual. No es de la app: era la prueba.
+	//
+	// El emulador arranca en **modo táctil** —`mInTouchMode=true`, leído de
+	// `dumpsys window -a`— y navegarlo con `input tap` lo mantiene ahí. En
+	// modo táctil lo que es enfocable por `clickable` no recibe el foco y
+	// `requestFocus()` **no lanza ningún error**: por eso 25 peticiones
+	// seguidas salieron «bien» y ninguna tecla se encendió. Una flecha del
+	// mando saca al sistema de ese modo, y entonces esta línea funciona a la
+	// primera. Medido el 02-ene: con `mInTouchMode=false` y sin un solo
+	// toque, la pantalla de perfiles abre con el anillo en la primera ficha y
+	// esta rejilla con el «1».
+	//
+	// **Una caja de verdad no está en ese modo**: no tiene pantalla táctil.
+	// Lo que sí hay que recordar es que una prueba hecha a toques no puede
+	// juzgar el foco inicial de nada.
 	LaunchedEffect(bloqueado) { if (!bloqueado) runCatching { primera.requestFocus() } }
 
 	Box(
-		modifier = modifier.fillMaxSize().background(LiveTvPaleta.fondo),
+		modifier = modifier
+			.fillMaxSize()
+			.background(LiveTvPaleta.fondo)
+			// **Las cifras del mando escriben**, que es lo que este archivo
+			// llevaba escrito desde el principio y no hacía: no existía
+			// ningún manejador de teclas. Medido el 01-ene, teclear el PIN
+			// con los números del mando no ponía ni un punto, y había que
+			// llegar a cada cifra con la cruceta.
+			//
+			// La rejilla se queda —hay mandos de caja de ISP sin cifras, y en
+			// Roku la mayoría no las tiene—, pero quien las tenga no debería
+			// recorrer un teclado en pantalla para teclear cuatro números.
+			//
+			// Se atiende al **bajar** y se reusa `digitoDe`, que ya traduce
+			// las dos filas de cifras que manda un mando.
+			.onKeyEvent { evento ->
+				if (evento.type != KeyEventType.KeyDown) return@onKeyEvent false
+				if (bloqueado || esperando) return@onKeyEvent false
+				val c = digitoDe(evento.key) ?: return@onKeyEvent false
+				marcarCifra?.invoke(c)
+				true
+			},
 		contentAlignment = Alignment.Center,
 	) {
 		Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -176,6 +223,7 @@ fun TecladoDePin(
 						}
 					}
 				}
+				marcarCifra = marcar
 
 				listOf("123", "456", "789").forEachIndexed { fila, cifras ->
 					Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
