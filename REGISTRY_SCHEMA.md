@@ -283,13 +283,24 @@ propia caja.
 
 | cuándo | qué se ve |
 |---|---|
-| mientras se resuelve quién es el ISP | fondo oscuro y **sólo la firma** |
+| se resuelve, y la caja **ya tiene** marca guardada | fondo oscuro, nada más, unos cuadros |
+| se resuelve, y la caja **no tiene** ninguna | el logo de Palomera con `destello`, sin firma |
 | ISP reconocido, con logo de apertura | **su logo** con su efecto, y la firma debajo |
-| sin ISP reconocido | el logo de Palomera, como siempre |
+| sin ISP reconocido | el logo de Palomera con `destello`, sin firma |
 
 La firma es «Con tecnología de Palomera», blanca al 60 %, centrada abajo, y
-aparece hacia los 1500 ms. No se enseña Palomera mientras se resuelve y se
-cambia después: ese parpadeo en la primera pantalla parece una app que falla.
+aparece hacia los 1500 ms. **Sólo acompaña a la marca del ISP**, que es para lo
+que se escribió: decir de quién es el aparato cuando lo que se ve es la marca de
+otro. Bajo el logo de Palomera diría dos veces lo mismo, y sola sobre el fondo
+—que es lo que esta tabla pedía hasta el 29-dic— es lo que Edgar vio en la caja:
+casi tres segundos de oscuro con una línea gris.
+
+**Y Palomera también se anima, desde el 29-dic** (decisión de Edgar). Antes su
+logo salía quieto, y eso no es el caso raro: es lo que ve una instalación nueva,
+un site sin marca configurada y un abonado cuyo site no tiene la IP registrada.
+La apertura que más veces se ve era la única que no se movía. Es `destello` del
+mismo catálogo, con el acento neutro, y **no retiene el arranque**: dura lo que
+la app tarde en estar lista, así que no añade un milisegundo a nadie.
 
 **Las programa cada app con el logo y los colores del ISP.** Nunca es un vídeo
 ni una animación libre: un vídeo por ISP pesa, tarda y en un Roku Express o una
@@ -555,6 +566,17 @@ antes de saber si el registro siquiera la conoce.
 | `proveedor` | **sí**, o `null` | un cuerpo sin él se trata como «no se supo» |
 | `proveedor.id`, `nombre`, `serverUrl` | **los tres** | falta uno y se descarta entero: un proveedor sin dirección no es medio proveedor, es un nombre que no lleva a ninguna parte |
 | `brand` | no | la marca la pone el site, o la neutra |
+
+**Y `brand` importa igual cuando la petición lleva código.** Desde el 29-dic la
+app guarda las piezas de apertura —`logoAperturaUrl`, `animacion`, y el símbolo y
+el nombre si vienen— **por los dos caminos**: la consulta por IP y el código que
+teclea el abonado. Hasta ese día sólo por el primero, así que un site cuya IP
+pública no está registrada tenía a sus abonados viendo Palomera en **todos** sus
+arranques, con su marca bien configurada en el registro.
+
+No es un campo nuevo ni cambia el formato: es que la respuesta al código tiene
+que traer el mismo `brand` que la respuesta por IP. Si no lo trae, no se rompe
+nada — se ve la apertura de Palomera, igual que hasta hoy.
 
 Sin coincidencia:
 

@@ -2,6 +2,8 @@ package org.jellyfin.livetv.config
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jellyfin.livetv.LiveTuning
 import org.jellyfin.livetv.diagnostics.LiveLog
 import java.io.File
@@ -104,6 +106,27 @@ class CacheDeApertura(private val contexto: Context) {
 	 * el 29-dic: ver [MarcaEnDisco]. Un fallo de escritura no se traga —queda
 	 * en el registro— pero tampoco rompe nada: se pierde el efecto, no el logo.
 	 */
+	/**
+	 * Guarda de una vez las cuatro piezas que decide [aperturaQueSeGuarda].
+	 *
+	 * Está aquí y no en cada pantalla porque **las dos que descubren un
+	 * proveedor tienen que guardar lo mismo**: la consulta por IP del arranque
+	 * y el código que teclea el abonado. Hasta el 29-dic sólo guardaba la
+	 * primera, y quien entraba con código no veía nunca la marca de su ISP.
+	 */
+	suspend fun guarda(apertura: AperturaQueSeGuarda) = withContext(Dispatchers.IO) {
+		asegura(apertura.clave, apertura.logoUrl)
+		// El símbolo y el nombre van detrás del logo a propósito: lo que no
+		// llegue deja el efecto aplicándose al logo entero, que se ve peor que
+		// lo pedido y muchísimo mejor que no verse.
+		asegura(apertura.clave, apertura.simboloUrl, Pieza.SIMBOLO)
+		asegura(apertura.clave, apertura.nombreUrl, Pieza.NOMBRE)
+		// **Y cómo animarlo, que es la otra mitad.** Sin esta línea el arranque
+		// siguiente —que es el que de verdad usa lo guardado— dibuja el logo
+		// plano. Ver [MarcaEnDisco].
+		guardaLaMarca(apertura.clave, apertura.marca)
+	}
+
 	fun guardaLaMarca(host: String, marca: MarcaEnDisco) {
 		runCatching {
 			directorio.mkdirs()

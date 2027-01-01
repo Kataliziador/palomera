@@ -1,0 +1,38 @@
+<!--
+  La palabra «Palomera», sola. Ver `app_logo_simbolo.xml`: son los mismos
+  trazos de `app_logo.xml`, con el recuadro ajustado a lo que pintan —x de 80
+  a 360,5 e y de 11 a 63—. Tres archivos con el mismo dibujo es el precio de
+  poder animar las dos piezas por separado; si se retoca, se retoca en los
+  tres.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="281dp"
+    android:height="52dp"
+    android:viewportWidth="281"
+    android:viewportHeight="52"
+    android:tint="#F4F5F7">
+
+    <group android:translateX="-80" android:translateY="-11">
+        <!-- P -->
+        <path android:pathData="M85,16 L85,58" android:strokeColor="#FFFFFF" android:strokeWidth="10" />
+        <path android:pathData="M90,21 L97,21 A9,9 0 0 1 97,39 L90,39" android:strokeColor="#FFFFFF" android:strokeWidth="10" />
+        <!-- a -->
+        <path android:pathData="M122.5,43 a10,10 0 1 0 20,0 a10,10 0 1 0 -20,0" android:strokeColor="#FFFFFF" android:strokeWidth="9" />
+        <path android:pathData="M147.5,28 L147.5,58" android:strokeColor="#FFFFFF" android:strokeWidth="9" />
+        <!-- l -->
+        <path android:pathData="M164,16 L164,58" android:strokeColor="#FFFFFF" android:strokeWidth="10" />
+        <!-- o -->
+        <path android:pathData="M180.5,43 a10,10 0 1 0 20,0 a10,10 0 1 0 -20,0" android:strokeColor="#FFFFFF" android:strokeWidth="9" />
+        <!-- m -->
+        <path android:pathData="M214.5,58 L214.5,43 A10,10 0 0 1 234.5,43 L234.5,58" android:strokeColor="#FFFFFF" android:strokeWidth="9" />
+        <path android:pathData="M234.5,43 A10,10 0 0 1 254.5,43 L254.5,58" android:strokeColor="#FFFFFF" android:strokeWidth="9" />
+        <!-- e -->
+        <path android:pathData="M293.25,43 A11.5,11.5 0 1 0 289.9,51.1" android:strokeColor="#FFFFFF" android:strokeWidth="8.5" android:strokeLineCap="round" />
+        <path android:pathData="M272.25,43 L292.25,43" android:strokeColor="#FFFFFF" android:strokeWidth="7" android:strokeLineCap="round" />
+        <!-- r -->
+        <path android:pathData="M307,58 L307,43 A10,10 0 0 1 317,33" android:strokeColor="#FFFFFF" android:strokeWidth="9" android:strokeLineCap="round" />
+        <!-- a -->
+        <path android:pathData="M331,43 a10,10 0 1 0 20,0 a10,10 0 1 0 -20,0" android:strokeColor="#FFFFFF" android:strokeWidth="9" />
+        <path android:pathData="M356,28 L356,58" android:strokeColor="#FFFFFF" android:strokeWidth="9" />
+    </group>
+</vector>

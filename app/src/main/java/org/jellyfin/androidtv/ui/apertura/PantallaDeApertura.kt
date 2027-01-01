@@ -26,18 +26,24 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.appcompat.content.res.AppCompatResources
+import androidx.core.graphics.drawable.toBitmap
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.livetv.LiveTuning
 import org.jellyfin.livetv.config.Apertura
 import org.jellyfin.livetv.config.EfectoDeApertura
+import org.jellyfin.livetv.config.ACENTO_NEUTRO
 import org.jellyfin.livetv.config.LoQueSePinta
+import org.jellyfin.livetv.config.efectoQueToca
+import org.jellyfin.livetv.config.hayFirma
 import org.jellyfin.livetv.config.loQueSePinta
 import org.jellyfin.livetv.config.tramo
 import java.io.File
@@ -96,32 +102,62 @@ fun PantallaDeApertura(
 		// parpadeo Palomera → ISP, y el remedio salió peor que la enfermedad.
 		// Un parpadeo dura un cuadro; lo que Edgar vio el 28-dic en la caja
 		// fueron casi tres segundos de fondo oscuro con una línea gris.
-		when (loQueSePinta(plan, hayLogo = logo != null, hayMarcaGuardada = hayMarcaGuardada)) {
-			LoQueSePinta.PALOMERA -> {
-				LogoDePalomera()
-				return@Box
-			}
+		val que = loQueSePinta(plan, hayLogo = logo != null, hayMarcaGuardada = hayMarcaGuardada)
 
-			// Unos cuadros con el fondo, esperando al logo del ISP que ya está
-			// en disco. Lo de antes es la ventana de arranque de Android, del
-			// mismo color, así que no se ve nada: ni un parpadeo de Palomera
-			// ni un salto.
-			LoQueSePinta.FONDO -> return@Box
+		// Unos cuadros con el fondo, esperando al logo del ISP que ya está en
+		// disco. Lo de antes es la ventana de arranque de Android, del mismo
+		// color, así que no se ve nada: ni un parpadeo de Palomera ni un salto.
+		if (que == LoQueSePinta.FONDO) return@Box
 
-			LoQueSePinta.MARCA_DEL_ISP -> Unit
+		// **Palomera se dibuja con el mismo motor que el ISP** desde el 29-dic
+		// (ver [efectoQueToca]), y por eso hay que rasterizarla: su logo es un
+		// vector y [EfectoDibujado] trabaja con mapas de bits. Si no se pudiera,
+		// se pinta quieta como hasta hoy — una apertura sin animación es un
+		// detalle, una pantalla en negro no lo es.
+		val palomera = recordarVector(R.drawable.app_logo)
+		if (que == LoQueSePinta.PALOMERA && palomera == null) {
+			LogoDePalomera()
+			return@Box
 		}
+		// **Partida en dos, igual que la marca de un ISP que manda las tres
+		// piezas** (decisión de Edgar del 29-dic). Con el logo entero,
+		// `destello` giraba la palabra, y a media vuelta «Palomera» se lee al
+		// revés. Si alguna de las dos no se pudiera rasterizar, `partido` se
+		// apaga solo y vuelve a girar el logo completo.
+		val palomeraSimbolo = recordarVector(R.drawable.app_logo_simbolo)
+		val palomeraNombre = recordarVector(R.drawable.app_logo_nombre)
+		val palomeraPartida = palomeraSimbolo != null && palomeraNombre != null
+
+		val esDelIsp = que == LoQueSePinta.MARCA_DEL_ISP
+		val suSimbolo = when {
+			esDelIsp -> simbolo
+			palomeraPartida -> palomeraSimbolo
+			else -> palomera
+		}
+		val suNombre = if (esDelIsp) nombre else palomeraNombre
+		val suLogo = if (esDelIsp) logo else palomera
+		// El acento de un ISP no pinta el halo de **nuestro** logo. Pasa cuando
+		// su PNG no se pudo decodificar: el plan es del ISP y lo que se ve es
+		// Palomera.
+		val suAcento = if (esDelIsp) acento else Color(ACENTO_NEUTRO)
+		val suEfecto = efectoQueToca(que, efecto)
 
 		var ms by remember { mutableLongStateOf(0L) }
-		LaunchedEffect(efecto) {
+		LaunchedEffect(suEfecto) {
 			val cero = withFrameMillis { it }
 			while (ms < LiveTuning.APERTURA_MAX_MS) {
 				ms = withFrameMillis { it } - cero
 			}
+			// Para Palomera no cambia nada y da igual llamarlo: su apertura no
+			// retiene el arranque —`ProgresoDeApertura.empieza` la da por
+			// terminada en cuanto empieza— así que dura lo que tarde la app en
+			// estar lista, y la animación se ve en ese hueco. Animarla **no**
+			// añade ni un milisegundo al arranque de nadie.
 			alTerminarElTope()
 		}
 
-		EfectoDibujado(efecto, ms, simbolo, nombre, logo, acento)
-		Firma(alpha = 0.6f * tramo(ms, FIRMA_DESDE_MS, FIRMA_DESDE_MS + 400))
+		EfectoDibujado(suEfecto, ms, suSimbolo, suNombre, suLogo, suAcento)
+		if (hayFirma(que)) Firma(alpha = 0.6f * tramo(ms, FIRMA_DESDE_MS, FIRMA_DESDE_MS + 400))
 	}
 }
 
@@ -476,6 +512,33 @@ private fun Firma(alpha: Float) {
 	}
 }
 
+/**
+ * Un vector de la app como mapa de bits, para que [EfectoDibujado] pueda moverlo.
+ *
+ * El motor de efectos trabaja con mapas de bits porque las piezas de un ISP
+ * llegan como PNG; las nuestras son vectores, así que hay que rasterizarlas. Se
+ * hace una vez por pantalla.
+ *
+ * **La proporción sale del propio dibujo**, no de un número escrito aquí: las
+ * tres piezas tienen recuadros distintos y escribir sus altos a mano era pedir
+ * que una saliera aplastada el día que alguien ajuste un recuadro.
+ *
+ * El ancho es holgado a propósito: el logo ocupa el 35 % de la pantalla, o sea
+ * ~670 px en una caja de 1080p, así que a 1098 no se ve el pixel ni en una de 4K
+ * escalando.
+ */
+@Composable
+private fun recordarVector(id: Int): ImageBitmap? {
+	val contexto = LocalContext.current
+	return remember(contexto, id) {
+		runCatching {
+			val d = AppCompatResources.getDrawable(contexto, id) ?: return@runCatching null
+			val alto = ANCHO_PALOMERA_PX * d.intrinsicHeight / d.intrinsicWidth
+			d.toBitmap(width = ANCHO_PALOMERA_PX, height = alto).asImageBitmap()
+		}.getOrNull()
+	}
+}
+
 @Composable
 private fun LogoDePalomera() {
 	Image(
@@ -527,3 +590,6 @@ private const val VUELTAS_DE_ORBITA = 1.6
 private const val GIROS_DE_MONEDA = 2.5
 private const val PARPADEOS = 2.0
 private const val FIRMA_DESDE_MS = 1_500L
+
+/** Ancho al que se rasteriza el logo de Palomera. Ver [recordarLogoDePalomera]. */
+private const val ANCHO_PALOMERA_PX = 1_098

@@ -23,11 +23,15 @@ import org.jellyfin.androidtv.auth.model.UnableToConnectState
 import org.jellyfin.androidtv.databinding.FragmentServerAddBinding
 import org.jellyfin.androidtv.ui.startup.ServerAddViewModel
 import org.jellyfin.androidtv.util.getSummary
-import org.jellyfin.livetv.config.RegistryRepository
 import org.jellyfin.livetv.config.AltaDecidida
+import org.jellyfin.livetv.config.CacheDeApertura
+import org.jellyfin.livetv.config.Proveedor
+import org.jellyfin.livetv.config.RegistryRepository
 import org.jellyfin.livetv.config.RespuestaProveedor
+import org.jellyfin.livetv.config.aperturaQueSeGuarda
 import org.jellyfin.livetv.config.decidirAlta
 import org.jellyfin.livetv.diagnostics.DevOptions
+import org.jellyfin.livetv.diagnostics.LiveLog
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import kotlinx.coroutines.launch
 
@@ -264,7 +268,11 @@ class ServerAddFragment : Fragment() {
 			val r = registro.proveedor(direccionDelRegistro, codigo)
 			binding.codigoConfirmar.isEnabled = true
 			when (r) {
-				is RespuestaProveedor.Encontrado -> ofrecer(r.proveedor.nombre, r.proveedor.serverUrl)
+				is RespuestaProveedor.Encontrado -> {
+					guardarSuApertura(r.proveedor)
+					ofrecer(r.proveedor.nombre, r.proveedor.serverUrl)
+				}
+
 				RespuestaProveedor.Ninguno ->
 					binding.proveedorEstado.setText(R.string.livetv_proveedor_codigo_malo)
 				// Un código bueno rechazado por el límite no es un código
@@ -275,6 +283,36 @@ class ServerAddFragment : Fragment() {
 					binding.proveedorEstado.setText(R.string.livetv_proveedor_sin_red)
 			}
 		}
+	}
+
+	/**
+	 * Guarda el logo de apertura del proveedor que acaba de reconocerse.
+	 *
+	 * **Añadido el 29-dic, y es un hueco que llevaba desde el principio.** Las
+	 * piezas de apertura sólo se guardaban en `StartupActivity`, con la consulta
+	 * **por IP**. Un site cuya IP pública no está registrada no se resuelve así:
+	 * su abonado entra con el código que le dio su proveedor, y por ese camino
+	 * no se guardaba nada. Resultado: veía el logo de Palomera **en todos sus
+	 * arranques**, teniendo su ISP logo y efecto configurados.
+	 *
+	 * Se guarda aquí y no al confirmar porque **es el único momento en que la
+	 * respuesta está en la mano**: lo que sigue es la pantalla de alta de
+	 * siempre, que sólo recibe una dirección. Guardar de más no cuesta —si el
+	 * abonado se arrepiente, queda un PNG de 100 KB que nadie mira— y guardar
+	 * de menos cuesta un arranque sin marca cada día.
+	 *
+	 * No retiene la pantalla: si la descarga falla, el abonado entra igual y la
+	 * marca sale cuando se pueda.
+	 */
+	private suspend fun guardarSuApertura(proveedor: Proveedor) {
+		val guardable = aperturaQueSeGuarda(proveedor.serverUrl, proveedor.brand) ?: return
+		runCatching { CacheDeApertura(requireContext()).guarda(guardable) }
+			.onFailure {
+				LiveLog.warn(
+					"marca.aperturaPorCodigoNoSeGuardo",
+					"detalle" to (it.message ?: it::class.simpleName),
+				)
+			}
 	}
 
 	/** Hay proveedor: se enseña su nombre y el botón que lo confirma. */
