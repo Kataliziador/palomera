@@ -140,7 +140,18 @@ fun LiveTvPantallaG1(
 	// El carril lleva además un «Todos», que no es un grupo del operador sino
 	// el lineup entero: es para quien quiere recorrerlo sin saltar de grupo.
 	val carril = remember(sections, totalCanales) {
-		val todos = sections.flatMap { it.channels }.distinctBy { it.id }
+		// **Sin los favoritos, y eso es un defecto medido** (01-ene). Con
+		// ellos dentro, el canal marcado se colaba al **principio** de
+		// «Todos» —la sección «★» va la primera y `distinctBy` se queda con
+		// la primera aparición—, así que marcar un favorito **reordenaba el
+		// lineup entero** y todo lo demás subía un puesto.
+		//
+		// Se veía en dos sitios a la vez y parecían dos fallos: el «94 de 94»
+		// pasaba a «93 de 94» sin que el abonado cambiara de canal, y la fila
+		// con el foco dejaba de ser la que el panel enseñaba. Es la misma
+		// cuenta que ya hace [posicionEnElLineup], por la misma razón.
+		val todos = sections.filter { it.id != "__favoritos" }
+			.flatMap { it.channels }.distinctBy { it.id }
 		if (sections.size <= 1) sections
 		else sections + ChannelSection("__todos", "Todos", todos)
 	}
@@ -547,34 +558,40 @@ private fun CarrilDeGrupos(
 				)
 			}
 		}
-
-		// **Dentro del desplazamiento, no ancladas a la derecha.** Ancladas
-		// pisaban el último grupo: medido en la tele virtual, «Buscar canal»
-		// se comía «Música». El lienzo no dibuja ninguna acción en este carril
-		// —las dos son nuestras—, así que lo que no puede pasar es que le
-		// quiten sitio a un grupo. En la APK de Play sólo va «Buscar canal»,
-		// porque «Diagnóstico» es de depuración, y ahí los once grupos y ella
-		// caben; con las dos, el carril se desplaza y se ve que hay más.
-		acciones.forEachIndexed { i, etiqueta ->
-			val esEsta = accionConFoco == i
-			Spacer(modifier = Modifier.width(8.dp))
-			Text(
-				text = etiqueta,
-				color = if (esEsta) LiveTvPaleta.tinta else LiveTvPaleta.tintaApagada,
-				fontSize = 13.sp,
-				maxLines = 1,
-				modifier = Modifier
-					.clip(RoundedCornerShape(50))
-					.background(if (esEsta) LiveTvPaleta.elevado else LiveTvPaleta.mosaico)
-					.then(
-						if (esEsta) Modifier.border(2.dp, LiveTvPaleta.tinta, RoundedCornerShape(50))
-						else Modifier,
-					)
-					.padding(horizontal = 10.dp, vertical = 2.dp),
-			)
-		}
+	}
 	}
 
+	// **Fuera del desplazamiento, ancladas a la derecha** (01-ene). Estaban
+	// dentro, y desde que el carril se para en el borde de una pastilla eso
+	// dejaba «Diagnóstico» cortado por la derecha: el carril ya no puede
+	// llegar al final, porque el final no es el borde de ninguna pastilla.
+	//
+	// Dentro estuvieron por una razón que ya no se cumple: ancladas
+	// «pisaban» un grupo, porque el carril no sabía dónde paraba y el grupo
+	// elegido podía quedar debajo. Ahora lo sabe —mide cada pastilla— y el
+	// ancho que las acciones se lleven es sitio que el desplazamiento
+	// descuenta solo.
+	//
+	// Y es lo que les toca: el lienzo no dibuja ninguna acción en este
+	// carril, las dos son nuestras, y una de ellas —«Diagnóstico»— ni
+	// siquiera viaja en la APK de Play.
+	acciones.forEachIndexed { i, etiqueta ->
+		val esEsta = accionConFoco == i
+		Spacer(modifier = Modifier.width(8.dp))
+		Text(
+			text = etiqueta,
+			color = if (esEsta) LiveTvPaleta.tinta else LiveTvPaleta.tintaApagada,
+			fontSize = 13.sp,
+			maxLines = 1,
+			modifier = Modifier
+				.clip(RoundedCornerShape(50))
+				.background(if (esEsta) LiveTvPaleta.elevado else LiveTvPaleta.mosaico)
+				.then(
+					if (esEsta) Modifier.border(2.dp, LiveTvPaleta.tinta, RoundedCornerShape(50))
+					else Modifier,
+				)
+				.padding(horizontal = 10.dp, vertical = 2.dp),
+		)
 	}
 	}
 }
@@ -656,7 +673,10 @@ private fun ColumnasDeCanales(
 
 	// Seguir al foco: con más de veinte canales, la fila enfocada puede estar
 	// fuera de pantalla y una lista que no sigue al foco es media lista.
-	LaunchedEffect(foco.canal, canales.size) {
+	// Se vuelve a mirar cuando cambia la **lista**, no sólo cuántos hay:
+	// marcar un favorito la reconstruye sin cambiar su tamaño, y con la clave
+	// vieja la lista se quedaba donde estaba con el foco fuera de pantalla.
+	LaunchedEffect(foco.canal, canales) {
 		val fila = MovimientoEnG1.filaDe(foco.canal, canales.size)
 		val paso = alto + separacion
 		val arriba = fila * paso.value.toInt()
