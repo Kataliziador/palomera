@@ -37,6 +37,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.Text
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.key
+import org.jellyfin.androidtv.ui.livetv.digitoDe
 import org.jellyfin.androidtv.ui.livetv.LiveTvPaleta
 import org.jellyfin.livetv.perfiles.MarcadoDePin
 
@@ -81,11 +86,45 @@ fun TecladoDePin(
 ) {
 	var marcado by remember { mutableStateOf("") }
 	val primera = remember { FocusRequester() }
+	// El manejador de teclas se declara antes que la rejilla, así que recibe
+	// la acción por aquí en vez de duplicar la regla de `MarcadoDePin`.
+	var marcarCifra by remember { mutableStateOf<((Char) -> Unit)?>(null) }
 
+	// **Sigue abriendo sin ninguna tecla marcada, y no es de aquí** (medido
+	// el 01-ene en la tele virtual). Se probaron tres cosas y ninguna lo
+	// arregló: insistir con la petición de foco —25 vueltas, ninguna lanzó
+	// excepción y ninguna tecla lo recibió—, mirar el foco desde la tecla en
+	// vez de desde el contenedor, y quedarse el foco de Android en la vista
+	// del fragmento.
+	//
+	// Lo que sí se aprendió: **la pantalla de perfiles abre igual de apagada**,
+	// así que no es del teclado. Queda anotado sin arreglar en vez de dejar
+	// aquí un bucle que no hace nada.
 	LaunchedEffect(bloqueado) { if (!bloqueado) runCatching { primera.requestFocus() } }
 
 	Box(
-		modifier = modifier.fillMaxSize().background(LiveTvPaleta.fondo),
+		modifier = modifier
+			.fillMaxSize()
+			.background(LiveTvPaleta.fondo)
+			// **Las cifras del mando escriben**, que es lo que este archivo
+			// llevaba escrito desde el principio y no hacía: no existía
+			// ningún manejador de teclas. Medido el 01-ene, teclear el PIN
+			// con los números del mando no ponía ni un punto, y había que
+			// llegar a cada cifra con la cruceta.
+			//
+			// La rejilla se queda —hay mandos de caja de ISP sin cifras, y en
+			// Roku la mayoría no las tiene—, pero quien las tenga no debería
+			// recorrer un teclado en pantalla para teclear cuatro números.
+			//
+			// Se atiende al **bajar** y se reusa `digitoDe`, que ya traduce
+			// las dos filas de cifras que manda un mando.
+			.onKeyEvent { evento ->
+				if (evento.type != KeyEventType.KeyDown) return@onKeyEvent false
+				if (bloqueado || esperando) return@onKeyEvent false
+				val c = digitoDe(evento.key) ?: return@onKeyEvent false
+				marcarCifra?.invoke(c)
+				true
+			},
 		contentAlignment = Alignment.Center,
 	) {
 		Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -176,6 +215,7 @@ fun TecladoDePin(
 						}
 					}
 				}
+				marcarCifra = marcar
 
 				listOf("123", "456", "789").forEachIndexed { fila, cifras ->
 					Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -329,7 +329,7 @@ private fun ChannelRow(
 					val digito = digitoDe(evento.key) ?: return@onKeyEvent false
 					// Se acota a cuatro cifras: más no existe en ningún lineup y
 					// evita que una pulsación pegada del mando acumule sin fin.
-					if (digitos.length < 4) digitos += digito
+					if (digitos.length < MAX_DIGITOS_DE_CANAL) digitos += digito
 					true
 				}
 		) {
@@ -771,7 +771,20 @@ private fun SeccionCerrada(mensaje: String) {
 }
 
 /** Segundo y medio: da tiempo a marcar tres cifras sin hacer esperar. */
-private const val NUMBER_ENTRY_TIMEOUT_MS = 1_500L
+/**
+ * Cuánto se espera tras el último dígito antes de sintonizar.
+ *
+ * Deja de ser privada el 01-ene: la usan la lista y la pantalla completa, y
+ * tienen que ser el mismo número. Un abonado que aprendió a marcar en una no
+ * va a teclear a otro ritmo en la otra.
+ */
+internal const val NUMBER_ENTRY_TIMEOUT_MS = 1_500L
+
+/**
+ * Cuántas cifras se aceptan. Más no existe en ningún lineup, y acota lo que
+ * una pulsación pegada del mando puede acumular.
+ */
+internal const val MAX_DIGITOS_DE_CANAL = 4
 
 /**
  * Cada cuánto avanza el reloj de la sección.
@@ -950,7 +963,7 @@ private fun QueDanAhora(franja: FranjaEpg?, ahoraMs: Long, sinSenal: String? = n
 }
 
 /** Acepta tanto la fila superior como el teclado numérico del mando. */
-private fun digitoDe(key: Key): Char? = when (key) {
+internal fun digitoDe(key: Key): Char? = when (key) {
 	Key.Zero, Key.NumPad0 -> '0'
 	Key.One, Key.NumPad1 -> '1'
 	Key.Two, Key.NumPad2 -> '2'
