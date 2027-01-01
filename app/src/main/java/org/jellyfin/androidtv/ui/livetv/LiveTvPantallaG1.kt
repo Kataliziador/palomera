@@ -1,0 +1,839 @@
+package org.jellyfin.androidtv.ui.livetv
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import org.jellyfin.androidtv.ui.base.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import org.jellyfin.livetv.LiveTuning
+import org.jellyfin.livetv.epg.FranjaEpg
+import org.jellyfin.livetv.epg.Programa
+import org.jellyfin.livetv.epg.hayCambioDeDia
+import org.jellyfin.livetv.source.ChannelProfile
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/**
+ * La pantalla G1: grupos arriba, canales a dos columnas, y a la derecha el
+ * canal elegido con su programación.
+ *
+ * **Es un borrador detrás de `DevOptions.pantallaG1Enabled`, apagado de
+ * fábrica.** Con el interruptor apagado manda [LiveTvChannelGrid], que es la
+ * rejilla validada en pantalla y la que enseñan las capturas de la ficha de
+ * Play. Viene del diseño que Edgar eligió el 01-ene.
+ *
+ * ## Por qué existe
+ *
+ * Medido en la Android TV virtual con listas de 90 y de 153 canales: la rejilla
+ * de hoy enseña **ocho canales, crezca lo que crezca la lista**, y cruzar un
+ * grupo de 17 cuesta dieciséis pulsaciones. Aquí caben 18 o 20 y un grupo
+ * entero cabe de una vez, así que el pasillo no se acorta: desaparece.
+ *
+ * ## El foco lo dibuja esta pantalla, no el sistema
+ *
+ * Hay **un solo** elemento enfocable —este— y las flechas las resuelve
+ * [MovimientoEnG1], que es una función pura con pruebas. El anillo blanco se
+ * pinta desde [FocoG1], no desde `isFocused`.
+ *
+ * Suena a ir contra la corriente y es deliberado: las cuatro zonas de esta
+ * pantalla tienen reglas distintas para la misma flecha —la derecha cambia de
+ * columna en una y entra a la guía en la siguiente— y la navegación geométrica
+ * de Compose no sabe nada de eso. Repartir `FocusRequester` por el árbol
+ * dejaría la regla esparcida en seis sitios y sin forma de probarla; y un foco
+ * que se va a donde no debe en una tele no se depura, se sufre (el mando muerto
+ * del 29-dic).
+ *
+ * Cuando [MovimientoEnG1.mover] devuelve `null`, la tecla **se deja pasar**:
+ * es así como se sale de la sección por la izquierda y como se llega a la barra
+ * por arriba.
+ */
+@Composable
+fun LiveTvPantallaG1(
+	/** Favoritos y grupos, ya repartidos por [agruparCanales]. */
+	sections: List<ChannelSection>,
+	/** Cuántos canales tiene el lineup entero, para el «23 de 90». */
+	totalCanales: Int,
+	franja: (ChannelProfile) -> FranjaEpg?,
+	/** Lo que le queda al canal. Ver `Guia.loQueSigue`. */
+	loQueSigue: (ChannelProfile) -> List<Programa>,
+	ahoraMs: Long,
+	accent: Color,
+	onChannelClick: (ChannelProfile) -> Unit,
+	onChannelLongClick: (ChannelProfile) -> Unit,
+	onChannelFocus: (ChannelProfile) -> Unit = {},
+	/** El canal que debe tener el foco al entrar: el último visto. */
+	idConFoco: String?,
+	/**
+	 * Buscar canal y Diagnóstico, que en la rejilla viven en una cabecera que
+	 * aquí no existe. Viajan al final del carril porque es la única fila de
+	 * arriba que esta pantalla tiene, y porque dejarlos fuera los haría
+	 * inalcanzables: con noventa canales, buscar es el camino corto.
+	 */
+	onBuscar: (() -> Unit)? = null,
+	onDiagnostico: (() -> Unit)? = null,
+	modifier: Modifier = Modifier,
+) {
+	if (sections.isEmpty()) return
+
+	// El carril lleva además un «Todos», que no es un grupo del operador sino
+	// el lineup entero: es para quien quiere recorrerlo sin saltar de grupo.
+	val carril = remember(sections, totalCanales) {
+		val todos = sections.flatMap { it.channels }.distinctBy { it.id }
+		if (sections.size <= 1) sections
+		else sections + ChannelSection("__todos", "Todos", todos)
+	}
+
+	// **El grupo se recuerda por identidad, no por posición, y es un defecto
+	// medido.** Marcar el primer favorito hace aparecer el grupo «★» al
+	// principio del carril; con el estado atado a `carril`, ese cambio lo
+	// reiniciaba todo y el abonado acababa en Favoritos sin haberlo pedido.
+	// Visto en la tele virtual el 01-ene al probar la pulsación larga. Lo
+	// mismo pasaría si el lineup cambiara mientras se mira.
+	var grupoId by remember { mutableStateOf<String?>(null) }
+	val grupo = carril.indexOfFirst { it.id == grupoId }.takeIf { it >= 0 }
+		// Todavía sin elegir: se entra por el grupo del último canal visto.
+		?: carril.indexOfFirst { s -> s.channels.any { it.id == idConFoco } }.coerceAtLeast(0)
+
+	// El foco se reinicia al cambiar de grupo, no al cambiar el carril.
+	var foco by remember(carril.getOrNull(grupo)?.id) {
+		mutableStateOf(
+			FocoG1(
+				ZonaG1.LISTA,
+				canal = carril.getOrNull(grupo)
+					?.channels?.indexOfFirst { it.id == idConFoco }?.coerceAtLeast(0) ?: 0,
+			),
+		)
+	}
+
+	// Dentro del carril, el foco puede estar en un grupo o en una de las
+	// acciones del final. `null` es «en un grupo».
+	val acciones = remember(onBuscar, onDiagnostico) {
+		listOfNotNull(
+			onBuscar?.let { "Buscar canal" to it },
+			onDiagnostico?.let { "Diagnóstico" to it },
+		)
+	}
+	var accion by remember { mutableStateOf<Int?>(null) }
+	// Puesto a cierto cuando un ACEPTAR largo ya marcó el favorito, para que el
+	// ARRIBA que llega al soltar no cuente además como pulsación corta.
+	var largoServido by remember { mutableStateOf(false) }
+
+	val seccion = carril.getOrNull(grupo) ?: return
+	// Un grupo puede encoger sin cambiar de identidad —Favoritos al desmarcar—,
+	// y entonces el foco apuntaría fuera de la lista.
+	if (foco.canal >= seccion.channels.size) {
+		foco = foco.copy(canal = (seccion.channels.size - 1).coerceAtLeast(0))
+	}
+	val canales = seccion.channels
+	val canal = canales.getOrNull(foco.canal.coerceIn(0, canales.size - 1))
+	// Atado al canal y **al minuto**, no a `ahoraMs`: con el reloj entero como
+	// clave, cada tic rehacía la consulta de guía y, al recorrer la lista, una
+	// por fotograma. Lo que sigue en un canal no cambia dos veces en un minuto.
+	val minuto = ahoraMs / 60_000
+	val siguen = remember(canal?.id, minuto) { canal?.let(loQueSigue).orEmpty() }
+
+	LaunchedEffect(canal?.id) { canal?.let(onChannelFocus) }
+
+	// El canal del reproductor chico: el enfocado, **pero sólo cuando el foco
+	// lleva un momento quieto**. Recorrer la lista no sintoniza nada (ver
+	// [AdelantoDeCanal]).
+	var canalEnReposo by remember { mutableStateOf<ChannelProfile?>(null) }
+	LaunchedEffect(canal?.id) {
+		delay(LiveTuning.G1_REPOSO_MS)
+		canalEnReposo = canal
+	}
+
+	val pedirFoco = remember { FocusRequester() }
+	LaunchedEffect(Unit) { runCatching { pedirFoco.requestFocus() } }
+
+	Box(
+		modifier = modifier
+			.fillMaxSize()
+			.background(LiveTvPaleta.fondo)
+			.focusRequester(pedirFoco)
+			.focusable()
+			.onKeyEvent { evento ->
+				val esAceptar = evento.key == Key.DirectionCenter || evento.key == Key.Enter
+
+				// **ACEPTAR se resuelve al soltar, y no es un capricho.** Si
+				// entrar al canal ocurriera al bajar la tecla, un ACEPTAR
+				// mantenido haría las dos cosas: abrir el canal y, medio
+				// segundo después, marcar el favorito. Así que al bajar sólo
+				// se atiende la repetición —que es lo que Android manda
+				// cuando se cumple el tiempo de pulsación larga— y lo corto
+				// espera al ARRIBA.
+				if (esAceptar) {
+					// Mantener pulsado marca el favorito, igual que en la
+					// rejilla: es el único gesto que el abonado ya conoce, y
+					// cambiarlo aquí le enseñaría dos cosas según la pantalla.
+					// En una acción del carril no hay favorito que marcar.
+					val enAccion = accion?.takeIf { foco.zona == ZonaG1.GRUPOS }?.let(acciones::getOrNull)
+					if (evento.type == KeyEventType.KeyUp) {
+						when {
+							largoServido -> largoServido = false
+							enAccion != null -> enAccion.second()
+							else -> canal?.let(onChannelClick)
+						}
+						return@onKeyEvent true
+					}
+					if (enAccion != null) return@onKeyEvent true
+					if (evento.nativeKeyEvent.repeatCount == 1 && !largoServido) {
+						canal?.let(onChannelLongClick)
+						largoServido = true
+					}
+					return@onKeyEvent true
+				}
+
+				if (evento.type != KeyEventType.KeyDown) return@onKeyEvent false
+
+				// ACEPTAR entra al canal; la pulsación larga es favoritos, y de
+				// eso se encarga quien llama.
+				// En el carril, de lado se cambia de grupo. Es lo único que
+				// esta pantalla resuelve fuera de [MovimientoEnG1], porque es
+				// lo único que depende de cuántos grupos hay.
+				if (foco.zona == ZonaG1.GRUPOS &&
+					(evento.key == Key.DirectionLeft || evento.key == Key.DirectionRight)
+				) {
+					val paso = if (evento.key == Key.DirectionRight) 1 else -1
+					// Los grupos primero y las acciones al final, en una sola
+					// recta: el carril se recorre de punta a punta sin saber
+					// que lo último no es un grupo.
+					val actual = accion?.let { carril.size + it } ?: grupo
+					val nuevo = actual + paso
+					if (nuevo < 0 || nuevo >= carril.size + acciones.size) return@onKeyEvent false
+					if (nuevo < carril.size) {
+						grupoId = carril[nuevo].id
+						accion = null
+					} else {
+						accion = nuevo - carril.size
+					}
+					return@onKeyEvent true
+				}
+
+				val flecha = when (evento.key) {
+					Key.DirectionUp -> FlechaG1.ARRIBA
+					Key.DirectionDown -> FlechaG1.ABAJO
+					Key.DirectionLeft -> FlechaG1.IZQUIERDA
+					Key.DirectionRight -> FlechaG1.DERECHA
+					else -> return@onKeyEvent false
+				}
+
+				// Bajar desde una acción es bajar desde el carril.
+				if (foco.zona == ZonaG1.GRUPOS && evento.key == Key.DirectionDown) accion = null
+
+				val destino = MovimientoEnG1.mover(
+					foco = foco,
+					flecha = flecha,
+					nCanales = canales.size,
+					nProgramas = siguen.size,
+				) ?: return@onKeyEvent false
+
+				foco = destino
+				true
+			},
+	) {
+		// Arriba poco y abajo más: el diseño mide desde el borde de la
+		// pantalla, y aquí encima está ya la barra de la app. Abajo se
+		// conservan 20 dp por el recorte de los televisores.
+		Column(
+			modifier = Modifier
+				.fillMaxSize()
+				.padding(start = 48.dp, end = 48.dp, top = 6.dp, bottom = 20.dp),
+		) {
+			CarrilDeGrupos(
+				secciones = carril,
+				elegido = grupo,
+				conFoco = foco.zona == ZonaG1.GRUPOS && accion == null,
+				accent = accent,
+				acciones = acciones.map { it.first },
+				accionConFoco = accion.takeIf { foco.zona == ZonaG1.GRUPOS },
+			)
+
+			Spacer(modifier = Modifier.height(6.dp))
+
+			Row(modifier = Modifier.fillMaxSize()) {
+				Column(modifier = Modifier.width(630.dp)) {
+					CabeceraG1(
+						grupo = seccion.title,
+						posicionEnGrupo = foco.canal + 1,
+						canalesDelGrupo = canales.size,
+						posicionEnTodo = posicionEnElLineup(sections, canal),
+						total = totalCanales,
+					)
+					Spacer(modifier = Modifier.height(6.dp))
+					ColumnasDeCanales(
+						canales = canales,
+						foco = foco,
+						franja = franja,
+						ahoraMs = ahoraMs,
+						accent = accent,
+					)
+				}
+
+				Spacer(modifier = Modifier.width(14.dp))
+
+				PanelDelCanal(
+					canal = canal,
+					enReposo = canalEnReposo,
+					franja = canal?.let(franja),
+					siguen = siguen,
+					foco = foco,
+					ahoraMs = ahoraMs,
+					accent = accent,
+					modifier = Modifier.width(220.dp).fillMaxHeight(),
+				)
+			}
+		}
+	}
+}
+
+/** Dónde cae este canal contando el lineup entero, para el «23 de 90». */
+private fun posicionEnElLineup(sections: List<ChannelSection>, canal: ChannelProfile?): Int {
+	if (canal == null) return 0
+	// Sin los favoritos, que aparecen dos veces y desplazarían la cuenta.
+	val lineup = sections.filter { it.id != "__favoritos" }.flatMap { it.channels }.distinctBy { it.id }
+	return lineup.indexOfFirst { it.id == canal.id } + 1
+}
+
+/**
+ * El carril de grupos, con el total de cada uno.
+ *
+ * **El total por grupo es medio arreglo del «no se sabe cuántos hay»**, y la
+ * otra mitad la pone [CabeceraG1]. Favoritos va como estrella y sin nombre: con
+ * nueve grupos y sus totales, la palabra no cabía, y es el único del carril que
+ * se reconoce por un símbolo.
+ */
+@Composable
+private fun CarrilDeGrupos(
+	secciones: List<ChannelSection>,
+	elegido: Int,
+	conFoco: Boolean,
+	accent: Color,
+	acciones: List<String> = emptyList(),
+	accionConFoco: Int? = null,
+) {
+	// Con nueve grupos, sus totales y «Todos», el carril no cabe en 864 dp:
+	// medido en la tele virtual, «Internacionales» quedaba en una «I» y
+	// «Todos» fuera de pantalla. Los grupos se desplazan siguiendo al elegido
+	// y las acciones quedan ancladas a la derecha, fuera del desplazamiento:
+	// si viajaran dentro, buscar exigiría recorrer el carril entero.
+	val desplazamiento = rememberScrollState()
+	LaunchedEffect(elegido) {
+		desplazamiento.animateScrollTo((elegido - 2).coerceAtLeast(0) * 100)
+	}
+
+	Row(
+		modifier = Modifier.fillMaxWidth().height(26.dp),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+	Row(
+		modifier = Modifier.weight(1f).horizontalScroll(desplazamiento),
+		horizontalArrangement = Arrangement.spacedBy(4.dp),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		secciones.forEachIndexed { i, seccion ->
+			val esEste = i == elegido
+			Row(
+				modifier = Modifier
+					.clip(RoundedCornerShape(50))
+					.background(if (esEste) LiveTvPaleta.elevado else Color.Transparent)
+					// El anillo sólo cuando el foco está **en el carril**: si no,
+					// habría dos anillos en pantalla y ninguno diría dónde estás.
+					.then(
+						if (esEste && conFoco) Modifier.border(2.dp, LiveTvPaleta.tinta, RoundedCornerShape(50))
+						else Modifier,
+					)
+					.padding(horizontal = 10.dp, vertical = 2.dp),
+				verticalAlignment = Alignment.CenterVertically,
+			) {
+				Text(
+					text = if (seccion.id == "__favoritos") "★" else seccion.title,
+					color = if (esEste) LiveTvPaleta.tinta else LiveTvPaleta.tintaApagada,
+					fontSize = 13.sp,
+					fontWeight = if (esEste) FontWeight.Bold else FontWeight.Normal,
+					maxLines = 1,
+				)
+				Spacer(modifier = Modifier.width(4.dp))
+				Text(
+					text = "${seccion.channels.size}",
+					color = if (esEste) accent else LiveTvPaleta.tintaSutil,
+					fontSize = 12.sp,
+					maxLines = 1,
+				)
+			}
+		}
+	}
+
+		acciones.forEachIndexed { i, etiqueta ->
+			val esEsta = accionConFoco == i
+			Text(
+				text = etiqueta,
+				color = if (esEsta) LiveTvPaleta.tinta else LiveTvPaleta.tintaApagada,
+				fontSize = 13.sp,
+				maxLines = 1,
+				modifier = Modifier
+					.clip(RoundedCornerShape(50))
+					.background(if (esEsta) LiveTvPaleta.elevado else LiveTvPaleta.mosaico)
+					.then(
+						if (esEsta) Modifier.border(2.dp, LiveTvPaleta.tinta, RoundedCornerShape(50))
+						else Modifier,
+					)
+					.padding(horizontal = 10.dp, vertical = 2.dp),
+			)
+			Spacer(modifier = Modifier.width(4.dp))
+		}
+	}
+}
+
+/**
+ * El nombre del grupo y dónde estás, que es lo que la rejilla de hoy no dice.
+ *
+ * Las dos cuentas, y las dos hacen falta: «3 de 17 en Películas» sitúa dentro
+ * del grupo y **«23 de 90» dice que el lineup tiene 90**, que es el dato que no
+ * aparecía en ningún sitio de la pantalla anterior. La biblioteca de películas
+ * de esta misma app lo resuelve igual, con su «1 | 372».
+ */
+@Composable
+private fun CabeceraG1(
+	grupo: String,
+	posicionEnGrupo: Int,
+	canalesDelGrupo: Int,
+	posicionEnTodo: Int,
+	total: Int,
+) {
+	Row(
+		modifier = Modifier.fillMaxWidth().height(24.dp),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		Text(
+			text = grupo,
+			color = LiveTvPaleta.tinta,
+			fontSize = 18.sp,
+			fontWeight = FontWeight.Bold,
+			maxLines = 1,
+			overflow = TextOverflow.Ellipsis,
+			modifier = Modifier.weight(1f, fill = false),
+		)
+		Spacer(modifier = Modifier.weight(1f))
+		Text(
+			text = buildString {
+				if (posicionEnTodo > 0) append("$posicionEnTodo de $total · ")
+				append("$posicionEnGrupo de $canalesDelGrupo")
+			},
+			color = LiveTvPaleta.tintaApagada,
+			fontSize = 13.sp,
+			maxLines = 1,
+		)
+	}
+}
+
+/**
+ * Los canales del grupo, a dos columnas.
+ *
+ * El reparto es **vertical y no alterno**: la columna izquierda lleva la mitad
+ * de arriba —101 a 109— y la derecha la de abajo. Alternarlos pondría el 101 y
+ * el 103 en la misma columna, y el orden de los números es lo único que un
+ * abonado tiene para orientarse.
+ *
+ * Con más de veinte canales las dos columnas no caben y el par se desplaza
+ * junto. El reparto y el movimiento los decide [MovimientoEnG1], que está
+ * probado; aquí sólo se pinta.
+ */
+@Composable
+private fun ColumnasDeCanales(
+	canales: List<ChannelProfile>,
+	foco: FocoG1,
+	franja: (ChannelProfile) -> FranjaEpg?,
+	ahoraMs: Long,
+	accent: Color,
+) {
+	val izquierda = MovimientoEnG1.enLaIzquierda(canales.size)
+	val scroll = rememberScrollState()
+	// «Con 19 o 20 canales los renglones se hacen un poco más bajos, con la
+	// misma letra, y el grupo cabe entero» (nota del diseño). Es lo que separa
+	// un grupo que se ve de una vez de uno que hay que recorrer.
+	val alto = if (izquierda >= 9) ALTO_RENGLON_APRETADO else ALTO_RENGLON
+
+	// Seguir al foco: con más de veinte canales, la fila enfocada puede estar
+	// fuera de pantalla y una lista que no sigue al foco es media lista.
+	LaunchedEffect(foco.canal, canales.size) {
+		val fila = MovimientoEnG1.filaDe(foco.canal, canales.size)
+		val paso = (if (izquierda >= 9) ALTO_RENGLON_APRETADO else ALTO_RENGLON) +
+			SEPARACION_RENGLONES
+		val arriba = fila * paso.value.toInt()
+		if (arriba < scroll.value) scroll.animateScrollTo(arriba)
+		else if (arriba > scroll.value + ALTO_VISIBLE) scroll.animateScrollTo(arriba - ALTO_VISIBLE)
+	}
+
+	Row(
+		modifier = Modifier.fillMaxWidth().verticalScroll(scroll),
+		horizontalArrangement = Arrangement.spacedBy(7.dp),
+	) {
+		listOf(0, 1).forEach { columna ->
+			Column(
+				modifier = Modifier.width(311.dp),
+				verticalArrangement = Arrangement.spacedBy(SEPARACION_RENGLONES),
+			) {
+				val rango = if (columna == 0) 0 until izquierda else izquierda until canales.size
+				rango.forEach { i ->
+					RenglonDeCanal(
+						canal = canales[i],
+						franja = franja(canales[i]),
+						ahoraMs = ahoraMs,
+						// **Lambdas y no booleanos, y es una medida y no un
+						// gusto.** Con el valor ya resuelto, cada flecha
+						// recomponía los diecisiete renglones porque todos
+						// leían `foco`: medido en la tele virtual, 32
+						// movimientos daban p50 48 ms contra los 32 de la
+						// rejilla de hoy. Leído dentro de `drawBehind`, la
+						// lectura ocurre en la fase de dibujo y sólo se repinta.
+						//
+						// El anillo sólo si el foco está en la lista: en la
+						// guía el canal se marca en gris, sin anillo, para que
+						// no haya dos anillos diciendo cosas distintas.
+						conFoco = { foco.canal == i && foco.zona == ZonaG1.LISTA },
+						elegido = { foco.canal == i },
+						accent = accent,
+						alto = alto,
+					)
+				}
+			}
+		}
+	}
+}
+
+private val ALTO_RENGLON = 38.dp
+
+/** Para grupos de 17 a 20, donde la diferencia es que quepan o no. */
+private val ALTO_RENGLON_APRETADO = 30.dp
+private val SEPARACION_RENGLONES = 4.dp
+
+/** Cuánto alto de lista se ve de una vez, en dp sin unidad. Para el desplazamiento. */
+private const val ALTO_VISIBLE = 300
+
+/**
+ * Un canal: número, logo, nombre, qué dan ahora, hasta qué hora y cuánto lleva.
+ *
+ * **Todos los renglones tienen la misma forma, con logo y sin logo**, y eso es
+ * un arreglo respecto de la ficha de hoy: allí, con logo el número se va a una
+ * esquina y sin logo ocupa media tarjeta, así que una fila real —los lineups
+ * son mixtos— sale con dos diseños alternándose. Aquí el hueco del logo es
+ * siempre el mismo y lo que cambia es lo que lleva dentro.
+ */
+@Composable
+private fun RenglonDeCanal(
+	canal: ChannelProfile,
+	franja: FranjaEpg?,
+	ahoraMs: Long,
+	conFoco: () -> Boolean,
+	elegido: () -> Boolean,
+	accent: Color,
+	alto: Dp,
+) {
+	val ahora = franja?.ahora
+	Row(
+		modifier = Modifier
+			.fillMaxWidth()
+			.height(alto)
+			// El fondo y el anillo se pintan aquí, leyendo el foco dentro del
+			// dibujo: así una flecha repinta, pero no recompone.
+			.drawBehind {
+				val radio = CornerRadius(7.dp.toPx())
+				drawRoundRect(
+					color = if (elegido()) LiveTvPaleta.elevado else LiveTvPaleta.mosaico,
+					cornerRadius = radio,
+				)
+				if (conFoco()) {
+					val grosor = 2.dp.toPx()
+					drawRoundRect(
+						color = LiveTvPaleta.tinta,
+						topLeft = Offset(grosor / 2, grosor / 2),
+						size = Size(size.width - grosor, size.height - grosor),
+						cornerRadius = radio,
+						style = Stroke(width = grosor),
+					)
+				}
+			}
+			.padding(horizontal = 8.dp),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		Text(
+			text = canal.number?.toString() ?: "",
+			color = LiveTvPaleta.tintaApagada,
+			fontSize = 13.sp,
+			maxLines = 1,
+			modifier = Modifier.width(24.dp),
+		)
+
+		// El hueco del logo, siempre del mismo tamaño. Sin logo, las iniciales.
+		Box(
+			modifier = Modifier.width(42.dp).height(25.dp),
+			contentAlignment = Alignment.Center,
+		) {
+			LogoDeCanal(channel = canal, tamanoTexto = 12.sp, fondo = Color.Transparent)
+		}
+
+		Spacer(modifier = Modifier.width(7.dp))
+
+		Column(modifier = Modifier.weight(1f)) {
+			Text(
+				text = canal.name,
+				color = LiveTvPaleta.tinta,
+				fontSize = 14.sp,
+				fontWeight = FontWeight.Medium,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+			)
+			Text(
+				text = ahora?.titulo ?: "Sin programación",
+				color = if (ahora != null) LiveTvPaleta.tintaApagada else LiveTvPaleta.tintaSutil,
+				fontSize = 13.sp,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+			)
+		}
+
+		if (ahora != null) {
+			Spacer(modifier = Modifier.width(7.dp))
+			Column(
+				modifier = Modifier.width(68.dp),
+				horizontalAlignment = Alignment.End,
+			) {
+				Text(
+					text = "hasta ${hora(ahora.finMs)}",
+					color = LiveTvPaleta.tintaApagada,
+					fontSize = 12.sp,
+					maxLines = 1,
+				)
+				Spacer(modifier = Modifier.height(3.dp))
+				// La pista de avance es el único sitio donde el acento del ISP
+				// dice algo en vez de decorar, igual que en la ficha de hoy.
+				Box(
+					modifier = Modifier
+						.fillMaxWidth()
+						.height(3.dp)
+						.clip(RoundedCornerShape(50))
+						.background(LiveTvPaleta.elevado),
+				) {
+					Box(
+						modifier = Modifier
+							.fillMaxWidth(ahora.progreso(ahoraMs))
+							.fillMaxHeight()
+							.background(if (elegido()) LiveTvPaleta.tinta else accent),
+					)
+				}
+			}
+		}
+	}
+}
+
+/**
+ * El canal elegido: su imagen, qué dan ahora y qué le queda.
+ *
+ * **Sin guía no se queda vacío**: se conservan la imagen y el nombre, y el
+ * hueco de abajo dice que ese canal no tiene programación. Es el estado
+ * `G1SinDatos` del diseño, y es el que van a ver **todos los sites de hoy**: ni
+ * uno publica EPG todavía.
+ */
+@Composable
+private fun PanelDelCanal(
+	canal: ChannelProfile?,
+	enReposo: ChannelProfile?,
+	franja: FranjaEpg?,
+	siguen: List<Programa>,
+	foco: FocoG1,
+	ahoraMs: Long,
+	accent: Color,
+	modifier: Modifier = Modifier,
+) {
+	// Se desplaza en vez de recortar: una `Column` que no cabe no avisa, sólo
+	// deja de dibujar lo de abajo —y lo de abajo es justo la parrilla—.
+	val scroll = rememberScrollState()
+	LaunchedEffect(foco.programa, foco.zona) {
+		if (foco.zona == ZonaG1.GUIA) scroll.animateScrollTo((foco.programa - 3).coerceAtLeast(0) * 25)
+	}
+
+	Column(modifier = modifier.verticalScroll(scroll)) {
+		Box {
+			AdelantoDeCanal(
+				channel = enReposo,
+				modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+			)
+			Text(
+				text = "En vivo",
+				color = LiveTvPaleta.tinta,
+				fontSize = 12.sp,
+				fontWeight = FontWeight.Medium,
+				modifier = Modifier
+					.padding(7.dp)
+					.clip(RoundedCornerShape(50))
+					.background(LiveTvPaleta.enVivo)
+					.padding(horizontal = 7.dp, vertical = 1.dp),
+			)
+		}
+
+		Spacer(modifier = Modifier.height(7.dp))
+
+		val ahora = franja?.ahora
+		Text(
+			text = canal?.let { c -> listOfNotNull(c.number?.toString(), c.name).joinToString(" · ") }
+				.orEmpty(),
+			color = LiveTvPaleta.tintaApagada,
+			fontSize = 13.sp,
+			maxLines = 1,
+			overflow = TextOverflow.Ellipsis,
+		)
+		Text(
+			text = ahora?.titulo ?: canal?.name.orEmpty(),
+			color = LiveTvPaleta.tinta,
+			fontSize = 17.sp,
+			fontWeight = FontWeight.Bold,
+			maxLines = 2,
+			overflow = TextOverflow.Ellipsis,
+		)
+
+		if (ahora == null) {
+			Spacer(modifier = Modifier.height(8.dp))
+			Text(
+				text = "Este canal no tiene programación disponible.",
+				color = LiveTvPaleta.tintaApagada,
+				fontSize = 13.sp,
+			)
+			return@Column
+		}
+
+		Text(
+			text = "${hora(ahora.inicioMs)} – ${hora(ahora.finMs)} · ${ahora.restanteMin(ahoraMs)} min",
+			color = LiveTvPaleta.tintaApagada,
+			fontSize = 12.sp,
+			maxLines = 1,
+			overflow = TextOverflow.Ellipsis,
+		)
+		Spacer(modifier = Modifier.height(4.dp))
+		Box(
+			modifier = Modifier
+				.fillMaxWidth()
+				.height(3.dp)
+				.clip(RoundedCornerShape(50))
+				.background(LiveTvPaleta.elevado),
+		) {
+			Box(
+				modifier = Modifier
+					.fillMaxWidth(ahora.progreso(ahoraMs))
+					.fillMaxHeight()
+					.background(accent),
+			)
+		}
+
+		Spacer(modifier = Modifier.height(8.dp))
+
+		// Lo que sigue, con su corte de día. El corte lo decide
+		// `hayCambioDeDia`, que está en el módulo y probado: a las 23:30, lo
+		// que empieza a las 00:30 es mañana aunque sólo haya pasado una hora.
+		//
+		// **Se calcula una vez por canal y no en cada dibujado**: cada llamada
+		// son dos conversiones de `java.time`, y diez renglones recorriendo la
+		// lista salían a veinte por fotograma.
+		val zona = remember { ZoneId.systemDefault() }
+		val cortes = remember(siguen, ahora.inicioMs, zona) {
+			var anterior = ahora.inicioMs
+			siguen.map { programa ->
+				hayCambioDeDia(anterior, programa.inicioMs, zona).also {
+					anterior = programa.inicioMs
+				}
+			}
+		}
+		siguen.forEachIndexed { i, programa ->
+			if (cortes[i]) {
+				Text(
+					text = "Mañana",
+					color = LiveTvPaleta.tinta,
+					fontSize = 12.sp,
+					fontWeight = FontWeight.Bold,
+					modifier = Modifier.padding(top = 4.dp, bottom = 2.dp),
+				)
+			}
+
+			val conFoco = foco.zona == ZonaG1.GUIA && foco.programa == i
+			Row(
+				modifier = Modifier
+					.fillMaxWidth()
+					.height(21.dp)
+					.clip(RoundedCornerShape(5.dp))
+					.then(
+						if (conFoco) Modifier
+							.background(LiveTvPaleta.elevado)
+							.border(2.dp, LiveTvPaleta.tinta, RoundedCornerShape(5.dp))
+						else Modifier,
+					)
+					.padding(horizontal = 4.dp),
+				verticalAlignment = Alignment.CenterVertically,
+			) {
+				Text(
+					text = hora(programa.inicioMs),
+					color = LiveTvPaleta.tintaApagada,
+					fontSize = 12.sp,
+					maxLines = 1,
+					modifier = Modifier.width(34.dp),
+				)
+				Text(
+					text = programa.titulo,
+					color = LiveTvPaleta.tinta,
+					fontSize = 13.sp,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
+				)
+			}
+		}
+	}
+}
+
+private val FORMATO_HORA: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm")
+
+private fun hora(ms: Long): String =
+	Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).format(FORMATO_HORA)

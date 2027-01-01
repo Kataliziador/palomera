@@ -65,6 +65,8 @@ class EpgRepository(context: Context) {
 		claveDeCache: String,
 		canalesConocidos: Set<String>,
 		ahoraMs: Long = System.currentTimeMillis(),
+		/** Cuánto futuro conservar. Lo ensancha la pantalla G1; ver [XmltvParser.parse]. */
+		ventanaHoras: Int = LiveTuning.EPG_WINDOW_HOURS,
 	): EpgResult = withContext(Dispatchers.IO) {
 		if (epgUrl.isNullOrBlank()) {
 			LiveLog.info("epg.sinPuntero", "detalle" to "este site no publica guía")
@@ -78,7 +80,8 @@ class EpgRepository(context: Context) {
 		if (edadMs < caduca) {
 			// Vigente: se lee lo que ya está en disco y no se toca la red. Con
 			// una guía diaria esto es lo que pasa casi siempre.
-			interpretar(cache, canalesConocidos, ahoraMs, EpgOrigin.CACHE)?.let { return@withContext it }
+			interpretar(cache, canalesConocidos, ahoraMs, EpgOrigin.CACHE, ventanaHoras)
+				?.let { return@withContext it }
 		}
 
 		val descargada = runCatching { descargar(epgUrl, cache) }
@@ -90,8 +93,13 @@ class EpgRepository(context: Context) {
 			}
 			.isSuccess
 
-		interpretar(cache, canalesConocidos, ahoraMs, if (descargada) EpgOrigin.RED else EpgOrigin.CACHE)
-			?: EpgResult(Guia.VACIA, EpgOrigin.SIN_GUIA)
+		interpretar(
+			cache,
+			canalesConocidos,
+			ahoraMs,
+			if (descargada) EpgOrigin.RED else EpgOrigin.CACHE,
+			ventanaHoras,
+		) ?: EpgResult(Guia.VACIA, EpgOrigin.SIN_GUIA)
 	}
 
 	private fun interpretar(
@@ -99,11 +107,12 @@ class EpgRepository(context: Context) {
 		canalesConocidos: Set<String>,
 		ahoraMs: Long,
 		origen: EpgOrigin,
+		ventanaHoras: Int,
 	): EpgResult? {
 		if (!cache.exists()) return null
 		return runCatching {
 			val guia = cache.inputStream().buffered().use {
-				XmltvParser.parse(it, canalesConocidos, ahoraMs)
+				XmltvParser.parse(it, canalesConocidos, ahoraMs, ventanaHoras)
 			}
 			LiveLog.info(
 				"epg.lista",
@@ -111,6 +120,7 @@ class EpgRepository(context: Context) {
 				"canales" to guia.canales,
 				"programas" to guia.programas,
 				"antiguedadMin" to (ahoraMs - cache.lastModified()) / 60_000,
+				"ventanaHoras" to ventanaHoras,
 			)
 			EpgResult(guia, origen)
 		}.getOrElse {

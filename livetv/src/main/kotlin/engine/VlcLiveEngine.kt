@@ -255,6 +255,11 @@ class VlcLiveEngine(
 		player?.stop()
 	}
 
+	/** libVLC lo quiere de 0 a 100, no de 0 a 1. */
+	override fun setVolume(volumen: Float) {
+		player?.volume = (volumen.coerceIn(0f, 1f) * 100).toInt()
+	}
+
 	override fun release() {
 		latido?.cancel()
 		latido = null
