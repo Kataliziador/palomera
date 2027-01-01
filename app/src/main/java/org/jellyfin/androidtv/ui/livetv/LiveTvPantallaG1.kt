@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +34,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -43,7 +46,11 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -139,15 +146,23 @@ fun LiveTvPantallaG1(
 		// Todavía sin elegir: se entra por el grupo del último canal visto.
 		?: carril.indexOfFirst { s -> s.channels.any { it.id == idConFoco } }.coerceAtLeast(0)
 
-	// El foco se reinicia al cambiar de grupo, no al cambiar el carril.
-	var foco by remember(carril.getOrNull(grupo)?.id) {
-		mutableStateOf(
-			FocoG1(
-				ZonaG1.LISTA,
-				canal = carril.getOrNull(grupo)
-					?.channels?.indexOfFirst { it.id == idConFoco }?.coerceAtLeast(0) ?: 0,
-			),
-		)
+	// Se entra por el canal que se estaba viendo, si está en este grupo.
+	val canalDeEntrada = carril.getOrNull(grupo)
+		?.channels?.indexOfFirst { it.id == idConFoco }?.coerceAtLeast(0) ?: 0
+	var foco by remember { mutableStateOf(FocoG1(ZonaG1.LISTA, canal = canalDeEntrada)) }
+
+	// **Al cambiar de grupo vuelve el canal, pero no la zona, y es un defecto
+	// medido.** Con el estado atado al grupo con `remember(id)`, cambiarlo
+	// desde el carril reconstruía el foco entero y con él la zona: la primera
+	// DERECHA movía el carril y la segunda ya movía la lista, porque el foco
+	// había vuelto solo a LISTA. Desde el carril no se podía pasar del grupo
+	// siguiente. Visto en la tele virtual el 01-ene intentando llegar a
+	// Películas: siempre acababa en Noticias.
+	var grupoPintado by remember { mutableStateOf(carril.getOrNull(grupo)?.id) }
+	val idDelGrupo = carril.getOrNull(grupo)?.id
+	if (idDelGrupo != grupoPintado) {
+		grupoPintado = idDelGrupo
+		foco = foco.copy(canal = canalDeEntrada, programa = 0)
 	}
 
 	// Dentro del carril, el foco puede estar en un grupo o en una de las
@@ -162,6 +177,14 @@ fun LiveTvPantallaG1(
 	// Puesto a cierto cuando un ACEPTAR largo ya marcó el favorito, para que el
 	// ARRIBA que llega al soltar no cuente además como pulsación corta.
 	var largoServido by remember { mutableStateOf(false) }
+
+	// **Si el foco se fue, el anillo se va con él.** Desde el carril, ARRIBA
+	// no lo atiende esta pantalla, así que Android se lleva el foco a la barra
+	// de la app — que es lo que debe pasar—, pero el anillo se quedaba pintado
+	// sobre el grupo. En la tele virtual eso se ve como una pantalla colgada:
+	// hay un anillo, y las flechas no hacen nada. No lo estaba; el foco estaba
+	// arriba. Medido el 01-ene.
+	var tieneFoco by remember { mutableStateOf(false) }
 
 	val seccion = carril.getOrNull(grupo) ?: return
 	// Un grupo puede encoger sin cambiar de identidad —Favoritos al desmarcar—,
@@ -196,6 +219,11 @@ fun LiveTvPantallaG1(
 			.fillMaxSize()
 			.background(LiveTvPaleta.fondo)
 			.focusRequester(pedirFoco)
+			// **Antes de `focusable()`, que el orden manda.** Detrás no
+			// observa nada: medido en la tele virtual, `hasFocus` salía
+			// siempre falso y el anillo no se pintaba nunca, ni con el foco
+			// puesto y las flechas funcionando.
+			.onFocusChanged { tieneFoco = it.hasFocus }
 			.focusable()
 			.onKeyEvent { evento ->
 				val esAceptar = evento.key == Key.DirectionCenter || evento.key == Key.Enter
@@ -277,24 +305,36 @@ fun LiveTvPantallaG1(
 				true
 			},
 	) {
-		// Arriba poco y abajo más: el diseño mide desde el borde de la
-		// pantalla, y aquí encima está ya la barra de la app. Abajo se
-		// conservan 20 dp por el recorte de los televisores.
+		// **A los lados, cero, y es un defecto medido.** El lienzo deja 96 px
+		// —48 dp— de margen, y aquí había 192: el contenedor del fragmento ya
+		// pone sus 48 dp y esta pantalla añadía otros 48 encima. Las dos
+		// columnas tienen su ancho del lienzo, así que los 96 px de más se los
+		// comía entero el panel de la derecha, que quedaba en 248 px en vez de
+		// los 440 del diseño — y por eso los títulos de la guía se cortaban.
+		//
+		// Arriba, cero también, por lo que ya dice el contenedor del
+		// fragmento: la barra principal ocupa 95 dp y su tinta acaba en el 67,
+		// así que el aire está puesto. Abajo se conservan 8 dp por el recorte
+		// de los televisores; con renglones del lienzo, los 20 del grupo
+		// grande no caben con más.
 		Column(
-			modifier = Modifier
-				.fillMaxSize()
-				.padding(start = 48.dp, end = 48.dp, top = 6.dp, bottom = 20.dp),
+			// **Cuatro dp abajo y tres en cada hueco de arriba, contados.**
+			// La lista empieza 84 px más abajo que en el lienzo porque la
+			// barra real de la app es más alta que la cabecera dibujada allí,
+			// y con los renglones del lienzo el décimo de un grupo de 20 se
+			// salía 15 px. Estos tres recortes dan 16.
+			modifier = Modifier.fillMaxSize().padding(bottom = 4.dp),
 		) {
 			CarrilDeGrupos(
 				secciones = carril,
 				elegido = grupo,
-				conFoco = foco.zona == ZonaG1.GRUPOS && accion == null,
+				conFoco = tieneFoco && foco.zona == ZonaG1.GRUPOS && accion == null,
 				accent = accent,
 				acciones = acciones.map { it.first },
-				accionConFoco = accion.takeIf { foco.zona == ZonaG1.GRUPOS },
+				accionConFoco = accion.takeIf { tieneFoco && foco.zona == ZonaG1.GRUPOS },
 			)
 
-			Spacer(modifier = Modifier.height(6.dp))
+			Spacer(modifier = Modifier.height(3.dp))
 
 			Row(modifier = Modifier.fillMaxSize()) {
 				Column(modifier = Modifier.width(630.dp)) {
@@ -305,8 +345,9 @@ fun LiveTvPantallaG1(
 						posicionEnTodo = posicionEnElLineup(sections, canal),
 						total = totalCanales,
 					)
-					Spacer(modifier = Modifier.height(6.dp))
+					Spacer(modifier = Modifier.height(3.dp))
 					ColumnasDeCanales(
+						pantallaConFoco = tieneFoco,
 						canales = canales,
 						foco = foco,
 						franja = franja,
@@ -318,6 +359,7 @@ fun LiveTvPantallaG1(
 				Spacer(modifier = Modifier.width(14.dp))
 
 				PanelDelCanal(
+				pantallaConFoco = tieneFoco,
 					canal = canal,
 					enReposo = canalEnReposo,
 					franja = canal?.let(franja),
@@ -363,17 +405,27 @@ private fun CarrilDeGrupos(
 	// y las acciones quedan ancladas a la derecha, fuera del desplazamiento:
 	// si viajaran dentro, buscar exigiría recorrer el carril entero.
 	val desplazamiento = rememberScrollState()
-	LaunchedEffect(elegido) {
-		desplazamiento.animateScrollTo((elegido - 2).coerceAtLeast(0) * 100)
+	LaunchedEffect(elegido, accionConFoco) {
+		// Con una acción enfocada se va al final: están las últimas.
+		if (accionConFoco != null) desplazamiento.animateScrollTo(desplazamiento.maxValue)
+		else desplazamiento.animateScrollTo((elegido - 2).coerceAtLeast(0) * 100)
 	}
 
 	Row(
 		modifier = Modifier.fillMaxWidth().height(26.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
+	// **Repartidos si caben, desplazables si no.** El lienzo los reparte a lo
+	// ancho, y con el margen del lienzo los once caben; con el margen doble
+	// que había antes sólo se veían 6, y faltaban Infantiles, Música,
+	// Internacionales, Todos y Favoritos. El ancho mínimo es lo que hace que
+	// las dos cosas convivan: dentro de un desplazamiento la fila se mide al
+	// contenido, y entonces repartir no reparte nada.
+	BoxWithConstraints(modifier = Modifier.weight(1f)) {
+	val aLoAncho = maxWidth
 	Row(
-		modifier = Modifier.weight(1f).horizontalScroll(desplazamiento),
-		horizontalArrangement = Arrangement.spacedBy(4.dp),
+		modifier = Modifier.horizontalScroll(desplazamiento).widthIn(min = aLoAncho),
+		horizontalArrangement = Arrangement.SpaceBetween,
 		verticalAlignment = Alignment.CenterVertically,
 	) {
 		secciones.forEachIndexed { i, seccion ->
@@ -407,10 +459,17 @@ private fun CarrilDeGrupos(
 				)
 			}
 		}
-	}
 
+		// **Dentro del desplazamiento, no ancladas a la derecha.** Ancladas
+		// pisaban el último grupo: medido en la tele virtual, «Buscar canal»
+		// se comía «Música». El lienzo no dibuja ninguna acción en este carril
+		// —las dos son nuestras—, así que lo que no puede pasar es que le
+		// quiten sitio a un grupo. En la APK de Play sólo va «Buscar canal»,
+		// porque «Diagnóstico» es de depuración, y ahí los once grupos y ella
+		// caben; con las dos, el carril se desplaza y se ve que hay más.
 		acciones.forEachIndexed { i, etiqueta ->
 			val esEsta = accionConFoco == i
+			Spacer(modifier = Modifier.width(8.dp))
 			Text(
 				text = etiqueta,
 				color = if (esEsta) LiveTvPaleta.tinta else LiveTvPaleta.tintaApagada,
@@ -425,8 +484,9 @@ private fun CarrilDeGrupos(
 					)
 					.padding(horizontal = 10.dp, vertical = 2.dp),
 			)
-			Spacer(modifier = Modifier.width(4.dp))
 		}
+	}
+	}
 	}
 }
 
@@ -488,6 +548,8 @@ private fun CabeceraG1(
 private fun ColumnasDeCanales(
 	canales: List<ChannelProfile>,
 	foco: FocoG1,
+	/** Si no, ningún anillo: el foco se fue a la barra de la app. */
+	pantallaConFoco: Boolean,
 	franja: (ChannelProfile) -> FranjaEpg?,
 	ahoraMs: Long,
 	accent: Color,
@@ -497,14 +559,17 @@ private fun ColumnasDeCanales(
 	// «Con 19 o 20 canales los renglones se hacen un poco más bajos, con la
 	// misma letra, y el grupo cabe entero» (nota del diseño). Es lo que separa
 	// un grupo que se ve de una vez de uno que hay que recorrer.
-	val alto = if (izquierda >= 9) ALTO_RENGLON_APRETADO else ALTO_RENGLON
+	// `> 9` y no `>= 9`, que es donde lo pone el lienzo: con 17 o 18 canales
+	// la columna izquierda tiene nueve y el renglón sigue siendo el ancho.
+	val apretado = izquierda > 9
+	val alto = if (apretado) ALTO_RENGLON_APRETADO else ALTO_RENGLON
+	val separacion = if (apretado) SEPARACION_APRETADA else SEPARACION_RENGLONES
 
 	// Seguir al foco: con más de veinte canales, la fila enfocada puede estar
 	// fuera de pantalla y una lista que no sigue al foco es media lista.
 	LaunchedEffect(foco.canal, canales.size) {
 		val fila = MovimientoEnG1.filaDe(foco.canal, canales.size)
-		val paso = (if (izquierda >= 9) ALTO_RENGLON_APRETADO else ALTO_RENGLON) +
-			SEPARACION_RENGLONES
+		val paso = alto + separacion
 		val arriba = fila * paso.value.toInt()
 		if (arriba < scroll.value) scroll.animateScrollTo(arriba)
 		else if (arriba > scroll.value + ALTO_VISIBLE) scroll.animateScrollTo(arriba - ALTO_VISIBLE)
@@ -516,8 +581,8 @@ private fun ColumnasDeCanales(
 	) {
 		listOf(0, 1).forEach { columna ->
 			Column(
-				modifier = Modifier.width(311.dp),
-				verticalArrangement = Arrangement.spacedBy(SEPARACION_RENGLONES),
+				modifier = Modifier.width(311.5.dp),
+				verticalArrangement = Arrangement.spacedBy(separacion),
 			) {
 				val rango = if (columna == 0) 0 until izquierda else izquierda until canales.size
 				rango.forEach { i ->
@@ -536,7 +601,7 @@ private fun ColumnasDeCanales(
 						// El anillo sólo si el foco está en la lista: en la
 						// guía el canal se marca en gris, sin anillo, para que
 						// no haya dos anillos diciendo cosas distintas.
-						conFoco = { foco.canal == i && foco.zona == ZonaG1.LISTA },
+						conFoco = { pantallaConFoco && foco.canal == i && foco.zona == ZonaG1.LISTA },
 						elegido = { foco.canal == i },
 						accent = accent,
 						alto = alto,
@@ -547,11 +612,32 @@ private fun ColumnasDeCanales(
 	}
 }
 
-private val ALTO_RENGLON = 38.dp
+/**
+ * Sin el relleno que Compose añade por fuente y con la línea centrada en su
+ * alto. Es lo que hace que `lineHeight` signifique lo que dice, y lo que el
+ * lienzo da por supuesto al pedir renglones de 70 px con dos líneas dentro.
+ */
+@OptIn(ExperimentalTextApi::class)
+private val RENGLON_CEÑIDO = TextStyle(
+	platformStyle = PlatformTextStyle(includeFontPadding = false),
+	lineHeightStyle = LineHeightStyle(
+		alignment = LineHeightStyle.Alignment.Center,
+		trim = LineHeightStyle.Trim.Both,
+	),
+)
 
-/** Para grupos de 17 a 20, donde la diferencia es que quepan o no. */
-private val ALTO_RENGLON_APRETADO = 30.dp
-private val SEPARACION_RENGLONES = 4.dp
+/** 78 px del lienzo. */
+private val ALTO_RENGLON = 39.dp
+private val SEPARACION_RENGLONES = 3.dp
+
+/**
+ * 70 px del lienzo, para cuando la columna izquierda pasa de nueve. Es el
+ * mínimo con el que el nombre del programa cabe entero: con los 30 dp que
+ * había aquí, los 20 canales entraban pero el segundo renglón de cada ficha
+ * salía recortado por abajo. Visto en la tele virtual el 01-ene.
+ */
+private val ALTO_RENGLON_APRETADO = 35.dp
+private val SEPARACION_APRETADA = 2.5.dp
 
 /** Cuánto alto de lista se ve de una vez, en dp sin unidad. Para el desplazamiento. */
 private const val ALTO_VISIBLE = 300
@@ -625,6 +711,16 @@ private fun RenglonDeCanal(
 				text = canal.name,
 				color = LiveTvPaleta.tinta,
 				fontSize = 14.sp,
+				// **Con la interlínea del lienzo y sin el relleno de fuente**,
+				// que es lo que recortaba el último renglón del grupo de 20.
+				// El lienzo fija 32 y 31 px; Compose, sin decirle nada, usa
+				// ~1,35 de la letra **y encima añade el relleno de la fuente**,
+				// así que los dos renglones sumaban más de los 70 px de la
+				// ficha y el nombre del programa del canal 310 salía cortado
+				// por la mitad. Atar sólo la interlínea no bastó: medido en la
+				// tele virtual, seguía cortándose.
+				style = RENGLON_CEÑIDO,
+				lineHeight = 16.sp,
 				fontWeight = FontWeight.Medium,
 				maxLines = 1,
 				overflow = TextOverflow.Ellipsis,
@@ -633,6 +729,8 @@ private fun RenglonDeCanal(
 				text = ahora?.titulo ?: "Sin programación",
 				color = if (ahora != null) LiveTvPaleta.tintaApagada else LiveTvPaleta.tintaSutil,
 				fontSize = 13.sp,
+				style = RENGLON_CEÑIDO,
+				lineHeight = 15.5.sp,
 				maxLines = 1,
 				overflow = TextOverflow.Ellipsis,
 			)
@@ -687,6 +785,8 @@ private fun PanelDelCanal(
 	franja: FranjaEpg?,
 	siguen: List<Programa>,
 	foco: FocoG1,
+	/** Si no, ningún anillo: el foco se fue a la barra de la app. */
+	pantallaConFoco: Boolean,
 	ahoraMs: Long,
 	accent: Color,
 	modifier: Modifier = Modifier,
@@ -799,7 +899,7 @@ private fun PanelDelCanal(
 				)
 			}
 
-			val conFoco = foco.zona == ZonaG1.GUIA && foco.programa == i
+			val conFoco = pantallaConFoco && foco.zona == ZonaG1.GUIA && foco.programa == i
 			Row(
 				modifier = Modifier
 					.fillMaxWidth()
