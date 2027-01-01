@@ -53,9 +53,20 @@ const val FOCO_INICIO_TOPE_MS = 25_000L
  *
  * @param filasPintadas si el contenedor de filas ya tiene algún hijo.
  * @param laFilaTieneElFoco si el contenedor de filas, o algo dentro, lo tiene.
- * @param algoFueraTieneElFoco si lo tiene algo que no son las filas —la barra—.
- *   Se mira para **no quitarle el foco a nadie**: si el abonado se movió a la
- *   barra a propósito, esto se para.
+ * @param algoFueraTieneElFoco si lo tiene la barra. Se mira para **no quitarle
+ *   el foco a nadie**: si el abonado se movió a la barra a propósito, esto se
+ *   para.
+ *
+ *   **Este dato se lo tiene que dar Compose, y preguntárselo a Android fue el
+ *   segundo intento fallido.** Medido el 30-dic en la Skyworth al entrar a un
+ *   perfil: `fuera=AndroidComposeView`, o sea que el foco de Android estaba en
+ *   el contenedor de toda la pantalla mientras dentro de Compose no lo tenía
+ *   nadie y las teclas caían al vacío —16 pulsaciones perdidas en 4,8 s—. El
+ *   `findFocus()` de Android devuelve ese mismo contenedor **también** cuando
+ *   lo tiene un botón de la barra, porque los botones de Compose no son vistas
+ *   de Android: los dos casos son indistinguibles desde fuera, y tomarlos por
+ *   «alguien lo tiene» apagaba el bucle entero. Ahora la barra avisa ella
+ *   misma con `onFocusChanged`.
  * @param transcurridoMs desde que se empezó a pedir.
  */
 fun hayQuePedirElFoco(
