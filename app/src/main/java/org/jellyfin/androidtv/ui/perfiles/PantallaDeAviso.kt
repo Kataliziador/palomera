@@ -33,15 +33,27 @@ import org.jellyfin.androidtv.ui.livetv.LiveTvPaleta
  * El texto de confirmación **nombra al perfil**, y eso tampoco es decoración:
  * un «¿seguro?» sin nombre se contesta que sí por costumbre, y quien lo lee ya
  * no sabe cuál eligió. Lo pidió Edgar después de probar Samsung.
+ *
+ * ## Y hay avisos de una sola salida (01-ene)
+ *
+ * Un aviso que sólo informa —«el proveedor no permite ese cambio»— no tiene dos
+ * respuestas: tiene una. Hasta hoy esta pantalla dibujaba los dos botones
+ * siempre, así que [TramiteEnPantalla] le pasaba **el mismo texto dos veces** y
+ * el abonado leía «Cancelar» encima de «Cancelar». Medido el 01-ene en el
+ * Android TV virtual, pidiéndole un PIN a un perfil infantil: el panel contesta
+ * 409 y la pantalla salía con los dos.
+ *
+ * Con [textoDeSeguir] nulo se dibuja sólo la salida, que además es donde ya
+ * estaba el foco.
  */
 @Composable
 fun PantallaDeAviso(
 	titulo: String,
 	cuerpo: String,
-	textoDeSeguir: String,
 	textoDeVolver: String,
-	onSeguir: () -> Unit,
 	onVolver: () -> Unit,
+	textoDeSeguir: String? = null,
+	onSeguir: (() -> Unit)? = null,
 	modifier: Modifier = Modifier,
 	destructivo: Boolean = false,
 ) {
@@ -66,11 +78,13 @@ fun PantallaDeAviso(
 				onClick = onVolver,
 				modifier = Modifier.focusRequester(volver),
 			)
-			BotonDeFila(
-				texto = textoDeSeguir,
-				onClick = onSeguir,
-				destructivo = destructivo,
-			)
+			if (textoDeSeguir != null && onSeguir != null) {
+				BotonDeFila(
+					texto = textoDeSeguir,
+					onClick = onSeguir,
+					destructivo = destructivo,
+				)
+			}
 		}
 	}
 }
