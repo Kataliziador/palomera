@@ -137,10 +137,10 @@ Con sesión válida, sobre la lista común:
 - **los canales que no están en su plan desaparecen.** Si el panel devuelve la
   lista de los suyos, se filtra; si devuelve `null`, el abonado los lleva todos;
 - **los canales de Kabecera llevan `?token=<permiso>`** añadido a `url`, y
-  también a `cmafUrl` (§4), a `lowLatencyUrl` (§4) y a cada una de las
+  también a `cmafUrl` (§4), a `mpegtsUrl` (§4), a `lowLatencyUrl` (§4) y a cada una de las
   `audioUrls` (§4). **Son todas las direcciones del canal, sin excepción**: una
   que se quede sin token es una que devuelve 403 en cuanto alguien la use, y
-  como las tres últimas son opcionales, el fallo no aparecería hasta que un
+  como todas menos `url` son opcionales, el fallo no aparecería hasta que un
   cliente las prefiriese — que es justo lo que hace Android TV con `cmafUrl`;
 - **los grupos que se quedan sin canales se van**, y `defaultChannel` se retira
   si apunta a uno que el abonado no lleva. Las dos cosas sólo cuando el plan
@@ -668,6 +668,7 @@ sigue viendo lo de siempre, y lo nuevo solo llega a quien sabe pedirlo.
 | `targetOffsetMs` | entero | implementado | 8000 |
 | `enginesAllowed` | lista de texto | implementado | sin filtro |
 | `cmafUrl` | texto | **interpretado** | se usa `url` |
+| `mpegtsUrl` | texto | **interpretado** | se usa `url` |
 | `lowLatencyUrl` | texto | **interpretado** | se usa `url` |
 | `lowLatencyTargetOffsetMs` | entero | **interpretado** | se usa `targetOffsetMs` |
 | `audioUrls` | objeto idioma → texto | **no lo usa** (lo usa Smart TV) | se usa `url` |
@@ -793,6 +794,34 @@ una errata en un campo opcional sería desproporcionado.
 **Cuando esto crezca, crece a `sources`.** Vale lo escrito arriba para
 `lowLatencyUrl`: `cmafUrl` es otro elemento de ese `sources` que todavía no
 existe, con el nombre puesto a mano.
+
+### `mpegtsUrl` — el mismo directo como un flujo continuo
+
+Añadido el 2026-12-26. Es **otra dirección del mismo canal**: un MPEG-TS por
+HTTP que no se acaba nunca, sin playlist ni segmentos. Se emite **además** de
+`url`, nunca en su lugar.
+
+```json
+"url":       "http://192.168.1.10:8181/canal/index.m3u8",
+"mpegtsUrl": "http://192.168.1.10:8181/canal/mpegts"
+```
+
+**Para qué canales es: los satelitales que pierden paquetes.** En HLS el
+reproductor depende de que el origen cierre y publique cada segmento; si la
+señal tropieza y eso se retrasa, el colchón se vacía y la imagen se para. Con el
+flujo continuo se muestra lo que va llegando, aunque venga dañado.
+**Es el razonamiento por el que existe el campo, no una medida:** está sin
+probar en pantalla.
+
+**No lo emitas en todo el lineup.** No tiene ventana DVR ni varias calidades, y
+con el Wi-Fi del abonado inestable es peor que HLS: lo que se pierde en una
+conexión cortada no se puede volver a pedir.
+
+- Solo `http://` o `https://`. Un `udp://` se ignora, se registra
+  `config.mejoraDescartada` y el canal sigue con `url`.
+- Admite MPEG-2, al contrario que `cmafUrl`: es el mismo contenedor de siempre.
+- El audio tiene que ir en AAC igual que en `url`.
+- `targetOffsetMs` no se le aplica: sin ventana no hay de qué separarse.
 
 ### `audioUrls` — una URL por idioma, para quien no sabe cambiar de pista
 

@@ -100,6 +100,21 @@ object LiveTuning {
 	const val CMAF_PREFERIDO_DEFAULT = false
 
 	/**
+	 * Preferir la dirección MPEG-TS continua de un canal (`mpegtsUrl`).
+	 *
+	 * **Apagado de fábrica porque es Modo A y no se ha visto en una tele.** Lo
+	 * que hay que mirar es si, con la señal satelital perdiendo paquetes, el
+	 * canal sigue con pixelaje donde en HLS se paraba.
+	 *
+	 * Lo que cuesta, para que nadie lo encienda en todo el lineup: no hay
+	 * ventana DVR ni ABR, y el colchón es solo lo que se junta antes de
+	 * arrancar —[BUFFER_FOR_PLAYBACK_MS]— más lo que el servidor adelante al
+	 * conectar. Con el Wi-Fi del abonado inestable es **peor** que HLS, que
+	 * puede volver a pedir un segmento.
+	 */
+	const val MPEGTS_PREFERIDO_DEFAULT = false
+
+	/**
 	 * Que la barra del canal se esconda a los **5 s** en vez de a los 6.
 	 *
 	 * Es el valor que acordaron las cuatro apps en `diseno/tokens.json`
@@ -578,6 +593,17 @@ object LiveTuning {
 	 * bache, corto para un abonado mirando una pantalla parada.
 	 */
 	const val CMAF_INTENTOS_DE_PLAYLIST = 4
+
+	/**
+	 * Cuántas veces se reintenta abrir el MPEG-TS **antes de la primera
+	 * imagen**, con el mismo argumento que el playlist del CMAF: ahí hay un
+	 * HLS al que caer. Tres son 1+2+4 ≈ 7 s. Con imagen ya vista los intentos
+	 * vuelven a ser [MAX_RETRIES].
+	 */
+	const val MPEGTS_INTENTOS_DE_ARRANQUE = 3
+
+	/** Espera antes de reconectar un MPEG-TS que el servidor cerró. */
+	const val MPEGTS_RECONEXION_MS = 1_000L
 	const val RETRY_BACKOFF_BASE_MS = 500L
 	const val RETRY_BACKOFF_MAX_MS = 8_000L
 

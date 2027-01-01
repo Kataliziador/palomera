@@ -21,6 +21,39 @@ class LiveConfigParserTest : StringSpec({
 
 	val unCanal = """{"id":"c1","name":"Canal 1","url":"http://ejemplo/1.m3u8"}"""
 
+	// --- MPEG-TS continuo: el campo del 26-dic -------------------------
+
+	"lee la url de MPEG-TS, y sin ella el campo es nulo" {
+		val canales = LiveConfigParser.parse(
+			config(
+				""""channels":[$unCanal,{
+					"id":"c2","name":"Canal 2","url":"http://ejemplo/2.m3u8",
+					"mpegtsUrl":" http://ejemplo/2/mpegts "
+				}]"""
+			)
+		).channels
+
+		canales[0].mpegtsUrl.shouldBeNull()
+		canales[1].mpegtsUrl shouldBe "http://ejemplo/2/mpegts"
+		canales[1].url shouldBe "http://ejemplo/2.m3u8"
+	}
+
+	"una mpegtsUrl por multicast se descarta sin tirar el canal" {
+		// Es la errata probable: la dirección que el headend tiene a mano es
+		// la `udp://`, y Media3 aquí solo abre HTTP.
+		val canal = LiveConfigParser.parse(
+			config(
+				""""channels":[{
+					"id":"c1","name":"Canal 1","url":"http://ejemplo/1.m3u8",
+					"mpegtsUrl":"udp://239.0.0.1:1234"
+				}]"""
+			)
+		).channels.single()
+
+		canal.mpegtsUrl.shouldBeNull()
+		canal.url shouldBe "http://ejemplo/1.m3u8"
+	}
+
 	// --- CMAF: el campo del 19-dic -------------------------------------
 
 	"lee la url de CMAF" {

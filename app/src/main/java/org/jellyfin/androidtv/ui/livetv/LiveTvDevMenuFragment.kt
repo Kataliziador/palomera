@@ -420,6 +420,17 @@ private fun DevMenu() {
 
 		item {
 			Row(
+				label = "Preferir MPEG-TS continuo del canal",
+				value = if (dev.mpegtsPreferidoEnabled) "ACTIVO" else "apagado (fábrica)",
+				changed = dev.mpegtsPreferidoEnabled,
+			) { change { dev.mpegtsPreferidoEnabled = !dev.mpegtsPreferidoEnabled } }
+		}
+		item {
+			Info("Solo afecta a canales cuyo config.json trae «mpegtsUrl» y que van por Media3; el resto sigue en HLS. Para satelitales que pierden paquetes: debe seguir con pixelaje donde antes se paraba. Si no llega a dar imagen vuelve solo al HLS y lo registra como «mpegts.descartado». Con mal Wi-Fi puede ir peor. Pendiente de validación.")
+		}
+
+		item {
+			Row(
 				label = "Barra del canal a los 5 s",
 				value = if (dev.barraCortaEnabled) "5 s (fábrica)" else "APAGADO: 6 s",
 				changed = !dev.barraCortaEnabled,

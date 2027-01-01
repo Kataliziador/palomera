@@ -197,4 +197,63 @@ class UrlDeReproduccionTest : StringSpec({
 		LiveTuning.CMAF_INTENTOS_DE_PLAYLIST shouldBeGreaterThan 2
 		LiveTuning.CMAF_INTENTOS_DE_PLAYLIST shouldBeLessThan 10
 	}
+
+	// ---- MPEG-TS continuo ----
+
+	val canalConMpegts = canalConCmaf.copy(mpegtsUrl = "http://10.0.0.5:8081/kab/mpegts")
+
+	"con el interruptor de MPEG-TS apagado no se usa aunque el canal lo traiga" {
+		val elegida = UrlDeReproduccion.elegir(canalConMpegts, preferirCmaf = false, cmafDescartado = false)
+		elegida.url shouldBe canalConMpegts.url
+		elegida.origen shouldBe UrlDeReproduccion.Origen.TS
+	}
+
+	"con el interruptor encendido se usa el MPEG-TS, y gana al CMAF" {
+		val elegida = UrlDeReproduccion.elegir(
+			canalConMpegts, preferirCmaf = true, cmafDescartado = false, preferirMpegts = true,
+		)
+		elegida.url shouldBe canalConMpegts.mpegtsUrl
+		elegida.origen shouldBe UrlDeReproduccion.Origen.MPEGTS
+	}
+
+	"un canal sin mpegtsUrl sigue en HLS con el interruptor encendido" {
+		val elegida = UrlDeReproduccion.elegir(
+			canalSinCmaf, preferirCmaf = false, cmafDescartado = false, preferirMpegts = true,
+		)
+		elegida.url shouldBe canalSinCmaf.url
+		elegida.origen shouldBe UrlDeReproduccion.Origen.TS
+	}
+
+	"una vez descartado el MPEG-TS se vuelve al HLS" {
+		val elegida = UrlDeReproduccion.elegir(
+			canalConMpegts, preferirCmaf = false, cmafDescartado = false,
+			preferirMpegts = true, mpegtsDescartado = true,
+		)
+		elegida.url shouldBe canalConMpegts.url
+		elegida.origen shouldBe UrlDeReproduccion.Origen.TS
+	}
+
+	"un MPEG-TS que nunca dio imagen se descarta" {
+		UrlDeReproduccion.descartaElMpegts(UrlDeReproduccion.Origen.MPEGTS, yaDioImagen = false) shouldBe true
+	}
+
+	"un MPEG-TS que ya dio imagen no se descarta nunca: lo que falla es la señal" {
+		UrlDeReproduccion.descartaElMpegts(UrlDeReproduccion.Origen.MPEGTS, yaDioImagen = true) shouldBe false
+	}
+
+	"en HLS y en CMAF no hay MPEG-TS que descartar" {
+		UrlDeReproduccion.descartaElMpegts(UrlDeReproduccion.Origen.TS, yaDioImagen = false) shouldBe false
+		UrlDeReproduccion.descartaElMpegts(UrlDeReproduccion.Origen.CMAF, yaDioImagen = false) shouldBe false
+	}
+
+	"el MPEG-TS cuenta los intentos solo hasta la primera imagen" {
+		fun intentos(yaDioImagen: Boolean) = UrlDeReproduccion.intentosDeCarga(
+			origen = UrlDeReproduccion.Origen.MPEGTS,
+			esPlaylist = false,
+			porDefecto = LiveTuning.MAX_RETRIES,
+			yaDioImagen = yaDioImagen,
+		)
+		intentos(yaDioImagen = false) shouldBe LiveTuning.MPEGTS_INTENTOS_DE_ARRANQUE
+		intentos(yaDioImagen = true) shouldBe LiveTuning.MAX_RETRIES
+	}
 })

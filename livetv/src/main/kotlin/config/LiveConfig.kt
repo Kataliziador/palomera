@@ -386,11 +386,22 @@ object LiveConfigParser {
 				else -> urlCmaf
 			}
 
+			// El MPEG-TS continuo, con la misma regla. El `udp://` del headend
+			// es la errata probable y cae aquí: el motor solo abre HTTP.
+			val urlMpegts = o.str("mpegtsUrl")?.trim()?.takeIf { it.isNotEmpty() }
+			val mpegts = when {
+				urlMpegts == null -> null
+				!urlMpegts.startsWith("http://") && !urlMpegts.startsWith("https://") ->
+					null.also { descartarMejora(id, "«mpegtsUrl» no es http ni https") }
+				else -> urlMpegts
+			}
+
 			ChannelProfile(
 				id = id,
 				name = name,
 				url = url,
 				cmafUrl = cmaf,
+				mpegtsUrl = mpegts,
 				lowLatencyUrl = bajaLatencia?.first,
 				lowLatencyTargetOffsetMs = bajaLatencia?.second,
 				number = o.int("number"),
