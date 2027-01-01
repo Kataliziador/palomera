@@ -101,3 +101,21 @@ fun porQueRecargar(
 fun claveDeLista(claveDelServidor: String, abonado: String?): String =
 	if (abonado == null) claveDelServidor
 	else claveDelServidor + "." + abonado.filter { it.isLetterOrDigit() || it == '-' || it == '_' }
+
+/**
+ * Si, sin lista del servidor y sin copia guardada, se puede enseñar la lista
+ * de arranque del `BuildConfig`.
+ *
+ * **Sólo cuando la lista no es de nadie en particular.** Con lista por abonado
+ * esa lista de arranque no es de ese perfil: son los canales de desarrollo, y
+ * enseñárselos a un perfil infantil es la misma clase de error que enseñarle
+ * los del titular. Sin copia propia se queda sin canales, y la sección ya dice
+ * que no pudo hablar con el servidor.
+ *
+ * En el APK de Play esa lista va vacía a propósito (`CLAUDE.md` §9), así que
+ * hoy esto no cambiaría nada en producción. Se escribe igual: que algo sea
+ * inofensivo porque una constante está vacía no es una regla, es una
+ * coincidencia, y la siguiente persona que rellene esa constante no tiene por
+ * qué saberlo.
+ */
+fun valeLaListaDeArranque(abonado: String?): Boolean = abonado == null

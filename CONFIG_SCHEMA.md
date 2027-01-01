@@ -161,6 +161,29 @@ la lista común sin esperar a que caduque nada, y es lo que el panel emite.
 **Ausente y `false` no son lo mismo, y ahora se nota:** uno es «este servicio
 todavía no habla de esto» y el otro «este site dice que no».
 
+#### Qué ve el abonado cuando la lista no llega
+
+Desde el 01-ene, y **acordado con el port de Roku para que las dos apps se
+comporten igual**. Con lista por abonado, «la última lista que se bajó» deja de
+ser una sola cosa: cada perfil tiene la suya, y servir la equivocada es peor que
+no servir ninguna.
+
+| situación | qué se enseña |
+|---|---|
+| la petición firmada falla por red | la última lista guardada **de ese mismo perfil** |
+| ese perfil todavía no tiene copia | **sin canales**, con el aviso de que no se pudo hablar con el servidor |
+| **401** o **403** | lo que ya dice este documento: no se usa ninguna copia |
+
+**Nunca la lista común ni la de otro perfil.** El daño no es simétrico: de un
+perfil infantil al del titular sobran canales que el control parental no filtra,
+porque para la app están en su lista y se abren por número, por canal siguiente,
+desde favoritos y desde el último visto.
+
+**Consecuencia para quien escribe el servicio:** la caché de la app se indexa
+ahora por servidor **y abonado**, así que un site puede servir listas distintas
+a dos sesiones del mismo contrato sin que se pisen en la caja. Eso ya se
+esperaba del contrato; lo que no estaba escrito es que la app lo cumpliera.
+
 **Por qué ausente conserva y no borra.** El campo lo emite el servicio en
 tiempo de ejecución desde algo que ya tiene (`if sesion and
 config.panel_secreto:`), así que un `config.json` sin él es casi siempre una

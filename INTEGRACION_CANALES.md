@@ -247,6 +247,22 @@ Dos cosas que esto implica y conviene tener presentes:
 La caché se guarda **por servidor** (`config-<uuid>.json`). Una caja que cambie
 de site no hereda la lista de la anterior.
 
+**Y desde el 01-ene, también por abonado** cuando el site declara
+`listaPorAbonado`: `config-<uuid>_<abonado>.json`. Con una sola lista por
+servidor, dos perfiles del mismo contrato compartían archivo, así que una
+petición que fallara devolvía desde disco la lista del **otro** perfil.
+
+Lo que eso significa para vosotros, y es lo único que cambia de lo que ya
+sabíais:
+
+- si vuestra respuesta firmada no llega, cada perfil se queda con **su** última
+  lista, no con la común;
+- si ese perfil nunca llegó a bajar ninguna, la caja se queda **sin canales** y
+  dice que no pudo hablar con el servidor. No se inventa una lista;
+- con **401** o **403** no se usa ninguna copia, como ya estaba escrito.
+
+Misma regla en la app de Roku, acordada el mismo día.
+
 ### Podéis servir por HTTPS, y desde el 28-oct también a las cajas viejas
 
 Lo normal es `http` dentro de la LAN del ISP y ahí no hay nada que decidir. Pero

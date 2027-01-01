@@ -5,6 +5,7 @@ import io.kotest.matchers.shouldBe
 import org.jellyfin.livetv.config.MotivoDeRecarga
 import org.jellyfin.livetv.config.claveDeLista
 import org.jellyfin.livetv.config.porQueRecargar
+import org.jellyfin.livetv.config.valeLaListaDeArranque
 
 private const val MINUTO = 60_000L
 
@@ -110,6 +111,16 @@ class ListaDelAbonadoTest : StringSpec({
 		MotivoDeRecarga.TIEMPO.conservaLoQueSeVe shouldBe true
 		MotivoDeRecarga.ABONADO.conservaLoQueSeVe shouldBe false
 		MotivoDeRecarga.SERVIDOR.conservaLoQueSeVe shouldBe false
+	}
+
+	// --- Con qué se rellena un hueco ----------------------------------------
+
+	"sin lista y sin copia, un site sin panel puede caer a la de arranque" {
+		valeLaListaDeArranque(abonado = null) shouldBe true
+	}
+
+	"con lista por abonado no se cae a la de arranque: no es de ese perfil" {
+		valeLaListaDeArranque(abonado = "u1") shouldBe false
 	}
 
 	// --- Bajo qué clave se guarda -------------------------------------------

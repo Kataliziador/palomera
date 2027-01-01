@@ -15,6 +15,7 @@ import org.jellyfin.livetv.config.cabeceraDeSesion
 import org.jellyfin.livetv.config.MotivoDeRecarga
 import org.jellyfin.livetv.config.claveDeLista
 import org.jellyfin.livetv.config.porQueRecargar
+import org.jellyfin.livetv.config.valeLaListaDeArranque
 import org.jellyfin.livetv.config.Brand
 import org.jellyfin.livetv.config.ChannelGroup
 import org.jellyfin.livetv.config.Acceso
@@ -726,7 +727,13 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 				)
 			})
 
-			val nuevo = if (config == null) {
+			val nuevo = if (config == null && !valeLaListaDeArranque(abonadoCargado)) {
+				// Sin lista, sin copia de **este** perfil y con lista por
+				// abonado: se queda sin canales. La sección ya dice que no
+				// pudo hablar con el servidor, y los de arranque no son suyos.
+				LiveLog.warn("catalogo.sinListaDelAbonado", "servidor" to clave)
+				LiveCatalog(emptyList(), emptyList(), ConfigOrigin.NINGUNO, acceso = acceso)
+			} else if (config == null) {
 				// El respaldo de última instancia. Que se registre importa: una
 				// sección servida desde el `BuildConfig` está enseñando los
 				// canales de prueba, no el lineup del cliente.
