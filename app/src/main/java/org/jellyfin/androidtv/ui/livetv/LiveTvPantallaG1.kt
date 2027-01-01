@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.layout.layout
 import org.jellyfin.androidtv.ui.base.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -185,6 +187,7 @@ fun LiveTvPantallaG1(
 	// hay un anillo, y las flechas no hacen nada. No lo estaba; el foco estaba
 	// arriba. Medido el 01-ene.
 	var tieneFoco by remember { mutableStateOf(false) }
+	var programasALaVista by remember { mutableStateOf(0) }
 
 	val seccion = carril.getOrNull(grupo) ?: return
 	// Un grupo puede encoger sin cambiar de identidad —Favoritos al desmarcar—,
@@ -298,7 +301,10 @@ fun LiveTvPantallaG1(
 					foco = foco,
 					flecha = flecha,
 					nCanales = canales.size,
-					nProgramas = siguen.size,
+					// Los que se ven, no los que se pidieron: enfocar un
+					// renglón que el panel no dibuja deja el anillo en ninguna
+					// parte y la flecha sin efecto visible.
+					nProgramas = programasALaVista,
 				) ?: return@onKeyEvent false
 
 				foco = destino
@@ -318,12 +324,29 @@ fun LiveTvPantallaG1(
 		// de los televisores; con renglones del lienzo, los 20 del grupo
 		// grande no caben con más.
 		Column(
-			// **Cuatro dp abajo y tres en cada hueco de arriba, contados.**
-			// La lista empieza 84 px más abajo que en el lienzo porque la
-			// barra real de la app es más alta que la cabecera dibujada allí,
-			// y con los renglones del lienzo el décimo de un grupo de 20 se
-			// salía 15 px. Estos tres recortes dan 16.
-			modifier = Modifier.fillMaxSize().padding(bottom = 4.dp),
+			// **Sube 28 dp y crece otros 28, que no es lo mismo que
+			// desplazarla.** Medido en la tele virtual: la tinta de la barra de
+			// la app acaba en y=119 y el carril empieza en 233, o sea 114 px de
+			// franja vacía, heredada de que la barra ocupa 95 dp y pinta hasta
+			// el 67. Con 56 px de ésos la lista y la guía del panel caben
+			// enteras y quedan unos 40 px entre la píldora de la barra y la del
+			// grupo. Un `offset` habría empujado los últimos 56 px fuera de la
+			// pantalla, que es justo lo que se venía a arreglar.
+			modifier = Modifier
+				.fillMaxSize()
+				.layout { medible, limites ->
+					val subida = SUBIDA_DE_LA_PANTALLA.roundToPx()
+					val puesto = medible.measure(
+						limites.copy(
+							minHeight = 0,
+							maxHeight = limites.maxHeight + subida,
+						),
+					)
+					layout(puesto.width, puesto.height - subida) {
+						puesto.place(0, -subida)
+					}
+				}
+				.padding(bottom = 8.dp),
 		) {
 			CarrilDeGrupos(
 				secciones = carril,
@@ -334,7 +357,7 @@ fun LiveTvPantallaG1(
 				accionConFoco = accion.takeIf { tieneFoco && foco.zona == ZonaG1.GRUPOS },
 			)
 
-			Spacer(modifier = Modifier.height(3.dp))
+			Spacer(modifier = Modifier.height(6.dp))
 
 			Row(modifier = Modifier.fillMaxSize()) {
 				Column(modifier = Modifier.width(630.dp)) {
@@ -345,7 +368,7 @@ fun LiveTvPantallaG1(
 						posicionEnTodo = posicionEnElLineup(sections, canal),
 						total = totalCanales,
 					)
-					Spacer(modifier = Modifier.height(3.dp))
+					Spacer(modifier = Modifier.height(6.dp))
 					ColumnasDeCanales(
 						pantallaConFoco = tieneFoco,
 						canales = canales,
@@ -364,6 +387,7 @@ fun LiveTvPantallaG1(
 					enReposo = canalEnReposo,
 					franja = canal?.let(franja),
 					siguen = siguen,
+					alCaber = { programasALaVista = it },
 					foco = foco,
 					ahoraMs = ahoraMs,
 					accent = accent,
@@ -626,6 +650,9 @@ private val RENGLON_CEÑIDO = TextStyle(
 	),
 )
 
+/** 56 px de la franja vacía que deja la barra de la app. */
+private val SUBIDA_DE_LA_PANTALLA = 28.dp
+
 /** 78 px del lienzo. */
 private val ALTO_RENGLON = 39.dp
 private val SEPARACION_RENGLONES = 3.dp
@@ -787,18 +814,20 @@ private fun PanelDelCanal(
 	foco: FocoG1,
 	/** Si no, ningún anillo: el foco se fue a la barra de la app. */
 	pantallaConFoco: Boolean,
+	/** Cuántos renglones de guía caben enteros: el foco no puede pasar de ahí. */
+	alCaber: (Int) -> Unit,
 	ahoraMs: Long,
 	accent: Color,
 	modifier: Modifier = Modifier,
 ) {
-	// Se desplaza en vez de recortar: una `Column` que no cabe no avisa, sólo
-	// deja de dibujar lo de abajo —y lo de abajo es justo la parrilla—.
-	val scroll = rememberScrollState()
-	LaunchedEffect(foco.programa, foco.zona) {
-		if (foco.zona == ZonaG1.GUIA) scroll.animateScrollTo((foco.programa - 3).coerceAtLeast(0) * 25)
-	}
-
-	Column(modifier = modifier.verticalScroll(scroll)) {
+	// **Se enseña lo que cabe entero, y no uno más.** Antes se desplazaba,
+	// porque una `Column` que no cabe deja de dibujar lo de abajo sin avisar.
+	// El precio era que el último renglón salía partido por la mitad: medido
+	// en la tele virtual, 20 px de los 30 que mide. Ahora el panel cuenta
+	// cuántos caben —contando los 18 dp que añade un cambio de día— y enseña
+	// ese prefijo; el foco no puede pasar de ahí, que es lo que permite quitar
+	// el desplazamiento sin esconder nada que se pueda elegir.
+	Column(modifier = modifier) {
 		Box {
 			AdelantoDeCanal(
 				channel = enReposo,
@@ -872,6 +901,14 @@ private fun PanelDelCanal(
 
 		Spacer(modifier = Modifier.height(8.dp))
 
+		// **El hueco que queda, y ni un dp más.** Con peso, este contenedor
+		// recibe un alto de verdad —el que sobra bajo la imagen y el título—,
+		// que es lo que permite contar cuántos renglones caben enteros. Dentro
+		// de un desplazamiento no lo recibiría: allí el alto es infinito.
+		BoxWithConstraints(modifier = Modifier.weight(1f)) {
+		val alturaDeLaGuia = maxHeight
+		Column {
+
 		// Lo que sigue, con su corte de día. El corte lo decide
 		// `hayCambioDeDia`, que está en el módulo y probado: a las 23:30, lo
 		// que empieza a las 00:30 es mañana aunque sólo haya pasado una hora.
@@ -888,7 +925,11 @@ private fun PanelDelCanal(
 				}
 			}
 		}
-		siguen.forEachIndexed { i, programa ->
+		// Cuántos caben enteros, contando el renglón de «Mañana».
+		val visibles = cuantosCaben(cortes, alturaDeLaGuia)
+		LaunchedEffect(visibles) { alCaber(visibles) }
+
+		siguen.take(visibles).forEachIndexed { i, programa ->
 			if (cortes[i]) {
 				Text(
 					text = "Mañana",
@@ -930,8 +971,31 @@ private fun PanelDelCanal(
 				)
 			}
 		}
+		}
+		}
 	}
 }
+
+/**
+ * Cuántos programas de la guía caben enteros en [alto].
+ *
+ * Un renglón mide 21 dp y un cambio de día añade 18 por delante, así que no
+ * vale dividir: hay que ir sumando. Se para en el primero que no quepa entero,
+ * porque medio renglón no es información, es una pantalla rota.
+ */
+private fun cuantosCaben(cortes: List<Boolean>, alto: Dp): Int {
+	var usado = 0.dp
+	cortes.forEachIndexed { i, hayCorte ->
+		val pide = (if (hayCorte) ALTO_CORTE_DE_DIA else 0.dp) + ALTO_FILA_GUIA
+		if (usado + pide > alto) return i
+		usado += pide
+	}
+	return cortes.size
+}
+
+/** 21 dp de renglón, 18 de la cabecera «Mañana» con sus dos huecos. */
+private val ALTO_FILA_GUIA = 21.dp
+private val ALTO_CORTE_DE_DIA = 18.dp
 
 private val FORMATO_HORA: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm")
 
