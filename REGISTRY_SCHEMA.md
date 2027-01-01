@@ -534,6 +534,18 @@ nombre del site delante —`REDTV-4821`—, y se cambió por dos motivos a la ve
   prefijo el espacio entero es el millón, y los seis dígitos son la defensa, no
   el adorno.
 
+**Desde el 04-dic: sólo números o números y letras, de 6 a 16, con al menos
+cuatro números y sin guion** (`517039`, `PA5170`). El generador sigue dando seis dígitos; letras sólo si el
+operador las escribe. **El registro normaliza lo que recibe**: mayúsculas, y
+fuera espacios y guiones, así que `pa-5170` y `PA 5170` encuentran `PA5170`.
+Los códigos viejos guardados con guion se convirtieron solos (`PA-5170` →
+`PA5170`, migración 6), y quien tenga apuntado el viejo sigue entrando.
+
+**La app no tiene que validar ni transformar nada**: manda lo tecleado y el
+registro decide. Comprobado el 04-dic en las tres (Android TV, Roku, Samsung):
+ninguna valida el formato. Sólo su texto de ejemplo, `REDTV-4821`, se quedó
+viejo; no impide nada.
+
 **El registro sigue aceptando los códigos del formato viejo** mientras queden
 sites que los usen, porque cambiar un código rompe a quien ya lo tenga
 apuntado. El generador ya no los produce.

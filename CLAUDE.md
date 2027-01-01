@@ -2012,3 +2012,26 @@ cae, Flussonic tarda ~15 s en reconstruir el playlist, y el cliente no puede
 recuperarse antes que él. Queda condicionado a los pendientes 6 y 7 de
 `LIVETV_LOG.md` (bajar `source_timeout` y poner el letrero de respaldo en el
 headend). Mientras tanto, el objetivo real es el de la columna "Aceptable".
+
+## Trabajo en conjunto con las demás piezas
+
+Esta pieza es parte de un sistema: el mapa está en `Kataliziador/palomera-apps`,
+`docs/sistema.md`, y las reglas completas en `docs/coordinacion.md` del mismo
+repositorio.
+
+- Al abrir la sesión corre `.claude/novedades-sistema.sh`: dice qué cambió en los
+  contratos de las demás piezas y qué pedidos esperan aquí. Léelo antes de empezar
+  y di si algo toca la tarea del día.
+- Antes de cambiar algo que otra pieza usa (direcciones, puertos, campos, tokens,
+  sesiones, formatos, códecs, errores), lee el contrato de su dueño.
+- Si cambias algo que otra pieza usa: en el mismo PR actualiza el contrato de esta
+  pieza y agrega arriba una fila a su sección de cambios (fecha, qué cambia, qué
+  hace cada pieza). Si obliga a otra pieza a cambiar: etiqueta `rompe`, un issue
+  `pedido` en cada repositorio afectado y el sí de Edgar antes de integrar.
+- Si necesitas algo de otra pieza, no lo programes en su repositorio: abre un issue
+  en el suyo con etiquetas `pedido` y `de:<esta pieza>`, que diga qué falta, para
+  qué y cómo se comprueba.
+- Para cambiar o agregar una función, empieza por `docs/cambiar-algo.md`: dónde se
+  cambia cada cosa, en qué orden y qué no se puede romper en lo ya instalado.
+- Al entregar, di si tocaste un contrato, qué piezas deben enterarse y si se les
+  abrió issue.
