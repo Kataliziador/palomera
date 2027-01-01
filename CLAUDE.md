@@ -1062,6 +1062,24 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      indicio. Es la familia del hueco del 31-oct —el instrumento no podía ver
      el caso que existe para ver—, y ahora para en seco.
 
+     **Y desde el 01-ene los borradores no corren nada** (`app-build`,
+     `app-test` y `app-lint`, más `repo-merge-conflict.yaml`, que entra aquí
+     ese día). Los tres esperan a que el PR se marque como listo, que es el
+     momento de antes de fusionar; en `main` no cambia nada.
+
+     **Por qué:** medido sobre las últimas 100 corridas, la mediana es 255 s de
+     Lint, 162 de Test y 153 de Build, y corren en paralelo, así que cada
+     empuje a un borrador costaba unos 4–5 minutos de espera. Un borrador se
+     empuja muchas veces y ninguna de ellas es la que decide nada.
+
+     **Y `repo-merge-conflict` se apaga**, igual que `app-publish`. Etiqueta los
+     PR con conflicto usando `secrets.JF_BOT_TOKEN`, que es del proyecto
+     Jellyfin y aquí no existe, y su `if` lo limita al propietario `jellyfin`:
+     **nunca ha hecho nada en este repositorio**. Lo que sí hacía era fallar al
+     arrancar —12 veces en los siete días anteriores al 01-ene, y ni una de
+     ellas era una prueba— y mandar un correo de «failed» por cada una, que es
+     como se enseña a no mirar los correos.
+
      **El límite de esta categoría, y es lo que la hace segura:** sólo
      comprobación. **Ningún secreto, ninguna contraseña, ninguna firma y
      ninguna publicación automática.** Un flujo que necesite la llave no entra

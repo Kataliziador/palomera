@@ -9,6 +9,11 @@ on:
       - master
       - release-*
   pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
 
 permissions:
   contents: read
@@ -16,6 +21,9 @@ permissions:
 jobs:
   build:
     name: Build
+    # Un PR en borrador no gasta minutos: la suite entera corre sola en
+    # cuanto se marca como listo, que es el momento de antes de fusionar.
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository

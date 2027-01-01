@@ -1,10 +1,19 @@
 name: Repo / Label merge conflict
 
+# **Apagado a propósito en este fork**, igual que `app-publish`. Este flujo del
+# upstream etiqueta los PR con conflicto usando `secrets.JF_BOT_TOKEN`, que es un
+# secreto del proyecto Jellyfin y aquí no existe; además su `if` lo limita al
+# propietario `jellyfin`, así que **nunca ha hecho nada en este repositorio**.
+#
+# Lo que sí hacía era fallar al arrancar en cada push y en cada PR —12 veces en
+# los siete días anteriores al 01-ene, y ni una de ellas era una prueba— y
+# mandar un correo de «failed» por cada una. Eso enseña a no mirar los correos,
+# que es justo lo contrario de para lo que están.
+#
+# Se conserva el archivo en vez de borrarlo para no agrandar el diff contra
+# upstream. `workflow_dispatch` lo deja invocable a mano y nunca solo.
 on:
-  push:
-  pull_request_target:
-    types:
-      - synchronize
+  workflow_dispatch:
 
 jobs:
   triage:
