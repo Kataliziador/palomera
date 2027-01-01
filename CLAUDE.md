@@ -495,7 +495,10 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      **los tres sitios donde la app dice su propio nombre al servidor del ISP
      —`di/AppModule.kt`, `telemetry/TelemetryService.kt` y
      `util/profile/deviceProfileReport.kt`— (añadidos el 27-oct)**,
-     los recursos de marca (`app_logo`, `app_icon*`,
+     los recursos de marca (`app_logo` y sus dos piezas
+     `app_logo_simbolo` y `app_logo_nombre` —**añadidas el 29-dic**, porque
+     `destello` gira el símbolo y deja entrar el nombre después, y con el logo
+     de una pieza giraba la palabra entera—, `app_icon*`,
      `app_banner*`, `mipmap/`) y los atributos `icon`, `banner` y `label` del
      `AndroidManifest.xml`.
 
@@ -894,10 +897,32 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      en una firma pequeña abajo, «Con tecnología de Palomera». Lo que decide el
      cambio es el argumento de §8 desde el principio — dentro de la app la
      marca es la del ISP, y un logo nuestro delante compite con la de nuestro
-     propio cliente en su propia caja. Mientras se resuelve quién es el ISP no
-     se enseña nada más que la firma: poner Palomera para cambiarlo medio
-     segundo después es un parpadeo, y un parpadeo en la primera pantalla
-     parece una app que falla.
+     propio cliente en su propia caja.
+
+     **Esa última frase decía lo contrario de lo que hace el código, y se
+     corrige aquí.** Decía que mientras se resuelve quién es el ISP no se
+     enseña nada más que la firma, para evitar un parpadeo Palomera → ISP. El
+     remedio salió peor: Edgar vio en la caja casi tres segundos de fondo
+     oscuro con una línea gris. Desde el 28-dic manda `loQueSePinta`, y lo que
+     se ve mientras se resuelve depende de si la caja **ya tiene** marca
+     guardada: si la tiene, unos cuadros de fondo y nada más —el logo del ISP
+     está a punto de salir—; si no la tiene, la apertura de Palomera.
+
+     **Y Palomera también se anima desde el 29-dic**, con `destello` y **sin la
+     firma** (decisión de Edgar). Su logo salía quieto, y eso no era el caso
+     raro: es lo que ve una instalación nueva, un site sin marca y —hasta el
+     arreglo del mismo día— **cada arranque** de un abonado cuyo site no tiene
+     la IP registrada y entró con código. La firma se va porque debajo de
+     nuestro propio logo dice dos veces lo mismo. **No retiene el arranque**:
+     esa apertura dura lo que la app tarde en estar lista.
+
+     **El hueco del código, arreglado el 29-dic:** las piezas de apertura sólo
+     se guardaban en la consulta por IP de `StartupActivity`. Quien entra con
+     el código de su proveedor —el caso de un site cuya IP pública no está
+     registrada— no guardaba nada. La decisión vive ahora en
+     `livetv/config/AperturaQueSeGuarda.kt`, con pruebas, y la comparten los dos
+     caminos: si no dieran la misma clave, lo que guarda uno no lo encuentra el
+     otro y el defecto vuelve sin que nada avise.
 
      **Trece efectos, no cinco**, y dos campos opcionales más
      —`simboloAperturaUrl` y `nombreAperturaUrl`— porque varios de los nuevos

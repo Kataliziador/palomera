@@ -277,6 +277,35 @@ fun loQueSePinta(plan: Apertura, hayLogo: Boolean, hayMarcaGuardada: Boolean): L
  * cumple de verdad; y como no se cancela a quien trabaja, la descarga termina
  * y el arranque siguiente ya la encuentra en disco.
  */
+/**
+ * Qué efecto se aplica, según lo que se vaya a pintar.
+ *
+ * **Palomera también se anima, y desde el 29-dic con [EfectoDeApertura.DESTELLO]**
+ * (decisión de Edgar). Hasta ese día su logo salía quieto, y eso no era un caso
+ * raro: es lo que ve una instalación nueva, un site sin marca configurada, y
+ * —hasta el arreglo del mismo día— **cada arranque** de un abonado que entró con
+ * código porque la IP de su site no está registrada. La apertura que más veces se
+ * ve era la única que no se movía.
+ *
+ * El efecto del ISP no manda aquí porque en este caso **no hay ISP**: lo que se
+ * pinta es nuestro logo, así que la animación es la nuestra.
+ */
+fun efectoQueToca(que: LoQueSePinta, delIsp: EfectoDeApertura): EfectoDeApertura = when (que) {
+	LoQueSePinta.PALOMERA -> EfectoDeApertura.DESTELLO
+	LoQueSePinta.MARCA_DEL_ISP -> delIsp
+	LoQueSePinta.FONDO -> EfectoDeApertura.NINGUNA
+}
+
+/**
+ * Si la firma «Con tecnología de Palomera» tiene sentido en pantalla.
+ *
+ * Sólo bajo la marca del ISP, que es para lo que se escribió: decir de quién es
+ * el aparato cuando lo que se ve es la marca de otro. Debajo del logo de Palomera
+ * diría dos veces lo mismo, y sobre el fondo sola es lo que Edgar vio el 28-dic y
+ * que [loQueSePinta] existe para evitar.
+ */
+fun hayFirma(que: LoQueSePinta): Boolean = que == LoQueSePinta.MARCA_DEL_ISP
+
 suspend fun <T> marcaSiLlegaATiempo(tope: Long, trabajo: Deferred<T>): T? =
 	withTimeoutOrNull(tope) { trabajo.await() }
 

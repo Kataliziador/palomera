@@ -120,7 +120,7 @@ PERMITIDO = [
 	r"^app/src/main/java/org/jellyfin/androidtv/di/AppModule\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/telemetry/TelemetryService\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/util/profile/deviceProfileReport\.kt$",
-	r"^app/src/main/res/drawable[^/]*/(app_logo|app_banner_\w+|app_icon_\w+|ic_jellyfin|qr_jellyfin_docs)\.xml$",
+	r"^app/src/main/res/drawable[^/]*/(app_logo|app_logo_simbolo|app_logo_nombre|app_banner_\w+|app_icon_\w+|ic_jellyfin|qr_jellyfin_docs)\.xml$",
 	r"^app/src/main/res/mipmap[^/]*/(app_icon|app_banner)\.(png|xml)$",
 	# la puerta de la sesión del abonado: 403 (suspendido) y «no contesta» se
 	# trataban como un 401 y mandaban a la pantalla del código (28-oct)

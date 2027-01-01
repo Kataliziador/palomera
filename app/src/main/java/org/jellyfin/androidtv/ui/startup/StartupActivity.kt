@@ -48,10 +48,11 @@ import org.jellyfin.livetv.config.ACENTO_NEUTRO
 import org.jellyfin.livetv.config.Brand
 import org.jellyfin.androidtv.ui.apertura.AperturaEnSegundoPlano
 import org.jellyfin.livetv.config.CacheDeApertura
-import org.jellyfin.livetv.config.MarcaEnDisco
 import org.jellyfin.livetv.config.EfectoDeApertura
+import org.jellyfin.livetv.config.MarcaEnDisco
 import org.jellyfin.livetv.config.RegistryRepository
 import org.jellyfin.livetv.config.RespuestaProveedor
+import org.jellyfin.livetv.config.aperturaQueSeGuarda
 import org.jellyfin.livetv.config.aperturaQueToca
 import org.jellyfin.livetv.config.marcaSiLlegaATiempo
 import org.jellyfin.livetv.diagnostics.DevOptions
@@ -323,23 +324,14 @@ class StartupActivity : FragmentActivity() {
 					?: BuildConfig.REGISTRY_URL.takeIf { it.isNotBlank() }
 				val r = registro.proveedor(direccion)
 				val porIp = (r as? RespuestaProveedor.Encontrado)?.proveedor ?: return@resuelve null
-				val marca = porIp.brand ?: return@resuelve null
-				val url = marca.logoAperturaUrl ?: return@resuelve null
-				val clave = runCatching { URI(porIp.serverUrl).host }.getOrNull() ?: return@resuelve null
-				withContext(Dispatchers.IO) {
-					cache.asegura(clave, url)
-					// El símbolo y el nombre son opcionales y van detrás del
-					// logo a propósito: lo que no llegue deja el efecto
-					// aplicándose al logo entero, que se ve peor que lo pedido
-					// y muchísimo mejor que no verse.
-					cache.asegura(clave, marca.simboloAperturaUrl, CacheDeApertura.Pieza.SIMBOLO)
-					cache.asegura(clave, marca.nombreAperturaUrl, CacheDeApertura.Pieza.NOMBRE)
-					// **Y cómo animarlo, que es la otra mitad.** Sin esta línea
-					// el arranque siguiente —que es el que de verdad usa lo
-					// guardado— dibuja el logo plano. Ver [MarcaEnDisco].
-					cache.guardaLaMarca(clave, MarcaEnDisco(marca.animacion, marca.accent))
+				// **La misma decisión que usa el camino del código**, a
+				// propósito: si las dos no dan la misma clave, lo que guarda
+				// una no lo encuentra la otra. Ver [aperturaQueSeGuarda].
+				val guardable = aperturaQueSeGuarda(porIp.serverUrl, porIp.brand) ?: return@resuelve null
+				cache.guarda(guardable)
+				cache.guardadoDe(guardable.clave)?.let {
+					Triple(guardable.clave, it, guardable.marca)
 				}
-				cache.guardadoDe(clave)?.let { Triple(clave, it, MarcaEnDisco(marca.animacion, marca.accent)) }
 			}
 			// **Lo guardado manda y no espera a la red**, que es lo que hace
 			// que la apertura funcione en un arranque sin internet — y eso no
