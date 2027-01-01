@@ -70,6 +70,20 @@ fun EleccionDePerfil(
 	// medidos: la pantalla se quedaba quieta y el abonado volvía a pulsar.
 	var entrandoSinPin by remember { mutableStateOf(false) }
 	var administrando by remember { mutableStateOf(false) }
+	// **Volver de administrar tiene que releer la lista** (01-ene). La carga de
+	// abajo colgaba de `LaunchedEffect(Unit)`, o sea una sola vez en toda la vida
+	// de la pantalla, y «Administrar perfiles» no es una pantalla aparte: es esta
+	// misma con una rama distinta. Así que crear un perfil, cambiarle el nombre o
+	// borrarlo dejaba el selector enseñando la lista de antes.
+	//
+	// **Medido el 01-ene en el Android TV virtual** contra el panel de la oficina
+	// y el contrato 2: se creó «Cuarto», administrar lo enseñaba —tres fichas— y
+	// al volver el selector seguía con dos. Reiniciando la app salían los tres.
+	//
+	// Lo caro no es el perfil que falta: es que el abonado acaba de crearlo y no
+	// lo ve, así que lo natural es crearlo otra vez — y con el tope de perfiles
+	// del plan, el segundo intento es el que se queda sin sitio.
+	var vueltasDeAdministrar by remember { mutableStateOf(0) }
 	// **El cupo lleno deja de ser un aviso de una línea** (§9.bis). Nulo mientras
 	// no haga falta; con la lista cargada, la pantalla de teles toma el relevo.
 	var telesParaQuitar by remember { mutableStateOf<ListaDeTeles?>(null) }
@@ -120,7 +134,7 @@ fun EleccionDePerfil(
 		)
 	}
 
-	LaunchedEffect(Unit) {
+	LaunchedEffect(vueltasDeAdministrar) {
 		val r = LiveTvCatalog.of(context).cargarPerfiles()
 		lista = r.lista
 		if (r.lista == null) onSinPerfiles()
@@ -203,7 +217,10 @@ fun EleccionDePerfil(
 	}
 
 	if (administrando) {
-		AdministracionDePerfiles(onSalir = { administrando = false })
+		AdministracionDePerfiles(onSalir = {
+			administrando = false
+			vueltasDeAdministrar++
+		})
 		return
 	}
 
