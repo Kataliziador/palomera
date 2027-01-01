@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.livetv
 
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.ui.layout.positionInRoot
@@ -676,12 +677,28 @@ private fun ColumnasDeCanales(
 	// Se vuelve a mirar cuando cambia la **lista**, no sólo cuántos hay:
 	// marcar un favorito la reconstruye sin cambiar su tamaño, y con la clave
 	// vieja la lista se quedaba donde estaba con el foco fuera de pantalla.
+	//
+	// **Y la cuenta estaba en dos unidades distintas** (01-ene): `scroll.value`
+	// va en píxeles y `arriba` salía de `paso.value`, que son dp, contra un
+	// `ALTO_VISIBLE = 300` escrito a mano que no era la altura de nada. Con
+	// densidad 2 eso es el doble de error, y se veía: bajando 23 renglones por
+	// «Todos», el canal con el foco quedaba **cuatro renglones por debajo del
+	// pliegue** y la lista no enseñaba ninguna fila marcada.
+	//
+	// Ahora se convierte a píxeles y la ventana es la que el propio
+	// desplazamiento mide, así que no hay ningún número que se pueda quedar
+	// viejo.
+	val densidad = LocalDensity.current
 	LaunchedEffect(foco.canal, canales) {
 		val fila = MovimientoEnG1.filaDe(foco.canal, canales.size)
 		val paso = alto + separacion
-		val arriba = fila * paso.value.toInt()
+		val arriba = with(densidad) { (paso * fila).roundToPx() }
+		val abajo = arriba + with(densidad) { alto.roundToPx() }
+		val ventana = scroll.viewportSize
 		if (arriba < scroll.value) scroll.animateScrollTo(arriba)
-		else if (arriba > scroll.value + ALTO_VISIBLE) scroll.animateScrollTo(arriba - ALTO_VISIBLE)
+		else if (ventana > 0 && abajo > scroll.value + ventana) {
+			scroll.animateScrollTo(abajo - ventana)
+		}
 	}
 
 	Row(
@@ -751,8 +768,6 @@ private val SEPARACION_RENGLONES = 3.dp
 private val ALTO_RENGLON_APRETADO = 35.dp
 private val SEPARACION_APRETADA = 2.5.dp
 
-/** Cuánto alto de lista se ve de una vez, en dp sin unidad. Para el desplazamiento. */
-private const val ALTO_VISIBLE = 300
 
 /**
  * Un canal: número, logo, nombre, qué dan ahora, hasta qué hora y cuánto lleva.
