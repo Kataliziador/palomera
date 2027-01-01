@@ -54,4 +54,50 @@ class SesionAlPedirConfigTest : StringSpec({
 	"un modo que no se entiende cae en automático" {
 		modoDeSesionGuardado(texto = "loquesea", booleanoViejo = false) shouldBe ModoDeSesion.AUTOMATICO
 	}
+
+	// ## Apagar la lista por abonado: una sola regla para las cuatro apps
+	//
+	// Corregido el 01-ene. Esta regla vivía dentro de `SitiosConPanel`, que
+	// necesita un `Context` y por eso no tenía ninguna prueba, y el documento
+	// de contrato describía el **primer contacto** como si fuera el estado
+	// estable: su tabla decía que un campo ausente deja la lista común, y lo
+	// que hace —aquí y en Roku— es conservar lo aprendido.
+	//
+	// Se conserva, y no al revés, porque el campo lo emite el servicio en
+	// tiempo de ejecución desde algo que ya tiene. Un `config.json` sin él es
+	// casi siempre una versión vieja del servicio, no un site que se quedó sin
+	// panel; y borrarlo por eso le quitaría la lista de su plan a todos los
+	// abonados de ese site mientras alguien redespliega.
+	//
+	// Para apagarlo de verdad está el `false` explícito, que sí borra.
+
+	"el campo ausente conserva lo que el site ya había declarado" {
+		recordarDeclarado(previo = true, llegado = null) shouldBe true
+		recordarDeclarado(previo = false, llegado = null) shouldBe false
+	}
+
+	"un site que nunca dijo nada sigue sin decir nada" {
+		recordarDeclarado(previo = null, llegado = null) shouldBe null
+	}
+
+	"el false explícito es como se apaga, y borra lo aprendido" {
+		recordarDeclarado(previo = true, llegado = false) shouldBe false
+	}
+
+	"el true explícito lo enciende" {
+		recordarDeclarado(previo = null, llegado = true) shouldBe true
+		recordarDeclarado(previo = false, llegado = true) shouldBe true
+	}
+
+	"apagado y nunca declarado acaban en lo mismo: sin cabecera" {
+		val apagado = recordarDeclarado(previo = true, llegado = false)
+		val nuevo = recordarDeclarado(previo = null, llegado = null)
+		seMandaLaSesion(apagado, ModoDeSesion.AUTOMATICO) shouldBe false
+		seMandaLaSesion(nuevo, ModoDeSesion.AUTOMATICO) shouldBe false
+	}
+
+	"y un site encendido sigue firmando aunque el campo deje de venir" {
+		val recordado = recordarDeclarado(previo = true, llegado = null)
+		seMandaLaSesion(recordado, ModoDeSesion.AUTOMATICO) shouldBe true
+	}
 })

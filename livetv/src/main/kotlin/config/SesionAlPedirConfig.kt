@@ -94,3 +94,36 @@ fun modoDeSesionGuardado(texto: String?, booleanoViejo: Boolean): ModoDeSesion {
 	}
 	return if (booleanoViejo) ModoDeSesion.SIEMPRE else ModoDeSesion.AUTOMATICO
 }
+
+/**
+ * Qué se queda apuntado de este site cuando llega un `config.json`.
+ *
+ * **Es la regla de cómo se apaga la lista por abonado, y vale igual para las
+ * cuatro apps.** Estaba metida dentro de `SitiosConPanel` —que necesita un
+ * `Context` y por eso no tenía prueba ninguna—, y el contrato describía el
+ * primer contacto como si fuera el estado estable. Sacada aquí se puede
+ * ejercitar sin Android y Roku puede copiarla tal cual.
+ *
+ * | lo que trae el config | qué queda apuntado |
+ * |---|---|
+ * | `true` | sí: se pide con cabecera |
+ * | `false` | no: vuelve a la lista común. **Así es como se apaga** |
+ * | el campo no está | lo que ya hubiera; si nunca hubo nada, nada |
+ *
+ * **Por qué ausente conserva y no borra.** El campo lo emite el servicio en
+ * tiempo de ejecución desde algo que ya tiene (`if sesion and
+ * config.panel_secreto:`), así que un `config.json` sin él es casi siempre una
+ * versión vieja del servicio, no un site que se quedó sin panel. Borrar por eso
+ * le quitaría a todos los abonados de ese site la lista de su plan mientras
+ * alguien redespliega, y nadie se enteraría: se verían **más** canales, que es
+ * un fallo que no se parece a un fallo.
+ *
+ * **Y el riesgo de conservar está tapado por el otro lado.** Lo que daba miedo
+ * era un site que pierde el panel y una caja que sigue firmando: el 401 es
+ * `SESION_NO_VALE` y manda a la pantalla del código. El panel entrega la lista
+ * común aunque le llegue la sesión, así que ese camino deja de acabar en 401.
+ * El que sigue abierto es el secreto **mal** puesto, que por decisión del
+ * 19-dic falla ruidosamente a propósito.
+ */
+fun recordarDeclarado(previo: Boolean?, llegado: Boolean?): Boolean? =
+	llegado ?: previo

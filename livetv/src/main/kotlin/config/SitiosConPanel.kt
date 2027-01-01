@@ -35,13 +35,17 @@ class SitiosConPanel(context: Context) {
 	/** Apunta lo que el `config.json` acaba de traer. */
 	fun recuerda(servidorId: String?, declarado: Boolean?) {
 		val clave = servidorId?.trim()?.takeIf { it.isNotEmpty() } ?: return
-		// Un `config.json` que no trae el campo **no borra** lo aprendido: una
-		// versión vieja del servicio de canales no puede desactivar el panel de
-		// un site que ya lo tenía.
-		if (declarado == null) return
-		if (prefs.contains(clave) && prefs.getBoolean(clave, false) == declarado) return
-		prefs.edit().putBoolean(clave, declarado).apply()
-		LiveLog.info("config.panelDelSite", "servidor" to servidorId, "listaPorAbonado" to declarado)
+		// **La regla vive en `recordarDeclarado`, con pruebas**, porque es la
+		// misma que leen Roku y las smart TV y porque aquí dentro no se podía
+		// ejercitar sin un `Context`. En resumen: un `config.json` que no trae
+		// el campo **no borra** lo aprendido —una versión vieja del servicio no
+		// puede desactivar el panel de un site que lo tenía— y el `false`
+		// explícito sí, que es como se apaga.
+		val previo = declarado(servidorId)
+		val nuevo = recordarDeclarado(previo = previo, llegado = declarado) ?: return
+		if (prefs.contains(clave) && prefs.getBoolean(clave, false) == nuevo) return
+		prefs.edit().putBoolean(clave, nuevo).apply()
+		LiveLog.info("config.panelDelSite", "servidor" to servidorId, "listaPorAbonado" to nuevo)
 	}
 
 	private companion object {

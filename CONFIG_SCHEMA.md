@@ -143,15 +143,44 @@ campo opcional:
 
 | lo que trae el config común | qué hace la app |
 |---|---|
-| el campo no está | lo de siempre: sin cabecera, lista común |
-| `false` | lo mismo |
 | `true` | vuelve a pedirlo **con** cabecera: su lista y sus perfiles |
+| `false` | lista común, y **borra lo que este site hubiera declarado antes** |
+| el campo no está | **lo que ese site declarara la última vez**; si nunca declaró nada, lista común |
 
-**Ausente y `false` no son lo mismo**, aunque hoy hagan lo mismo: uno es «este
-servicio todavía no habla de esto» y el otro «este site dice que no». La app
-los distingue en el registro, y **un config sin el campo no borra lo que el
-site ya había declarado**: una versión vieja del servicio no puede apagarle el
-panel a un site que lo tenía.
+**Corregida el 01-ene, y decía lo contrario de lo que hacen las apps.** Esta
+tabla describía el **primer contacto** —una caja que llega a un site del que no
+sabe nada— como si fuera el estado estable, así que su fila del campo ausente
+decía «lista común» cuando lo que Android TV y Roku hacen, los dos, es
+conservar lo aprendido. El error estaba sólo en el documento: el código de las
+dos apps ya coincidía entre sí.
+
+**Así se apaga: `listaPorAbonado: false` explícito.** Quitar el campo **no**
+apaga nada en un site que ya lo había declarado. Es la única forma de volver a
+la lista común sin esperar a que caduque nada, y es lo que el panel emite.
+
+**Ausente y `false` no son lo mismo, y ahora se nota:** uno es «este servicio
+todavía no habla de esto» y el otro «este site dice que no».
+
+**Por qué ausente conserva y no borra.** El campo lo emite el servicio en
+tiempo de ejecución desde algo que ya tiene (`if sesion and
+config.panel_secreto:`), así que un `config.json` sin él es casi siempre una
+versión vieja del servicio, no un site que se quedó sin panel. Borrar por eso
+le quitaría a todos los abonados de ese site la lista de su plan mientras
+alguien redespliega — y el síntoma sería **ver más canales**, que es un fallo
+que no se parece a un fallo y que nadie reporta.
+
+**El riesgo de conservar está tapado por el otro lado.** Lo que daba miedo era
+un site que pierde el panel con cajas que siguen firmando: el 401 es
+`SESION_NO_VALE` y manda a la pantalla del código. **El panel entrega la lista
+común aunque le llegue la sesión**, así que ese camino ya no acaba en 401. El
+que sigue abierto es el secreto *mal* puesto, que por la decisión del 19-dic
+falla ruidosamente a propósito.
+
+**La regla es una sola y vive en un sitio:** `recordarDeclarado(previo,
+llegado)` en `livetv/config/SesionAlPedirConfig.kt`, con pruebas, porque es la
+misma que leen Roku y las smart TV. Antes vivía dentro de la clase que toca el
+almacenamiento de Android, donde no se podía ejercitar sin un `Context` — y por
+eso el documento pudo desviarse sin que nada saltara.
 
 **Por qué no se encendió de fábrica y ya.** Porque un site cuyo secreto de
 panel no esté puesto contesta **401**, y un 401 manda al abonado a la pantalla

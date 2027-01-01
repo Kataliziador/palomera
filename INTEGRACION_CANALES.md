@@ -177,9 +177,27 @@ secreto del panel:
 ```
 
 **Qué hace la app con él:** si dice que sí, vuelve a pedir el `config.json`
-firmado y a partir de ahí ese abonado ve su lista y sus perfiles. Si el campo
-no está, o dice que no, la app se comporta **exactamente como hoy** y pide sin
-firmar. Nada de lo que ya funciona cambia.
+firmado y a partir de ahí ese abonado ve su lista y sus perfiles. Si dice que
+no, o si este site nunca dijo nada, la app se comporta **exactamente como hoy**
+y pide sin firmar. Nada de lo que ya funciona cambia.
+
+**Y para apagarlo hay que decir que no: `"listaPorAbonado": false`.**
+Corregido el 01-ene, porque este párrafo decía «si el campo no está … como
+hoy» y eso sólo vale para un site que nunca lo declaró. **Quitar el campo no
+apaga nada** en un site que ya había dicho que sí: la app conserva lo que cada
+site declaró la última vez, y lo hacen igual Android TV y Roku.
+
+Eso es a propósito. El campo lo calculáis en tiempo de ejecución desde el
+secreto del panel, así que un `config.json` sin él suele ser una versión vieja
+del servicio y no un site que se quedó sin panel; si lo tratáramos como un «no»,
+un redespliegue le devolvería a todos vuestros abonados la lista completa, y el
+síntoma —ver **más** canales— no lo reporta nadie.
+
+**Lo que esto os pide:** cuando un site deje de servir listas por abonado,
+emitid `false` durante un tiempo en vez de quitar el campo de golpe. Y mientras
+tanto, **entregad la lista común aunque os llegue la cabecera**: así una caja
+que aún no se ha enterado no recibe un 401, que es lo que la mandaría a la
+pantalla del código.
 
 **Por qué os lo pedimos a vosotros y no lo encendemos nosotros.** Hasta hoy lo
 decidía un interruptor dentro de cada caja, así que los perfiles sólo
