@@ -129,6 +129,15 @@ data class LiveConfig(
 	val extras: List<ChannelExtra> = emptyList(),
 	/** Dónde está el XMLTV. `null` en un site que aún no sirve guía. */
 	val epg: EpgPointer? = null,
+	/**
+	 * Si este site tiene panel de abonados y, por tanto, lista por abonado y
+	 * perfiles. Ver [seMandaLaSesion].
+	 *
+	 * **`null` no es `false`**: uno es «este site aún no habla de esto» —lo que
+	 * contesta hoy la inmensa mayoría— y el otro «este site dice que no». Los
+	 * dos se comportan igual, pero el registro tiene que poder distinguirlos.
+	 */
+	val listaPorAbonado: Boolean? = null,
 ) {
 	/**
 	 * Los ajustes que aplican a **esta** caja, del menos al más específico.
@@ -251,6 +260,7 @@ object LiveConfigParser {
 			defaultChannel = porDefecto,
 			extras = parseExtras(raiz.array("extras"), "raíz"),
 			epg = parseEpg(raiz["epg"] as? JsonObject),
+			listaPorAbonado = listaPorAbonadoDe(raiz.bool("listaPorAbonado")),
 		)
 	}
 

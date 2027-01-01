@@ -6,6 +6,8 @@ import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.jellyfin.livetv.LiveTuning
+import org.jellyfin.livetv.config.ModoDeSesion
+import org.jellyfin.livetv.config.modoDeSesionGuardado
 
 /**
  * Menú de degradación (LIVETV_ENGINE.md §7).
@@ -266,17 +268,12 @@ class DevOptions(context: Context) {
 		get() = prefs.getBoolean(K_ABR_AFINADO, LiveTuning.ABR_AFINADO_DEFAULT)
 		set(v) = put { putBoolean(K_ABR_AFINADO, v) }
 
-	/**
-	 * Mandar `Authorization` al pedir el `config.json`
-	 * (`LiveTuning.AUTHORIZATION_DEFAULT`, apagado).
-	 *
-	 * Está aquí y no en el `config.json` porque es lo que hay que poder
-	 * encender **site por site** mientras se despliega: el primero que lo use
-	 * va a ser el de pruebas, y ahí es donde se verá si el panel firma bien.
-	 */
-	var authorizationEnabled: Boolean
-		get() = prefs.getBoolean(K_AUTHORIZATION, LiveTuning.AUTHORIZATION_DEFAULT)
-		set(v) = put { putBoolean(K_AUTHORIZATION, v) }
+	var modoDeSesion: ModoDeSesion
+		get() = modoDeSesionGuardado(
+			texto = prefs.getString(K_MODO_SESION, null),
+			booleanoViejo = prefs.getBoolean(K_AUTHORIZATION, LiveTuning.AUTHORIZATION_DEFAULT),
+		)
+		set(v) = put { putString(K_MODO_SESION, v.name.lowercase()) }
 
 	/**
 	 * Reproducir la dirección CMAF/fMP4 del canal cuando el `config.json` la
@@ -684,7 +681,7 @@ class DevOptions(context: Context) {
 		// De fábrica va apagado (`ABR_AFINADO_DEFAULT`), así que la noticia es
 		// encenderlo; cuando sea de fábrica habrá que invertir esta línea.
 		if (abrAfinadoEnabled != LiveTuning.ABR_AFINADO_DEFAULT) add("abr afinado")
-		if (authorizationEnabled != LiveTuning.AUTHORIZATION_DEFAULT) add("authorization")
+		if (modoDeSesion != ModoDeSesion.AUTOMATICO) add("sesionAlConfig=" + modoDeSesion.name.lowercase())
 		if (cmafPreferidoEnabled != LiveTuning.CMAF_PREFERIDO_DEFAULT) add("cmaf")
 		if (barraCortaEnabled != LiveTuning.BARRA_CORTA_DEFAULT) add("barra=6s")
 		if (registryUrlOverride != null) add("registro=manual")
@@ -752,6 +749,7 @@ class DevOptions(context: Context) {
 		const val K_RESCATE_TUNNELED = "rescateTunneledEnabled"
 		const val K_ABR_AFINADO = "abrAfinadoEnabled"
 		const val K_AUTHORIZATION = "authorizationEnabled"
+		const val K_MODO_SESION = "modoDeSesion"
 		const val K_CMAF_PREFERIDO = "cmafPreferidoEnabled"
 		const val K_BARRA_CORTA = "barraCortaEnabled"
 		const val K_ZAPEO_AVISO = "zapeoEnAvisoEnabled"
@@ -781,6 +779,7 @@ class DevOptions(context: Context) {
 			K_PREP_SUPERFICIE, K_RESYNC_CALC, K_RESYNC_ADELANTA, K_RESYNC_MARGEN,
 			K_ZAPEO_AVISO, K_ABR_AFINADO, K_VIGILAR_SUSPENSION, K_SIM_SUSPENDIDO,
 			K_AUTHORIZATION,
+			K_MODO_SESION,
 			K_VIGILANTE_DESTINO, K_CMAF_PREFERIDO, K_BARRA_CORTA,
 		)
 

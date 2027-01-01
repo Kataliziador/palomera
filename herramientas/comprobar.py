@@ -161,6 +161,10 @@ PERMITIDO = [
 	# El reintento de la sesión al volver la app al frente (28-dic): la regla
 	# y el único sitio desde el que se dispara.
 	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/ReintentoDeSesion\.kt$",
+	# el reproductor no mandaba la sesión, así que una película no abriría desde
+	# internet: la puerta de la v21 pregunta por ella en todo /Videos* (31-dic)
+	r"^app/src/main/java/org/jellyfin/androidtv/auth/model/CredencialDelReproductor\.kt$",
+	r"^app/src/main/java/org/jellyfin/androidtv/di/PlaybackModule\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/SessionInitializer\.kt$",
 	# La apertura con la marca del ISP (28-dic): la pantalla propia, y los dos
 	# archivos del arranque que la enseñan y la esperan.
@@ -266,7 +270,12 @@ LITERALES_JELLYFIN = {
 # No tiene fila propia porque no se enciende por separado —lo escribe la misma
 # pulsación que enciende el simulador— y no va en `describe()` porque ahí ya
 # sale «FINGE SUSPENDIDO=2», que es lo que hay que leer en una captura.
-EXENTAS = {"K_OVERLAY_MODE", "K_SIM_SUSPENDIDO_DESDE"}
+# `K_AUTHORIZATION` ya no es un interruptor: desde el 28-dic quien decide si se
+# manda la sesión es el site, con su campo `listaPorAbonado`. La clave sigue
+# existiendo porque `modoDeSesion` la lee para entender lo que guardó la versión
+# anterior —una caja de pruebas que la tenía encendida no puede cambiar de
+# comportamiento sola al actualizarse—, pero no tiene fila ni propiedad propia.
+EXENTAS = {"K_OVERLAY_MODE", "K_SIM_SUSPENDIDO_DESDE", "K_AUTHORIZATION"}
 
 
 class Informe:
@@ -378,13 +387,25 @@ def _propiedades(fuente: str) -> dict[str, str]:
 
 	`var` y `val`: `registryUrlOverride` es de solo lectura y la primera versión
 	de esto la dio por inexistente.
+
+	**El `get()` puede ocupar varias líneas, y hasta el 28-dic esto no lo veía**
+	—el patrón exigía la clave en la misma línea que `get()`—. `modoDeSesion`
+	llama a una función con los argumentos nombrados en tres renglones, que es
+	Kotlin perfectamente normal, y la comprobación lo leyó como «ninguna
+	propiedad la lee»: un interruptor bien cableado señalado como roto. Es la
+	familia del hueco del 31-oct, el instrumento ciego al caso que existe para
+	ver, sólo que esta vez grita de más en lugar de callar.
 	"""
 	salida: dict[str, str] = {}
 	for m in re.finditer(
-		r"\b(?:var|val)\s+(\w+)\s*:\s*[\w?<>, ]+?\s*(?:\n\s*)?get\(\)[^\n]*?\b(K_[A-Z_]+)\b",
+		# Hasta `set(`, hasta una línea en blanco o hasta la siguiente
+		# declaración: lo que sea que llegue antes.
+		r"\b(?:var|val)\s+(\w+)\s*:\s*[\w?<>, ]+?\s*(?:\n\s*)?get\(\)"
+		r"((?:.|\n)*?)(?=\n\s*set\(|\n\s*\n|\n\t(?:var|val|fun|private)\b|\Z)",
 		fuente,
 	):
-		salida.setdefault(m.group(2), m.group(1))
+		for clave in re.findall(r"\b(K_[A-Z_]+)\b", m.group(2)):
+			salida.setdefault(clave, m.group(1))
 	return salida
 
 
