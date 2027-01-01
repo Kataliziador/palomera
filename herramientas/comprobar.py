@@ -58,6 +58,9 @@ PERMITIDO = [
 	# por etiqueta: metía la llave en GitHub y la firma no sale del servidor.
 	r"^\.github/workflows/app-(test|build|lint|publish)\.yaml$",
 	r"^\.github/workflows/gradlew-validate\.yaml$",
+	# el etiquetador de conflictos del upstream, apagado el 01-ene: no puede
+	# arrancar aquí y mandaba un correo de «failed» por cada push
+	r"^\.github/workflows/repo-merge-conflict\.yaml$",
 	# enganches de navegación
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/navigation/Destinations\.kt$",
 	r"^app/src/main/java/org/jellyfin/androidtv/ui/shared/toolbar/MainToolbar\.kt$",
