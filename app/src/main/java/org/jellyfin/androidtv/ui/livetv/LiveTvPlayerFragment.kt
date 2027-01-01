@@ -148,6 +148,28 @@ private fun LivePlayer(channelId: String?, alSalir: () -> Unit) {
 
 	val zapearEnAviso: (Int) -> Unit = { paso -> vecino(paso)?.let { enPantalla = it } }
 
+	// --- Marcado por número, sobre la imagen -------------------------------
+	//
+	// La misma mecánica que en la lista: los dígitos se acumulan y, tras una
+	// pausa, se sintoniza. La pausa es lo que permite marcar un 301 sin pedir
+	// confirmación, y es el mismo plazo, porque un abonado que aprendió a
+	// marcar en la lista no va a teclear a otro ritmo aquí.
+	//
+	// Cambia `enPantalla` y no el motor: de eso ya se encarga el retardo del
+	// zapeo, que es lo que evita reconstruir el decodificador por cada canal
+	// que se cruza.
+	var digitos by remember { mutableStateOf("") }
+	val marcado = remember(digitos, canales) {
+		digitos.toIntOrNull()?.let { n -> canales.channels.firstOrNull { it.number == n } }
+	}
+	LaunchedEffect(digitos) {
+		if (digitos.isEmpty()) return@LaunchedEffect
+		delay(NUMBER_ENTRY_TIMEOUT_MS)
+		val destino = marcado
+		digitos = ""
+		if (destino != null) enPantalla = destino
+	}
+
 	val channel = sintonizado
 
 	if (channel == null) {
@@ -695,16 +717,22 @@ private fun LivePlayer(channelId: String?, alSalir: () -> Unit) {
 
 				if (enControles) {
 					val lista = controles
+					// Los apagados no reciben el foco (ver [FocoDeControles]).
+					val usables = lista.map { it.disponible }
 					return@onKeyEvent when (evento.key) {
 						Key.DirectionLeft -> {
 							// Salir por la izquierda devuelve al canal: es el
-							// gesto inverso de como se entró.
-							if (controlSeleccionado == 0) enControles = false
-							else controlSeleccionado--
+							// gesto inverso de como se entró. Y se sale cuando
+							// no queda nada usable a la izquierda, no cuando
+							// se llega al índice cero: con «Audio» y
+							// «Subtítulos» apagados el cero es inalcanzable.
+							val destino = FocoDeControles.siguiente(usables, controlSeleccionado, -1)
+							if (destino == null) enControles = false else controlSeleccionado = destino
 							true
 						}
 						Key.DirectionRight -> {
-							if (controlSeleccionado < lista.lastIndex) controlSeleccionado++
+							FocoDeControles.siguiente(usables, controlSeleccionado, 1)
+								?.let { controlSeleccionado = it }
 							true
 						}
 						Key.DirectionCenter, Key.Enter -> { activarControl(lista[controlSeleccionado]); true }
@@ -713,10 +741,31 @@ private fun LivePlayer(channelId: String?, alSalir: () -> Unit) {
 					}
 				}
 
+				// **Marcar el número también sobre la imagen** (01-ene).
+				// En la lista teclear 3040 sintoniza ese canal al instante, y
+				// encima del vídeo —donde más se espera, porque es donde el
+				// abonado está viendo televisión— los dígitos no hacían nada.
+				// Medido ese día en la tele virtual: cuatro pulsaciones y el
+				// canal quieto. Es la misma mecánica y el mismo recuadro que
+				// en la lista, para que se comporte igual en los dos sitios.
+				digitoDe(evento.key)?.let { d ->
+					if (digitos.length < MAX_DIGITOS_DE_CANAL) digitos += d
+					return@onKeyEvent true
+				}
+
 				when (evento.key) {
-					Key.DirectionUp -> { vecino(-1)?.let { enPantalla = it }; true }
-					Key.DirectionDown -> { vecino(1)?.let { enPantalla = it }; true }
-					Key.DirectionRight -> { enControles = true; controlSeleccionado = 0; true }
+					// CH+ y CH− hacen lo mismo que ▲▼ (01-ene). Muchos mandos
+					// de caja de ISP las traen, y hasta hoy no hacían nada:
+					// medido, tres pulsaciones seguidas y el canal quieto.
+					Key.DirectionUp, Key.ChannelUp -> { vecino(-1)?.let { enPantalla = it }; true }
+					Key.DirectionDown, Key.ChannelDown -> { vecino(1)?.let { enPantalla = it }; true }
+					Key.DirectionRight -> {
+						FocoDeControles.primero(controles.map { it.disponible })?.let {
+							enControles = true
+							controlSeleccionado = it
+						}
+						true
+					}
 					Key.DirectionCenter, Key.Enter, Key.Info -> true
 					// Todo lo demás se deja pasar: ATRÁS tiene que seguir
 					// saliendo del canal.
@@ -900,6 +949,16 @@ private fun LivePlayer(channelId: String?, alSalir: () -> Unit) {
 				text = "degradación: ${dev.describe()}",
 				color = Color.Yellow,
 				modifier = Modifier.align(Alignment.TopEnd).padding(24.dp),
+			)
+		}
+
+		// El mismo recuadro que en la lista, y a propósito el mismo: marcar un
+		// número tiene que verse igual se marque donde se marque.
+		if (digitos.isNotEmpty()) {
+			NumberEntryOverlay(
+				digits = digitos,
+				resolved = marcado?.name,
+				modifier = Modifier.align(Alignment.Center),
 			)
 		}
 	}

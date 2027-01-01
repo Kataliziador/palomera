@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.livetv.epg.FranjaEpg
 import org.jellyfin.livetv.source.ChannelProfile
@@ -240,7 +241,21 @@ fun LiveTvChannelBar(
 		}
 
 		// El detalle técnico solo aparece cuando algo va mal: en marcha estorba.
-		if (!enVivo && detail != null) {
+		//
+		// **Y sólo en depuración**, que es lo que faltaba hasta el 01-ene.
+		// Esto pinta la cadena cruda del motor —`vigilante.escalon1`,
+		// `vigilante.escalon10`— y se veía en la APK de Play: medido ese día
+		// en la tele virtual con un canal de dirección muerta, debajo de
+		// «Recuperando la señal…» y a los cuatro minutos todavía ahí.
+		//
+		// Es el peor momento para enseñar una palabra de programador: el
+		// abonado está mirando un canal que no entra, y lo siguiente que hace
+		// es llamar a su proveedor. Quien atiende esa llamada no sabe qué es
+		// un escalón, y el abonado le va a leer eso.
+		//
+		// En depuración se conserva entero, porque es el dato con el que se
+		// diagnostica delante de la tele.
+		if (!enVivo && detail != null && BuildConfig.DEBUG) {
 			Spacer(modifier = Modifier.height(10.dp))
 			Text(text = detail, color = LiveTvPaleta.tintaSutilSobreVideo, fontSize = 15.sp)
 		}
