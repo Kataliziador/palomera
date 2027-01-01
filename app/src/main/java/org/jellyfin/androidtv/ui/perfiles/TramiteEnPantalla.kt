@@ -62,12 +62,15 @@ fun TramiteEnPantalla(
 	when (tramite.paso) {
 		TramiteDePin.Paso.HECHO -> Unit
 
+		// **Una sola salida, no dos iguales.** Este aviso informa y nada más
+		// —«el proveedor no permite ese cambio»—, así que ofrecer dos botones
+		// obligaba a repetir el mismo texto. Medido el 01-ene en el Android TV
+		// virtual: pedirle un PIN a un perfil infantil da 409, y la pantalla
+		// salía con «Cancelar» encima de «Cancelar».
 		TramiteDePin.Paso.CERRADO -> PantallaDeAviso(
 			titulo = titulo,
 			cuerpo = error.orEmpty(),
-			textoDeSeguir = stringResource(R.string.livetv_perfiles_cancelar),
 			textoDeVolver = stringResource(R.string.livetv_perfiles_cancelar),
-			onSeguir = onCerrado,
 			onVolver = onCerrado,
 		)
 
