@@ -12,6 +12,10 @@ import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.livetv.config.AccesoAlConfig
 import org.jellyfin.livetv.config.cabeceraDeSesion
+import org.jellyfin.livetv.config.MotivoDeRecarga
+import org.jellyfin.livetv.config.claveDeLista
+import org.jellyfin.livetv.config.porQueRecargar
+import org.jellyfin.livetv.config.valeLaListaDeArranque
 import org.jellyfin.livetv.config.Brand
 import org.jellyfin.livetv.config.ChannelGroup
 import org.jellyfin.livetv.config.Acceso
@@ -20,6 +24,8 @@ import org.jellyfin.livetv.config.RegistryRepository
 import org.jellyfin.livetv.config.SiteAuthorization
 import org.jellyfin.livetv.config.ConfigOrigin
 import org.jellyfin.livetv.config.ConfigRepository
+import org.jellyfin.livetv.config.SitiosConPanel
+import org.jellyfin.livetv.config.seMandaLaSesion
 import org.jellyfin.livetv.config.OperatorMessage
 import org.jellyfin.livetv.config.EpgPointer
 import org.jellyfin.livetv.config.ServiceUrl
@@ -104,6 +110,7 @@ data class LiveCatalog(
 class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 
 	private val repository = ConfigRepository(context)
+	private val panelDelSite = SitiosConPanel(context)
 	private val epgRepository = EpgRepository(context)
 	private val perfiles = PerfilesRepository(context)
 	private val sitios = SitiosConPerfiles(context)
@@ -141,6 +148,19 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 	 * No cambia nada por sí sola: hoy sólo la llama el menú de desarrollador.
 	 */
 	suspend fun cargarPerfiles(): ResultadoDePerfiles {
+		// **Primero hay que saber si este site tiene panel, y esto corre antes
+		// que nada.** La pantalla de perfiles es el destino de arranque, así
+		// que en una instalación limpia pregunta antes de que nadie haya
+		// cargado el `config.json` — que es justo quien declara
+		// `listaPorAbonado`. Sin esto, la caja no podría pedir perfiles en su
+		// primer arranque por mucho que el site los sirva, y los enseñaría a
+		// partir del segundo: medido el 28-dic en la tele virtual, con el
+		// registro `perfiles.sinCabecera`.
+		//
+		// La respuesta se guarda en la caché del `config.json`, así que la
+		// carga del catálogo que venga después no vuelve a pedirla.
+		aseguraSaberSiHayPanel()
+
 		val resultado = perfiles.cargar(
 			direccionJellyfin = servidores.currentServer.value?.address,
 			cabecera = cabeceraDeAutorizacion(),
@@ -347,8 +367,40 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 		)
 	}
 
+	/**
+	 * **Quién decide esto cambió el 28-dic**, y es lo único que hay que saber
+	 * para leerlo: antes lo decidía un interruptor de esta caja, apagado de
+	 * fábrica, así que la lista por abonado y los perfiles sólo funcionaban
+	 * donde alguien lo hubiera encendido a mano. Ahora lo declara el site en su
+	 * `config.json` y el interruptor queda como anulación. El porqué, y por qué
+	 * no se encendió de fábrica y ya, está en [seMandaLaSesion].
+	 */
+	/**
+	 * Se entera de si este site declara panel, si todavía no se sabía.
+	 *
+	 * Pide el `config.json` **sin firmar**, que es lo único que se puede hacer
+	 * sin saberlo: a un site sin panel, pedirlo firmado da 401 y eso manda al
+	 * abonado a la pantalla del código.
+	 *
+	 * No toca el estado de la sección: su único efecto es apuntar lo que el
+	 * site declaró, y llenar la caché de paso. Si falla, no pasa nada — se
+	 * sigue sin saberlo, que es como se estaba.
+	 */
+	private suspend fun aseguraSaberSiHayPanel() {
+		val (url, clave) = destino()
+		if (panelDelSite.declarado(clave) != null) return
+		val r = runCatching { repository.load(url, clave, null) }.getOrNull() ?: return
+		panelDelSite.recuerda(clave, r.config?.listaPorAbonado)
+	}
+
 	private fun cabeceraDeAutorizacion(): String? {
-		if (!dev.authorizationEnabled) return null
+		// **La misma clave con la que se apuntó**, que es la del destino y no
+		// la del servidor de Jellyfin: con un `configUrlOverride` puesto el
+		// destino es «manual» y el servidor sigue siendo el suyo, así que
+		// usando una aquí y otra allá nunca coincidían y lo aprendido no se
+		// encontraba. Medido el 28-dic en la tele virtual: el site declaraba
+		// el panel, se apuntaba, y la petición seguía saliendo sin firmar.
+		if (!seMandaLaSesion(panelDelSite.declarado(destino().second), dev.modoDeSesion)) return null
 		val sesion = sesiones.currentSession.value ?: return null
 		// **Sin dispositivo no se firma nada**, en vez de firmar con el id
 		// equivocado: la cabecera dice qué caja es, y una que no corresponde
@@ -405,6 +457,13 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 	 */
 	@Volatile
 	private var urlCargada: String? = null
+
+	/**
+	 * Quién firmaba cuando se cargó la lista que hay. `null` mientras la
+	 * lista sea la común de un site sin panel.
+	 */
+	@Volatile
+	private var abonadoCargado: String? = null
 
 	/** Cuándo se bajó por última vez, para no dejar la lista congelada. */
 	@Volatile
@@ -464,13 +523,32 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 	 */
 	fun refreshSiHaceFalta() {
 		val (url, _) = destino()
-		val cambioDeServidor = urlCargada == null || urlCargada != url
-		val caducada = System.currentTimeMillis() - ultimaCargaMs >= LiveTuning.CONFIG_REFRESH_INTERVAL_MS
-		if (!cambioDeServidor && !caducada) return
+		val motivo = porQueRecargar(
+			urlCargada = urlCargada,
+			url = url,
+			abonadoCargado = abonadoCargado,
+			// **Quién pregunta es parte de qué lista es ésta** desde que
+			// existe la lista por abonado: entrar a un perfil no cambia la
+			// dirección ni el reloj, y antes de esto no recargaba nada.
+			abonado = abonadoActual(),
+			msDesdeLaCarga = System.currentTimeMillis() - ultimaCargaMs,
+			intervaloMs = LiveTuning.CONFIG_REFRESH_INTERVAL_MS,
+		)
+		if (motivo == MotivoDeRecarga.NINGUNO) return
+		refresh(motivo)
+	}
 
-		// Un refresco por tiempo no enseña «actualizando…»: quien está mirando
-		// la guía no pidió nada y no tiene por qué ver parpadear un aviso.
-		refresh(silencioso = !cambioDeServidor)
+	/**
+	 * Quién firma las peticiones de este site, o `null` si no se firman.
+	 *
+	 * Mismas condiciones que [cabeceraDeAutorizacion] y a propósito: si no se
+	 * manda la sesión, el site sirve la lista común y el abonado no decide
+	 * nada, así que meterlo aquí obligaría a recargar —y a vaciar la
+	 * pantalla— en sites sin panel, que son la mayoría.
+	 */
+	private fun abonadoActual(): String? {
+		if (!seMandaLaSesion(panelDelSite.declarado(destino().second), dev.modoDeSesion)) return null
+		return sesiones.currentSession.value?.userId?.toString()
 	}
 
 	/**
@@ -562,9 +640,18 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 		}
 	}
 
-	fun refresh(silencioso: Boolean = false) {
+	fun refresh(motivo: MotivoDeRecarga = MotivoDeRecarga.SERVIDOR) {
 		scope.launch {
-			if (!silencioso) _state.value = _state.value.copy(loading = true)
+			// **Lo que hay en pantalla puede ser de otro abonado**, y entonces
+			// no puede quedarse ahí mientras llega lo nuevo: un perfil
+			// infantil vería los canales del titular, y podría abrirlos por
+			// número, por canal siguiente, desde favoritos o desde el último
+			// visto. Se vacía antes de pedir nada.
+			if (!motivo.conservaLoQueSeVe) {
+				_state.value = LiveCatalog(emptyList(), emptyList(), ConfigOrigin.NINGUNO, loading = true)
+			} else if (motivo != MotivoDeRecarga.TIEMPO) {
+				_state.value = _state.value.copy(loading = true)
+			}
 
 			// El registro va **antes** de mirar el destino: puede decir dónde
 			// está el servicio de canales de este site.
@@ -583,10 +670,41 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 					else -> "BuildConfig"
 				},
 			)
-			val resultado = repository.load(url, clave, cabeceraDeAutorizacion())
+			// **La primera vez se pide sin cabecera, y es a propósito.** Quien
+			// dice si este site tiene panel es el propio `config.json`, y
+			// pedirlo con cabecera a un site que no lo tenga devuelve 401, que
+			// en `AccesoAlConfig` manda al abonado a la pantalla del código
+			// (ver `seMandaLaSesion`). Así que primero se pregunta sin firmar.
+			val primera = cabeceraDeAutorizacion()
+			// **La caché se separa por abonado**, porque se indexa por
+			// servidor (`CLAUDE.md` §6) y dos perfiles del mismo site
+			// compartirían archivo: una petición que falle devolvería desde
+			// disco la lista del perfil anterior, que es el mismo defecto por
+			// la puerta de atrás. Sin abonado la clave es la de siempre, así
+			// que lo guardado antes se sigue leyendo.
+			var resultado = repository.load(url, claveDeLista(clave, abonadoActual()), primera)
+
+			// Si el site acaba de declarar que tiene panel, se vuelve a pedir
+			// **ya firmado**, para que el abonado tenga su lista en este mismo
+			// arranque y no en el siguiente. Ocurre una sola vez por site: a
+			// partir de aquí lo declarado está apuntado y la primera petición
+			// ya lleva la cabecera.
+			panelDelSite.recuerda(clave, resultado.config?.listaPorAbonado)
+			if (primera == null) {
+				val firmada = cabeceraDeAutorizacion()
+				if (firmada != null) {
+					LiveLog.info("config.sePideConSesion", "servidor" to clave)
+					resultado = repository.load(url, claveDeLista(clave, abonadoActual()), firmada)
+				}
+			}
+
 			_acceso.value = resultado.acceso
 			val config = resultado.config
 			ultimaCargaMs = System.currentTimeMillis()
+			// Se apunta **después** de cargar: entre medias el site puede
+			// haber declarado que tiene panel, y entonces la petición buena
+			// es la segunda, ya firmada.
+			abonadoCargado = abonadoActual()
 
 			// Los ajustes por modelo de caja se aplican **antes** de enseñar la
 			// lista, porque gobiernan cómo se reproducirá el primer canal que
@@ -609,7 +727,13 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 				)
 			})
 
-			val nuevo = if (config == null) {
+			val nuevo = if (config == null && !valeLaListaDeArranque(abonadoCargado)) {
+				// Sin lista, sin copia de **este** perfil y con lista por
+				// abonado: se queda sin canales. La sección ya dice que no
+				// pudo hablar con el servidor, y los de arranque no son suyos.
+				LiveLog.warn("catalogo.sinListaDelAbonado", "servidor" to clave)
+				LiveCatalog(emptyList(), emptyList(), ConfigOrigin.NINGUNO, acceso = acceso)
+			} else if (config == null) {
 				// El respaldo de última instancia. Que se registre importa: una
 				// sección servida desde el `BuildConfig` está enseñando los
 				// canales de prueba, no el lineup del cliente.

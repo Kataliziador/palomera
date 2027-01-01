@@ -515,6 +515,24 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      `app_banner*`, `mipmap/`) y los atributos `icon`, `banner` y `label` del
      `AndroidManifest.xml`.
 
+     **Y desde el 30-dic `di/AppModule.kt` lleva una segunda cosa, que no es
+     texto:** la confianza ampliada de `RegistryTrust` llega al cliente HTTP
+     con el que se habla con el Jellyfin del ISP. Desde que se entra desde
+     fuera por `https://<nombre>/`, su certificado lo emite Let's Encrypt, y
+     **Android no trae ninguna raíz de ISRG hasta la 7.1.1** —comprobado el
+     05-oct en un emulador de API 22: 162 certificados y ninguno—. Con
+     `minSdk` 21 eso deja a una caja de Android 5.0 a 7.1.0 sin poder **ni
+     iniciar sesión**, mientras las demás del mismo ISP entran.
+
+     **Sólo añade**: `RegistryTrust` ya era «la del sistema **o** las
+     incluidas» y prueba la del sistema primero, así que lo que una caja
+     aceptaba antes lo sigue aceptando, incluidas las autoridades que el
+     abonado tenga instaladas. Pero es el cliente que usa **todo** lo que
+     habla con ese servidor, películas y series incluidas, así que **exige que
+     Edgar compruebe en pantalla** que entrar y reproducir siguen igual. **El
+     caso que arregla no está probado**: hace falta un Jellyfin con nombre de
+     dominio y certificado de Let's Encrypt, y una caja vieja.
+
      **Por qué tres archivos para un nombre:** la app se presentaba al Jellyfin
      del ISP como «Jellyfin Android TV», y eso sale en su lista de sesiones y de
      dispositivos — justo lo que el panel de abonados enseña al operador al
@@ -864,6 +882,43 @@ no tocarlo pero alterar su comportamiento desde fuera está prohibido.
      que observar—, y de eso se encarga la vigilancia del contrato. Es la
      puerta compartida con el VOD, así que **exige que Edgar compruebe en
      pantalla** que entrar y ver una película siguen igual;
+   - **la sesión en el reproductor** — `di/PlaybackModule.kt`, más
+     `auth/model/CredencialDelReproductor.kt` y su prueba **(añadidos el
+     31-dic)**. Desde que se entra desde fuera (v21), **una película no
+     abriría**: el reproductor pedía el vídeo sin ninguna credencial.
+
+     **Medido el 31-dic en el Android TV virtual**, capturando lo que pide de
+     verdad: la reproducción directa va a
+     `/Videos/<id>/stream?container=…&static=true&…` **sin token en la
+     dirección y sin cabecera**, porque ese cliente es un OkHttp pelado; y el
+     servidor la sirve igual —comprobado pidiéndola sin credencial: **HTTP
+     206**—. La transcodificada y los subtítulos **ya llevaban `ApiKey`**, que
+     lo pone el propio Jellyfin, así que ésos pasaban y no cambian.
+
+     En casa eso da igual. Desde internet no: la puerta de la v21 pregunta de
+     quién es la sesión con `forward_auth` contra `/Users/Me` para todo
+     `/Videos*`, `/Audio*` y `/LiveTv/Live*` —lo dice su propio Caddyfile,
+     porque «Jellyfin da sin sesión las películas a quien sepa la dirección»—,
+     así que una petición sin sesión se queda en 401 con el abonado al día.
+
+     **Va en el cliente y no en quien arma cada dirección** por dos razones:
+     por ahí pasan **todas** las peticiones del reproductor —película, música,
+     segmentos—, y `ui/playback/` es el camino del VOD que §4.3 no deja tocar.
+     La comprobación b) sigue saliendo vacía.
+
+     **Sólo al servidor del propio site, nunca a otro host:**
+     `PlaybackManager` reproduce `source.path` tal cual cuando la fuente es
+     remota, y ahí la credencial del abonado no pinta nada. La regla —mismo
+     esquema, mismo host y mismo puerto— vive en una función pura con nueve
+     pruebas, por lo mismo que `LiberarTele`: equivocarse cuesta en los dos
+     sentidos, de menos una película que no abre y de más un token que se va a
+     un servidor ajeno. Un `http://` hacia un site que es `https://` tampoco la
+     recibe.
+
+     **Es el camino de reproducción del VOD**, así que **exige que Edgar
+     compruebe en pantalla** que una película y un episodio siguen abriéndose y
+     reproduciéndose en casa. **Lo que no está probado es lo que arregla**:
+     hace falta la puerta de la v21 en pie y un nombre de dominio real;
    - **la apertura con la marca del ISP** — `ui/apertura/`,
      `ui/startup/fragment/SplashFragment.kt` y
      `ui/startup/StartupActivity.kt` **(añadidos el 28-dic)**. Al abrir la app

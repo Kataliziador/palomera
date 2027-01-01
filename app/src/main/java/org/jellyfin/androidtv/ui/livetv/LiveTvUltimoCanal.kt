@@ -35,15 +35,8 @@ class LiveTvUltimoCanal private constructor(context: Context) {
 	 * caja recién instalada no tiene historia, y ese es exactamente el momento
 	 * en que el abonado se forma una opinión del servicio.
 	 */
-	fun inicial(canales: List<String>, porDefecto: String?): String? {
-		val ultimo = id
-		// Un canal que ya no está en el lineup no sirve: el operador pudo
-		// retirarlo, y dejar el foco apuntando a un hueco sería peor que no
-		// recordarlo.
-		if (ultimo != null && ultimo in canales) return ultimo
-		if (porDefecto != null && porDefecto in canales) return porDefecto
-		return canales.firstOrNull()
-	}
+	fun inicial(canales: List<String>, porDefecto: String?): String? =
+		elijeCanalInicial(ultimo = id, porDefecto = porDefecto, canales = canales)
 
 	companion object {
 		private const val KEY = "ultimoCanalId"
@@ -56,4 +49,27 @@ class LiveTvUltimoCanal private constructor(context: Context) {
 				instancia ?: LiveTvUltimoCanal(context.applicationContext).also { instancia = it }
 			}
 	}
+}
+
+/**
+ * A qué canal mirar al entrar a la sección, de lo más personal a lo más
+ * genérico: lo último que vio esta persona, lo que el ISP puso por defecto, y
+ * el primero de la lista.
+ *
+ * **Sacada de la clase el 01-ene, para que tenga prueba.** La regla vivía
+ * dentro de [LiveTvUltimoCanal], que necesita un `Context`, así que el caso que
+ * de verdad importa no se podía ejercitar. Y ese caso deja de ser raro con la
+ * lista por abonado: hasta ahora «el último canal ya no está» quería decir que
+ * el ISP lo retiró del lineup, que pasa una vez al año; desde que la lista se
+ * filtra por plan, pasa **cada vez que a un abonado le cambian el paquete**.
+ *
+ * No cambia el comportamiento: es el mismo código, movido.
+ */
+fun elijeCanalInicial(ultimo: String?, porDefecto: String?, canales: List<String>): String? {
+	// Un canal que ya no está en la lista no sirve: el operador pudo retirarlo
+	// o el plan del abonado pudo cambiar, y dejar el foco apuntando a un hueco
+	// sería peor que no recordarlo.
+	if (ultimo != null && ultimo in canales) return ultimo
+	if (porDefecto != null && porDefecto in canales) return porDefecto
+	return canales.firstOrNull()
 }

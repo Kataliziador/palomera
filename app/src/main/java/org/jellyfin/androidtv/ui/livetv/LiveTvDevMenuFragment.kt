@@ -35,6 +35,7 @@ import org.jellyfin.androidtv.ui.base.button.Button
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbar
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbarActiveButton
 import org.jellyfin.livetv.capabilities.DeviceCapabilities
+import org.jellyfin.livetv.config.ModoDeSesion
 import org.jellyfin.livetv.config.RegistryRepository
 import org.jellyfin.livetv.diagnostics.DevOptions
 import org.jellyfin.livetv.diagnostics.Diagnostico
@@ -443,12 +444,24 @@ private fun DevMenu() {
 		item {
 			Row(
 				label = "Mandar Authorization al servidor de canales",
-				value = if (dev.authorizationEnabled) "ACTIVO" else "apagado (fábrica)",
-				changed = dev.authorizationEnabled,
-			) { change { dev.authorizationEnabled = !dev.authorizationEnabled } }
+				value = when (dev.modoDeSesion) {
+					ModoDeSesion.AUTOMATICO -> "lo que diga el site (fábrica)"
+					ModoDeSesion.SIEMPRE -> "SIEMPRE"
+					ModoDeSesion.NUNCA -> "NUNCA"
+				},
+				changed = dev.modoDeSesion != ModoDeSesion.AUTOMATICO,
+			) {
+				change {
+					dev.modoDeSesion = when (dev.modoDeSesion) {
+						ModoDeSesion.AUTOMATICO -> ModoDeSesion.SIEMPRE
+						ModoDeSesion.SIEMPRE -> ModoDeSesion.NUNCA
+						ModoDeSesion.NUNCA -> ModoDeSesion.AUTOMATICO
+					}
+				}
+			}
 		}
 		item {
-			Info("Pide el config.json con la sesion del abonado, para que el site devuelva los canales de ESTE abonado. Entra en la 1.0.1. Apagado, el servidor sirve la lista comun, que es lo que hacen la rc.8 y Roku y Samsung. Enciendelo solo en un site cuyo panel este configurado: en uno que no lo este, la respuesta es 401 y la seccion se cierra. Un 401 enseña «activa tu television otra vez», un 403 «servicio suspendido» y un 503 no hace nada. Las peliculas no se cierran en ningun caso.")
+			Info("Pide el config.json con la sesion del abonado, para que el site devuelva los canales de ESTE abonado y sus perfiles. De fabrica lo decide el site con su campo listaPorAbonado: ya no hay que encender nada caja por caja. SIEMPRE y NUNCA son para probar. Cuidado con SIEMPRE en un site cuyo panel no este configurado: contesta 401 y eso manda a «activa tu television otra vez». Un 403 enseña «servicio suspendido» y un 503 no hace nada. Las peliculas no se cierran en ningun caso.")
 		}
 		item {
 			Row(
