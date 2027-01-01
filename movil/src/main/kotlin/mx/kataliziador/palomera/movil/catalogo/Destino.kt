@@ -1,6 +1,7 @@
 package mx.kataliziador.palomera.movil.catalogo
 
 import org.jellyfin.livetv.config.ServiceUrl
+import org.jellyfin.livetv.config.SiteAuthorization
 
 /**
  * A qué servidor de canales mira este teléfono, y bajo qué clave lo guarda.
@@ -50,4 +51,32 @@ fun destinoDeCanales(
 	}
 
 	return url to clave
+}
+
+/**
+ * Lo que el registro dijo de un host, ya resuelto.
+ *
+ * Lleva el [host] porque Compose conserva el último valor al cambiar de clave:
+ * sin él, quien cierra sesión y entra en otro ISP miraría un momento los
+ * canales del anterior.
+ */
+data class CanalesDelRegistro(val host: String, val url: String?)
+
+/**
+ * Dónde dice el registro que están los canales de este site, o `null` si no
+ * dice nada y toca la convención.
+ *
+ * Es la misma regla que la caja (`LiveTvCatalog.comprobarAcceso`):
+ *
+ * - **con una autorización vigente no se pregunta** (`REGISTRY_SCHEMA.md` §4);
+ * - **si el registro no contesta, vale la guardada aunque haya caducado**: un
+ *   fallo nuestro no puede dejar sin canales a un site que ya funcionaba.
+ */
+suspend fun canalesDelRegistro(
+	guardada: SiteAuthorization?,
+	ahoraMs: Long,
+	preguntar: suspend () -> SiteAuthorization?,
+): String? {
+	val vale = guardada?.takeIf { it.vigente(ahoraMs) } ?: preguntar() ?: guardada
+	return vale?.takeIf { it.authorized }?.channelsUrl
 }

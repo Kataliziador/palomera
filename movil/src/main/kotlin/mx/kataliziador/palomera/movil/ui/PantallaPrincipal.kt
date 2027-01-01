@@ -56,6 +56,8 @@ fun PantallaPrincipal(
 	acento: Color,
 	jf: Jellyfin,
 	configUrl: String?,
+	/** Todavía no se sabe dónde están los canales: el registro no ha contestado. */
+	buscandoCanales: Boolean = false,
 	/** Con qué nombre se guarda la lista de este site. Ver `destinoDeCanales`. */
 	claveDeCache: String = "sin-servidor",
 	/** La sesión abierta, para los ajustes. `null` con un token de `adb`. */
@@ -219,7 +221,8 @@ fun PantallaPrincipal(
 				)
 				Seccion.CATALOGO -> PantallaCatalogo(jf, acentoVivo) { fichaAbierta = it }
 				Seccion.EN_VIVO ->
-					if (configUrl.isNullOrBlank()) Pendiente("Falta la dirección del servicio de canales.")
+					if (buscandoCanales) Pendiente("Buscando los canales de tu proveedor…")
+					else if (configUrl.isNullOrBlank()) Pendiente("Falta la dirección del servicio de canales.")
 					else PantallaEnVivo(configUrl) { url, nombre ->
 						video = Video(url, nombre, enDirecto = true)
 					}

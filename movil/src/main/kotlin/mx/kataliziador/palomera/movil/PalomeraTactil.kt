@@ -4,12 +4,14 @@ import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mx.kataliziador.palomera.movil.acceso.Puerta
 import mx.kataliziador.palomera.movil.acceso.Sesion
 import mx.kataliziador.palomera.movil.acceso.guardarSesion
@@ -19,6 +21,7 @@ import mx.kataliziador.palomera.movil.acceso.sesionGuardada
 import mx.kataliziador.palomera.movil.ui.acceso.PantallaPuerta
 import org.jellyfin.livetv.config.Brand
 import org.jellyfin.livetv.config.RegistryRepository
+import org.jellyfin.livetv.config.ServiceUrl
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import mx.kataliziador.palomera.movil.catalogo.EnProgreso
@@ -29,7 +32,9 @@ import mx.kataliziador.palomera.movil.ui.PantallaEnVivo
 import mx.kataliziador.palomera.movil.catalogo.cabeceraDeAutorizacion
 import mx.kataliziador.palomera.movil.catalogo.idDeInstalacion
 import mx.kataliziador.palomera.movil.catalogo.nombreDeAparato
+import mx.kataliziador.palomera.movil.catalogo.CanalesDelRegistro
 import mx.kataliziador.palomera.movil.catalogo.Jellyfin
+import mx.kataliziador.palomera.movil.catalogo.canalesDelRegistro
 import mx.kataliziador.palomera.movil.catalogo.destinoDeCanales
 import mx.kataliziador.palomera.movil.ui.PantallaPrincipal
 import mx.kataliziador.palomera.movil.ui.Seccion
@@ -102,12 +107,34 @@ fun PalomeraTactil(
 				sesion
 			}
 
+			val registro = remember {
+				RegistryRepository(contexto.applicationContext).apply {
+					appVersion = identidad.version
+				}
+			}
+
+			// **El registro va antes de mirar el destino**, como en la caja:
+			// puede decir que los canales de este site viven en otra máquina.
+			val manual = extra("config")
+			val host = ServiceUrl.hostDeServidor(efectiva?.servidor)
+			val respuesta by produceState<CanalesDelRegistro?>(null, host, manual) {
+				if (host == null || manual != null) return@produceState
+				val guardada = withContext(Dispatchers.IO) { registro.guardada(host) }
+				value = CanalesDelRegistro(
+					host = host,
+					url = canalesDelRegistro(guardada, System.currentTimeMillis()) {
+						registro.resolver(identidad.registroUrl, host)
+					},
+				)
+			}
+			val delRegistro = respuesta?.takeIf { it.host == host }
+			val preguntando = manual == null && host != null && delRegistro == null
+
 			val destino = destinoDeCanales(
 				servidor = efectiva?.servidor,
 				idServidor = efectiva?.servidorId,
-				// TODO del registro: hoy el móvil no pregunta por `channelsUrl`.
-				delRegistro = null,
-				manual = extra("config"),
+				delRegistro = delRegistro?.url,
+				manual = manual,
 				deFabrica = "",
 			)
 
@@ -122,7 +149,6 @@ fun PalomeraTactil(
 				// instalación y no puede decir Jellyfin ni parecer un error
 				// (`CLAUDE.md` §8).
 				efectiva == null -> {
-					val registro = remember { RegistryRepository(contexto.applicationContext) }
 					PantallaPuerta(
 						acento = ACENTO_NEUTRO,
 						preguntarAlRegistro = { codigo ->
@@ -150,11 +176,13 @@ fun PalomeraTactil(
 						// queda guardado. Ver `Identidad.kt`.
 						cabecera = cabeceraPara(efectiva.token),
 					),
-					// **Derivado, no configurado** (`CLAUDE.md` §6): el servicio
-					// de canales vive en la misma máquina que el Jellyfin, en
-					// su puerto. Pedirle al abonado una segunda dirección sería
-					// pedirle algo que no sabe.
-					configUrl = destino.first,
+					// **Del registro o derivado, nunca preguntado** (`CLAUDE.md`
+					// §6): pedirle al abonado una segunda dirección sería
+					// pedirle algo que no sabe. Mientras el registro contesta
+					// no se da ninguna: bajar la de la convención guardaría la
+					// lista equivocada bajo la clave de este site.
+					configUrl = destino.first.takeUnless { preguntando },
+					buscandoCanales = preguntando,
 					claveDeCache = destino.second,
 					sesion = efectiva,
 					identidad = identidad,
