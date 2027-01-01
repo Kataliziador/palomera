@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -720,7 +721,12 @@ private fun RenglonDeCanal(
 			color = LiveTvPaleta.tintaApagada,
 			fontSize = 13.sp,
 			maxLines = 1,
-			modifier = Modifier.width(24.dp),
+			// **Ancho mínimo, no fijo.** Los 48 px del lienzo dan para tres
+			// cifras, y el lineup de la oficina tiene un 3040 que salía
+			// recortado a «304» — un número de canal equivocado, que es peor
+			// que uno feo: el abonado lo teclea. Con `widthIn` los de tres
+			// cifras siguen alineados y el de cuatro se lleva lo que necesita.
+			modifier = Modifier.widthIn(min = 24.dp),
 		)
 
 		// El hueco del logo, siempre del mismo tamaño. Sin logo, las iniciales.
