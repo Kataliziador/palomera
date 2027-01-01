@@ -5,6 +5,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +18,7 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalView
 import androidx.fragment.app.Fragment
 import androidx.fragment.compose.AndroidFragment
@@ -52,6 +54,16 @@ class HomeFragment : Fragment() {
 		val vista = LocalView.current
 		var filas by remember { mutableStateOf<HomeRowsFragment?>(null) }
 
+		// **Quién tiene el foco hay que preguntárselo a Compose, no a Android.**
+		// Medido el 30-dic en la Skyworth: al entrar a un perfil, el foco de
+		// Android está en el `AndroidComposeView` —el contenedor de toda la
+		// pantalla— mientras que dentro de Compose no lo tiene nadie, y las
+		// teclas caen al vacío. Preguntarle a Android devuelve «sí, hay algo
+		// enfocado» en ese caso **y** cuando lo tiene un botón de la barra, que
+		// tampoco es una vista de Android. Son indistinguibles desde fuera, así
+		// que la barra avisa ella misma.
+		var barraConFoco by remember { mutableStateOf(false) }
+
 		// **Se pide hasta que haya una fila que pueda recibir una flecha.** El
 		// upstream lo pide una sola vez, al componerse, y entonces el contenedor
 		// de filas de Leanback está vacío: se queda el foco y no tiene a dónde
@@ -62,23 +74,35 @@ class HomeFragment : Fragment() {
 			while (true) {
 				val rejilla = filas?.verticalGridView
 				val laFilaTieneElFoco = rejilla?.hasFocus() == true
+				val fuera = vista.rootView.findFocus().takeIf { !laFilaTieneElFoco }
 				if (
 					!hayQuePedirElFoco(
 						filasPintadas = (rejilla?.childCount ?: 0) > 0,
 						laFilaTieneElFoco = laFilaTieneElFoco,
-						algoFueraTieneElFoco = vista.rootView.findFocus() != null && !laFilaTieneElFoco,
+						algoFueraTieneElFoco = barraConFoco,
 						transcurridoMs = System.currentTimeMillis() - desde,
 					)
 				) {
 					// **Queda escrito cuánto costó.** La próxima vez que una
 					// caja se quede sin responder, esta línea dice si fue esto
 					// —y lo dice sin tener que compilar nada especial—.
+					// **`fuera` es el dato que faltaba.** Cuando el bucle se
+					// aparta en la vuelta cero es porque algo que no son las
+					// filas ya tenía el foco, y sin saber **qué** no se puede
+					// decidir si apartarse estuvo bien. Medido el 30-dic en la
+					// Skyworth: dos entradas a un perfil salieron así
+					// —`ms=0 vueltas=0 filas=0`— y en una de ellas se perdieron
+					// dos pulsaciones.
 					Timber.i(
-						"foco.inicio ms=%d vueltas=%d filas=%d loTiene=%b",
+						"foco.inicio ms=%d vueltas=%d filas=%d loTiene=%b barra=%b fuera=%s id=%s",
 						System.currentTimeMillis() - desde,
 						vueltas,
 						rejilla?.childCount ?: 0,
 						laFilaTieneElFoco,
+						barraConFoco,
+						fuera?.javaClass?.simpleName ?: "-",
+						fuera?.id?.takeIf { it != View.NO_ID }
+							?.let { runCatching { resources.getResourceEntryName(it) }.getOrNull() } ?: "-",
 					)
 					break
 				}
@@ -92,7 +116,9 @@ class HomeFragment : Fragment() {
 
 		JellyfinTheme {
 			Column {
-				MainToolbar(MainToolbarActiveButton.Home)
+				Box(Modifier.onFocusChanged { barraConFoco = it.hasFocus }) {
+					MainToolbar(MainToolbarActiveButton.Home)
+				}
 
 				// The leanback code has its own awful focus handling that doesn't work properly with Compose view inteop to workaround this
 				// issue we add custom behavior that only allows focus exit when the current selected row is the first one. Additionally when
