@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -479,8 +480,11 @@ private fun CarrilDeGrupos(
 	// en la cadena, y fue el primer intento fallido— y además se corrige solo
 	// esté donde esté el carril en ese momento.
 	val inicioDePastilla = remember { mutableStateMapOf<Int, Float>() }
+	val finDePastilla = remember { mutableStateMapOf<Int, Float>() }
 	var bordeDelCarril by remember { mutableFloatStateOf(0f) }
-	LaunchedEffect(elegido, accionConFoco, inicioDePastilla.size) {
+	/** Lo ancho que es la parte del carril que se ve, en píxeles. */
+	var anchoVisible by remember { mutableIntStateOf(0) }
+	LaunchedEffect(elegido, accionConFoco, inicioDePastilla.size, anchoVisible) {
 		// Con una acción enfocada se va al final: están las últimas.
 		if (accionConFoco != null) {
 			desplazamiento.animateScrollTo(desplazamiento.maxValue)
@@ -502,6 +506,26 @@ private fun CarrilDeGrupos(
 				cual--
 				destino = dentroDelCarril(cual) ?: return@LaunchedEffect
 			}
+
+			// **Y la pastilla elegida entera manda sobre todo lo anterior**
+			// (02-ene). Empezar donde empieza un grupo es una preferencia;
+			// que se lea el grupo en el que estás es la condición.
+			//
+			// Con «Todos» elegido —que es el último— la preferencia ganaba y
+			// el resultado era el peor de todos: la pastilla clara salía
+			// **cortada a plomo por la derecha**, sin su esquina redonda y
+			// sin su cuenta. No es lo mismo que cortar un grupo cualquiera:
+			// el que se corta es justo el que el abonado está mirando.
+			//
+			// Así que si el final de la elegida no cabe, se desplaza hasta
+			// que caiga en el borde derecho. El precio es que entonces el
+			// corte se va a la izquierda, que es donde un corte significa
+			// «hay más» y no «esto está roto».
+			val finElegida = finDePastilla[elegido]
+				?.let { (it - bordeDelCarril + ahora).roundToInt() }
+			if (finElegida != null && finElegida > destino + anchoVisible) {
+				destino = finElegida - anchoVisible
+			}
 			desplazamiento.animateScrollTo(destino.coerceIn(0, desplazamiento.maxValue))
 		}
 	}
@@ -519,7 +543,10 @@ private fun CarrilDeGrupos(
 	BoxWithConstraints(
 		modifier = Modifier
 			.weight(1f)
-			.onGloballyPositioned { bordeDelCarril = it.positionInRoot().x },
+			.onGloballyPositioned {
+				bordeDelCarril = it.positionInRoot().x
+				anchoVisible = it.size.width
+			},
 	) {
 	val aLoAncho = maxWidth
 	Row(
@@ -531,7 +558,10 @@ private fun CarrilDeGrupos(
 			val esEste = i == elegido
 			Row(
 				modifier = Modifier
-					.onGloballyPositioned { inicioDePastilla[i] = it.positionInRoot().x }
+					.onGloballyPositioned {
+						inicioDePastilla[i] = it.positionInRoot().x
+						finDePastilla[i] = it.positionInRoot().x + it.size.width
+					}
 					.clip(RoundedCornerShape(50))
 					.background(if (esEste) LiveTvPaleta.elevado else Color.Transparent)
 					// El anillo sólo cuando el foco está **en el carril**: si no,
