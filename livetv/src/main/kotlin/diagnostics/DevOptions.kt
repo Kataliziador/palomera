@@ -267,6 +267,20 @@ class DevOptions(context: Context) {
 		set(v) = put { putBoolean(K_ABR_AFINADO, v) }
 
 	/**
+	 * Enseñar la pantalla G1 de TV en vivo en vez de la rejilla de hoy
+	 * (`LiveTuning.PANTALLA_G1_DEFAULT`, apagado).
+	 *
+	 * **Es un borrador y por eso está aquí.** La interfaz está congelada desde
+	 * el 04-nov (`CLAUDE.md` §7) y ésta es la pantalla que las capturas de la
+	 * ficha de Play enseñan; encenderla de fábrica las caducaría antes de que
+	 * nadie la haya visto en una tele. Con el interruptor apagado no cambia un
+	 * píxel de lo que ya estaba validado.
+	 */
+	var pantallaG1Enabled: Boolean
+		get() = prefs.getBoolean(K_PANTALLA_G1, LiveTuning.PANTALLA_G1_DEFAULT)
+		set(v) = put { putBoolean(K_PANTALLA_G1, v) }
+
+	/**
 	 * Mandar `Authorization` al pedir el `config.json`
 	 * (`LiveTuning.AUTHORIZATION_DEFAULT`, apagado).
 	 *
@@ -684,6 +698,7 @@ class DevOptions(context: Context) {
 		// De fábrica va apagado (`ABR_AFINADO_DEFAULT`), así que la noticia es
 		// encenderlo; cuando sea de fábrica habrá que invertir esta línea.
 		if (abrAfinadoEnabled != LiveTuning.ABR_AFINADO_DEFAULT) add("abr afinado")
+		if (pantallaG1Enabled != LiveTuning.PANTALLA_G1_DEFAULT) add("pantalla G1")
 		if (authorizationEnabled != LiveTuning.AUTHORIZATION_DEFAULT) add("authorization")
 		if (cmafPreferidoEnabled != LiveTuning.CMAF_PREFERIDO_DEFAULT) add("cmaf")
 		if (barraCortaEnabled != LiveTuning.BARRA_CORTA_DEFAULT) add("barra=6s")
@@ -751,6 +766,7 @@ class DevOptions(context: Context) {
 		const val K_OVERLAY_MODE = "overlayMode"
 		const val K_RESCATE_TUNNELED = "rescateTunneledEnabled"
 		const val K_ABR_AFINADO = "abrAfinadoEnabled"
+		const val K_PANTALLA_G1 = "pantallaG1Enabled"
 		const val K_AUTHORIZATION = "authorizationEnabled"
 		const val K_CMAF_PREFERIDO = "cmafPreferidoEnabled"
 		const val K_BARRA_CORTA = "barraCortaEnabled"

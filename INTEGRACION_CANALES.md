@@ -571,6 +571,14 @@ Lo que la app hace con `epg: { url, refreshMinutes }`:
   memoria, sin volver a la red. Una caja encendida toda la noche sigue
   enseñando programación por la mañana aunque la guía del servidor no haya
   cambiado.
+- **Esa ventana pasa de 6 h a 14 h, y hoy está en borrador** (01-ene, detrás de
+  un interruptor del menú de desarrollador y apagado de fábrica). No os pide
+  nada nuevo: la app interpreta más de lo que ya emitís. Lo que sí se vuelve
+  exigible es que el XMLTV **llegue hasta el final del día** y no hasta dentro
+  de seis horas; quien emita menos se degrada sin error, enseñando lo que haya.
+  Medido el 01-ene sobre 153 canales simulados: de 1 675 a 2 695 programas, que
+  son **≈116 KB más de memoria** en la caja (el coste por programa está
+  calculado, no medido). Detalle y método en `CONFIG_SCHEMA.md` §5.
 
 ### Lo que se descarta, y lo que eso significa para vosotros
 

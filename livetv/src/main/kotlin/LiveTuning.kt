@@ -1074,6 +1074,59 @@ object LiveTuning {
 	 */
 	const val EPG_MARGEN_PASADO_HORAS = 6
 
+	// --- pantalla G1 ---------------------------------------------------------
+
+	/**
+	 * Si la pantalla G1 sustituye a la rejilla de hoy
+	 * (`DevOptions.pantallaG1Enabled`).
+	 *
+	 * **Apagado de fábrica**, que es lo que exige un borrador: la interfaz está
+	 * congelada desde el 04-nov y esto cambia la pantalla por la que se juzga el
+	 * producto entero. Se enciende desde el menú de desarrollador para mirarla
+	 * en una tele.
+	 */
+	const val PANTALLA_G1_DEFAULT = false
+
+	/**
+	 * Cuánto tiene que quedarse quieto el foco antes de que el reproductor de
+	 * la esquina sintonice el canal elegido.
+	 *
+	 * **Es el supuesto del diseño y la duda abierta de esta pantalla.** Sin
+	 * espera, recorrer un grupo de 17 canales abriría diecisiete sesiones de
+	 * decodificador en tres segundos, que es justo lo que una caja barata no
+	 * aguanta. Con espera, la imagen llega cuando el abonado se para a mirar,
+	 * que es cuando la quiere.
+	 *
+	 * 600 ms es el valor de salida y **no está validado en una tele**: en la
+	 * Android TV virtual no se puede medir lo que cuesta, porque es un emulador
+	 * sobre una máquina rápida (`CLAUDE.md` §9).
+	 */
+	const val G1_REPOSO_MS = 600L
+
+	/**
+	 * Cuántos programas lleva el panel de la derecha.
+	 *
+	 * Diez es lo que cabe en los 1080 píxeles del dibujo con renglones de 42;
+	 * pedir más sería traer a memoria lo que nadie va a ver.
+	 */
+	const val G1_PROGRAMAS_EN_PANEL = 10
+
+	/**
+	 * La ventana de guía que pide la pantalla G1, más ancha que la de la barra.
+	 *
+	 * **Por qué no vale [EPG_WINDOW_HOURS].** Con seis horas, el panel de diez
+	 * renglones sólo se llena si los programas duran media hora, y el corte de
+	 * «Mañana» no aparece nunca antes de las seis de la tarde. Catorce horas
+	 * cubren los diez renglones con programas de una hora y cruzan la
+	 * medianoche desde media tarde, que es cuando alguien mira la parrilla.
+	 *
+	 * **Lo que cuesta está medido y escrito en `INTEGRACION_CANALES.md`.** No
+	 * se sube más porque el tope por canal ([EPG_MAX_PROGRAMAS_POR_CANAL], 64)
+	 * empezaría a recortar en canales de programas cortos, y un recorte
+	 * silencioso en la cola de la parrilla es peor que una parrilla más corta.
+	 */
+	const val EPG_WINDOW_HOURS_G1 = 14
+
 	/**
 	 * Topes de los `extras`: los pares etiqueta/valor que un ISP puede añadir
 	 * a un canal —o a la raíz— y que la app pinta **sin saber qué son**

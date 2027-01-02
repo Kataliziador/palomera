@@ -12,6 +12,17 @@ cascada con estos campos).
 
 ---
 
+## Cambios
+
+Lo más reciente arriba. Las demás piezas miran aquí para saber si su copia se
+quedó atrás (`docs/coordinacion.md` de `palomera-apps`).
+
+| Fecha | Qué cambia | Qué tiene que hacer cada pieza |
+|---|---|---|
+| 2027-01-01 | La ventana de EPG que la app interpreta pasa de 6 h a 14 h. **En borrador**, detrás de un interruptor apagado de fábrica (§5) | **Canales:** nada que programar; comprobar que el XMLTV llega al final del día. **Roku y smart TV:** nada, su `/epg.json?horas=` no cambia |
+
+---
+
 ## 0. Cómo leer este documento
 
 Cada campo lleva su estado:
@@ -963,6 +974,35 @@ Detalles que el generador conviene que sepa:
 | `desc`, `icon`, `category` | se ignoran hoy. No estorban |
 | Tope de descarga | 24 MB **descomprimidos** |
 | Qué se conserva | una ventana de unas horas alrededor de ahora, acotada por canal. El fichero entero se guarda en disco |
+
+**La ventana que se interpreta pasa de 6 h a 14 h — en borrador, no desplegado
+(01-ene).** La pantalla nueva de TV en vivo enseña, junto al canal en el que
+está el foco, **lo que le queda al día**: no el programa de ahora y el
+siguiente, sino diez títulos por delante con su corte de medianoche. Con 6 h
+esa columna se quedaba corta por la tarde.
+
+**Para el generador no cambia nada que tenga que hacer**, y ése es el punto:
+la app interpreta más de lo mismo que ya emitís. Lo único que se vuelve
+exigible es lo que ya decía este documento — que el XMLTV llegue **hasta el
+final del día**, no hasta dentro de seis horas. Un site que emita menos se
+degrada sin error: se enseña lo que haya.
+
+**Lo que cuesta, medido el 01-ene** en la tele virtual sobre un lineup
+simulado de 153 canales: de **1 675 a 2 695 programas** interpretados, +1 020.
+El coste por programa está **calculado, no medido** —cabecera, dos `long`, la
+referencia y el título, con una media de 16,1 caracteres sobre los 4 733
+títulos del propio archivo—: **116 B**, o sea **≈116 KB**. Con títulos de 30
+caracteres serían 131 KB. El `dumpsys meminfo` **no puede arbitrarlo**: leyó
+19 MB con 14 h y 22 MB con 6 h, porque entre las dos lecturas cambiaba también
+la pantalla. Es el instrumento el que no ve la diferencia, no la diferencia la
+que no existe.
+
+**El techo no se mueve**, que es lo que lo hace seguro: lo fijan los topes por
+canal y por lineup, no la ventana. Ensanchar la ventana acerca un site real a
+ese techo; no lo levanta.
+
+El tope de descarga de 24 MB tampoco cambia: el archivo que se baja es el
+mismo, y lo que cambia es cuánto de él se interpreta.
 
 ---
 

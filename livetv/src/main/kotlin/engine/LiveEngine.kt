@@ -256,6 +256,20 @@ interface LiveEngine {
 	fun selectSubtitleTrack(track: AudioTrackRef?)
 
 	fun setAspectMode(mode: AspectMode)
+
+	/**
+	 * El volumen de **esta** sesión, de 0 a 1.
+	 *
+	 * Existe por el reproductor chico de la pantalla G1, que se ve mientras se
+	 * recorre la lista y **tiene que estar callado**: el abonado está
+	 * escuchando el canal que dejó puesto, o nada, y un adelanto que suena
+	 * solo porque el foco pasó por encima es ruido, no información.
+	 *
+	 * Tiene cuerpo por defecto para que añadirlo no obligue a tocar nada: un
+	 * motor que no lo implemente suena como siempre.
+	 */
+	fun setVolume(volumen: Float) = Unit
+
 	fun addListener(listener: EngineListener)
 	fun removeListener(listener: EngineListener)
 	fun stats(): EngineStats

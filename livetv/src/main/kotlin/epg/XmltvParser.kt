@@ -56,8 +56,17 @@ object XmltvParser {
 		entrada: InputStream,
 		canalesConocidos: Set<String>,
 		ahoraMs: Long,
+		/**
+		 * Cuánto futuro conservar, en horas.
+		 *
+		 * Es un parámetro y no la constante de siempre porque la pantalla G1
+		 * pide una parrilla más larga que la barra del canal
+		 * ([LiveTuning.EPG_WINDOW_HOURS_G1]). El valor por defecto es el de
+		 * antes, así que quien no lo pase se comporta igual que siempre.
+		 */
+		ventanaHoras: Int = LiveTuning.EPG_WINDOW_HOURS,
 	): Guia {
-		val manejador = Manejador(canalesConocidos, ahoraMs)
+		val manejador = Manejador(canalesConocidos, ahoraMs, ventanaHoras)
 
 		runCatching {
 			val analizador = SAXParserFactory.newInstance()
@@ -129,10 +138,11 @@ object XmltvParser {
 	private class Manejador(
 		private val conocidos: Set<String>,
 		private val ahoraMs: Long,
+		ventanaHoras: Int = LiveTuning.EPG_WINDOW_HOURS,
 	) : DefaultHandler() {
 
 		private val desde = ahoraMs - LiveTuning.EPG_MARGEN_PASADO_HORAS * 3_600_000L
-		private val hasta = ahoraMs + LiveTuning.EPG_WINDOW_HOURS * 3_600_000L
+		private val hasta = ahoraMs + ventanaHoras * 3_600_000L
 
 		private val porCanal = LinkedHashMap<String, MutableList<Programa>>()
 

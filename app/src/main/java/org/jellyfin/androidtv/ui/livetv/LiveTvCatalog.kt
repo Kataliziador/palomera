@@ -701,6 +701,14 @@ class LiveTvCatalog private constructor(context: Context) : KoinComponent {
 					refreshMinutes = puntero.refreshMinutes,
 					claveDeCache = clave,
 					canalesConocidos = canalesParaEpg,
+					// La pantalla G1 enseña diez programas por canal y un corte
+					// de «Mañana»; con la ventana de la barra —seis horas— ese
+					// panel se queda a medias. Ver `LiveTuning.EPG_WINDOW_HOURS_G1`.
+					ventanaHoras = if (dev.pantallaG1Enabled) {
+						LiveTuning.EPG_WINDOW_HOURS_G1
+					} else {
+						LiveTuning.EPG_WINDOW_HOURS
+					},
 				).guia
 			} finally {
 				cargandoGuia = false

@@ -536,6 +536,10 @@ class Media3LiveEngine(
 		LiveLog.info("engine.stop")
 	}
 
+	override fun setVolume(volumen: Float) {
+		player?.volume = volumen.coerceIn(0f, 1f)
+	}
+
 	override fun release() {
 		esperandoSuperficie = false
 		latido.removeCallbacks(prepararSinSuperficie)

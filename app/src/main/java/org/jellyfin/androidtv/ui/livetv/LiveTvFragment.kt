@@ -348,104 +348,111 @@ private fun ChannelRow(
 			//
 			// `focusProperties` se hereda, así que ponerlo en la fila cubre los
 			// dos botones sin repetirlo.
-			Row(
-				modifier = Modifier
-					.fillMaxWidth()
-					.focusProperties {
-						// Buscando, ABAJO va al campo de texto, que está entre
-						// la cabecera y la guía. **Hay que decirlo**: medido en
-						// la caja el 05-oct, dejándolo a Compose se salta el
-						// campo y aterriza en la guía, aunque el campo esté
-						// justo debajo y ocupe todo el ancho.
-						//
-						// Sin guía —sección cerrada o sin canales— se deja a
-						// Compose de verdad, porque apuntar a un
-						// `FocusRequester` que no está atado a nada lanza.
-						down = when {
-							buscando -> focoCampo
-							hayGuia -> focoGuia
-							else -> FocusRequester.Default
-						}
-					},
-				verticalAlignment = Alignment.CenterVertically,
-			) {
-				LogoDeMarca(catalog.brand)
-
-				Spacer(modifier = Modifier.weight(1f))
-
-				// De dónde salió la lista. Una caja sirviendo una lista vieja
-				// porque el servidor no responde se comporta igual que una al
-				// día, y sin este aviso nadie las distingue.
-				when {
-					catalog.loading -> Pastilla("actualizando…", LiveTvPaleta.tintaSutil)
-					catalog.origin == ConfigOrigin.CACHE ->
-						Pastilla("lista guardada — el servidor no responde", LiveTvPaleta.aviso)
-					// Y solo si de verdad hay canales de prueba que enseñar: en
-					// el APK de Play la lista de arranque está vacía a
-					// propósito, y ahí la pastilla decía «canales de prueba»
-					// encima de una pantalla que explica que no se pudo cargar
-					// la lista. Visto al provocar el estado en el emulador.
-					catalog.origin == ConfigOrigin.NINGUNO && catalog.channels.isNotEmpty() ->
-						Pastilla("canales de prueba", LiveTvPaleta.tintaSutil)
-					else -> Unit
-				}
-
-				// La degradación persiste en `SharedPreferences`: sobrevive al
-				// cierre de la app y al reinicio de la caja. Se avisa antes de
-				// sintonizar, porque una sesión con toggles pegados se mide
-				// como si fuera de fábrica y eso ya costó dos conclusiones
-				// falsas.
-				if (degradada) {
-					Spacer(modifier = Modifier.width(8.dp))
-					Pastilla(degradacion, LiveTvPaleta.aviso)
-				}
-
-				Spacer(modifier = Modifier.width(12.dp))
-
-				// Con la sección cerrada no se ofrece buscar: no hay nada que
-				// buscar, y un botón que no lleva a ningún sitio hace parecer
-				// rota una pantalla que está explicando algo.
-				if (catalog.acceso !is Acceso.Denegado) {
-				// Buscar va antes que Diagnóstico porque es del abonado y el
-				// otro es nuestro. Es un botón y no un icono suelto para que se
-				// vea qué hace: en una caja de TV nadie descubre una función
-				// que no se nombra.
-				Button(
-					onClick = { buscando = true },
-					contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-					modifier = Modifier.focusRequester(focoBuscar),
+			// **Con la pantalla G1 esta cabecera no se dibuja**, y es lo que le
+			// faltaba a su lista para que un grupo de veinte canales quepa
+			// entero: son 130 px de 1080, medidos en la tele virtual. Sus dos
+			// botones no se pierden — viajan al carril de grupos, que es la
+			// fila de arriba que esa pantalla sí tiene.
+			if (!dev.pantallaG1Enabled) {
+				Row(
+					modifier = Modifier
+						.fillMaxWidth()
+						.focusProperties {
+							// Buscando, ABAJO va al campo de texto, que está entre
+							// la cabecera y la guía. **Hay que decirlo**: medido en
+							// la caja el 05-oct, dejándolo a Compose se salta el
+							// campo y aterriza en la guía, aunque el campo esté
+							// justo debajo y ocupe todo el ancho.
+							//
+							// Sin guía —sección cerrada o sin canales— se deja a
+							// Compose de verdad, porque apuntar a un
+							// `FocusRequester` que no está atado a nada lanza.
+							down = when {
+								buscando -> focoCampo
+								hayGuia -> focoGuia
+								else -> FocusRequester.Default
+							}
+						},
+					verticalAlignment = Alignment.CenterVertically,
 				) {
-					Text(text = "Buscar canal", fontSize = 13.sp)
-				}
+					LogoDeMarca(catalog.brand)
 
-				Spacer(modifier = Modifier.width(8.dp))
-				}
+					Spacer(modifier = Modifier.weight(1f))
 
-				// Diagnóstico sigue a mano —se veta un decoder y se entra al
-				// canal sin salir de la sección— pero deja de ocupar el sitio
-				// del primer canal.
-				//
-				// **Solo en compilaciones de depuración** (decisión de Edgar,
-				// 11-oct). En el APK de Play cualquier abonado tenía a un toque
-				// forzar software, vetar decoders y, sobre todo,
-				// `registryUrlOverride`, que salta la puerta del registro
-				// entera. §8 ya acepta que esa puerta no es un candado técnico,
-				// pero heredarlo por descuido no es lo mismo que decidirlo.
-				//
-				// La puerta es `DEBUG` y no `DEVELOPMENT`: lo segundo se define
-				// como `versionCode < 100` (`app/build.gradle.kts`), así que en
-				// cuanto se fije el esquema de versiones real se apagaría
-				// **también en depuración** y perderíamos el menú en la caja de
-				// pruebas.
-				//
-				// El caso de campo —una caja de un abonado que falla— lo cubre
-				// la telemetría anónima de B6, que para eso existe.
-				if (BuildConfig.DEBUG) {
+					// De dónde salió la lista. Una caja sirviendo una lista vieja
+					// porque el servidor no responde se comporta igual que una al
+					// día, y sin este aviso nadie las distingue.
+					when {
+						catalog.loading -> Pastilla("actualizando…", LiveTvPaleta.tintaSutil)
+						catalog.origin == ConfigOrigin.CACHE ->
+							Pastilla("lista guardada — el servidor no responde", LiveTvPaleta.aviso)
+						// Y solo si de verdad hay canales de prueba que enseñar: en
+						// el APK de Play la lista de arranque está vacía a
+						// propósito, y ahí la pastilla decía «canales de prueba»
+						// encima de una pantalla que explica que no se pudo cargar
+						// la lista. Visto al provocar el estado en el emulador.
+						catalog.origin == ConfigOrigin.NINGUNO && catalog.channels.isNotEmpty() ->
+							Pastilla("canales de prueba", LiveTvPaleta.tintaSutil)
+						else -> Unit
+					}
+
+					// La degradación persiste en `SharedPreferences`: sobrevive al
+					// cierre de la app y al reinicio de la caja. Se avisa antes de
+					// sintonizar, porque una sesión con toggles pegados se mide
+					// como si fuera de fábrica y eso ya costó dos conclusiones
+					// falsas.
+					if (degradada) {
+						Spacer(modifier = Modifier.width(8.dp))
+						Pastilla(degradacion, LiveTvPaleta.aviso)
+					}
+
+					Spacer(modifier = Modifier.width(12.dp))
+
+					// Con la sección cerrada no se ofrece buscar: no hay nada que
+					// buscar, y un botón que no lleva a ningún sitio hace parecer
+					// rota una pantalla que está explicando algo.
+					if (catalog.acceso !is Acceso.Denegado) {
+					// Buscar va antes que Diagnóstico porque es del abonado y el
+					// otro es nuestro. Es un botón y no un icono suelto para que se
+					// vea qué hace: en una caja de TV nadie descubre una función
+					// que no se nombra.
 					Button(
-						onClick = onDiagnosticsClick,
+						onClick = { buscando = true },
 						contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+						modifier = Modifier.focusRequester(focoBuscar),
 					) {
-						Text(text = "Diagnóstico", fontSize = 13.sp)
+						Text(text = "Buscar canal", fontSize = 13.sp)
+					}
+
+					Spacer(modifier = Modifier.width(8.dp))
+					}
+
+					// Diagnóstico sigue a mano —se veta un decoder y se entra al
+					// canal sin salir de la sección— pero deja de ocupar el sitio
+					// del primer canal.
+					//
+					// **Solo en compilaciones de depuración** (decisión de Edgar,
+					// 11-oct). En el APK de Play cualquier abonado tenía a un toque
+					// forzar software, vetar decoders y, sobre todo,
+					// `registryUrlOverride`, que salta la puerta del registro
+					// entera. §8 ya acepta que esa puerta no es un candado técnico,
+					// pero heredarlo por descuido no es lo mismo que decidirlo.
+					//
+					// La puerta es `DEBUG` y no `DEVELOPMENT`: lo segundo se define
+					// como `versionCode < 100` (`app/build.gradle.kts`), así que en
+					// cuanto se fije el esquema de versiones real se apagaría
+					// **también en depuración** y perderíamos el menú en la caja de
+					// pruebas.
+					//
+					// El caso de campo —una caja de un abonado que falla— lo cubre
+					// la telemetría anónima de B6, que para eso existe.
+					if (BuildConfig.DEBUG) {
+						Button(
+							onClick = onDiagnosticsClick,
+							contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+						) {
+							Text(text = "Diagnóstico", fontSize = 13.sp)
+						}
 					}
 				}
 			}
@@ -534,7 +541,9 @@ private fun ChannelRow(
 			// [QueDanAhora] ya reserva su hueco aunque el canal enfocado no
 			// tenga programación; reservarlo desde el primer dibujado es la
 			// misma idea llevada hasta el final.
-			if (catalog.publicaGuia || sinSenal != null) {
+			// **Con la pantalla G1 no**: su panel de la derecha ya dice lo que
+			// dan, con más sitio y sin repetirlo arriba.
+			if ((catalog.publicaGuia || sinSenal != null) && !dev.pantallaG1Enabled) {
 				QueDanAhora(
 					// Con la lista vacía no hay canal enfocado, y dejar la
 					// programación del último sería contar lo que dan en algo
@@ -583,6 +592,36 @@ private fun ChannelRow(
 						conVod = true,
 					)
 				}
+			} else if (dev.pantallaG1Enabled && !buscando) {
+				// El borrador de la pantalla G1 (`CLAUDE.md` §7: la interfaz
+				// está congelada, esto va detrás de un interruptor apagado de
+				// fábrica). **Sólo fuera de la búsqueda**: buscar reconstruye
+				// las secciones en cada tecla y esta pantalla se organiza por
+				// grupos, así que mientras se escribe manda la rejilla de
+				// siempre, que es la que sabe ceder el foco al campo de texto.
+				LiveTvPantallaG1(
+					sections = secciones,
+					totalCanales = catalog.channels.size,
+					franja = { canal -> epg.franja(canal.id, ahoraMs) },
+					loQueSigue = { canal ->
+						epg.loQueSigue(canal.id, ahoraMs, LiveTuning.G1_PROGRAMAS_EN_PANEL)
+					},
+					ahoraMs = ahoraMs,
+					accent = Color(catalog.brand.accent),
+					onChannelClick = onChannelClick,
+					onChannelLongClick = { favoritos.toggle(it.id) },
+					onChannelFocus = { enfocado = it },
+					idConFoco = idInicial,
+					// Buscar canal va también en la APK de Play: no está detrás
+					// de `DEBUG` y con noventa canales es el camino corto. Con
+					// la sección cerrada no hay nada que buscar.
+					onBuscar = { buscando = true }.takeIf { catalog.acceso !is Acceso.Denegado },
+					// Diagnóstico **no** va: es sólo de depuración desde el
+					// 11-oct (decisión de Edgar), y aquí hace falta para poder
+					// apagar este borrador desde la propia caja.
+					onDiagnostico = onDiagnosticsClick.takeIf { BuildConfig.DEBUG },
+					modifier = Modifier.focusRequester(focoGuia),
+				)
 			} else {
 				LiveTvChannelGrid(
 					sections = secciones,

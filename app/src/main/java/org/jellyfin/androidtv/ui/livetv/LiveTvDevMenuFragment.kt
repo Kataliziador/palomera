@@ -34,6 +34,7 @@ import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.button.Button
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbar
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbarActiveButton
+import org.jellyfin.livetv.LiveTuning
 import org.jellyfin.livetv.capabilities.DeviceCapabilities
 import org.jellyfin.livetv.config.RegistryRepository
 import org.jellyfin.livetv.diagnostics.DevOptions
@@ -720,6 +721,29 @@ private fun DevMenu() {
 		}
 		item {
 			Info("Se acumula desde la instalación y viaja con la consulta al registro. No lleva historial de lo visto.")
+		}
+
+		item { Header("Interfaz — borrador, sin validar en pantalla") }
+		item {
+			Row(
+				label = "Pantalla G1 de TV en vivo",
+				value = if (dev.pantallaG1Enabled) "ACTIVA" else "apagada (fábrica)",
+				changed = dev.pantallaG1Enabled,
+			) { change { dev.pantallaG1Enabled = !dev.pantallaG1Enabled } }
+		}
+		item {
+			Info(
+				"Grupos arriba, lista a dos columnas, reproductor chico y la guía del canal. " +
+					"Apagada queda la rejilla de siempre, que es la validada.",
+			)
+		}
+		item {
+			Info(
+				"El reproductor de la esquina sintoniza cuando el foco se queda quieto " +
+					"${LiveTuning.G1_REPOSO_MS} ms. Lo que cuesta recorrer la lista con él " +
+					"encendido no está medido en una caja real.",
+				warn = true,
+			)
 		}
 
 		item { Header("Restablecer") }
