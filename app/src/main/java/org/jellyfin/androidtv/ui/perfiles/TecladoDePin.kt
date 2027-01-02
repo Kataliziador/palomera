@@ -90,16 +90,24 @@ fun TecladoDePin(
 	// la acción por aquí en vez de duplicar la regla de `MarcadoDePin`.
 	var marcarCifra by remember { mutableStateOf<((Char) -> Unit)?>(null) }
 
-	// **Sigue abriendo sin ninguna tecla marcada, y no es de aquí** (medido
-	// el 01-ene en la tele virtual). Se probaron tres cosas y ninguna lo
-	// arregló: insistir con la petición de foco —25 vueltas, ninguna lanzó
-	// excepción y ninguna tecla lo recibió—, mirar el foco desde la tecla en
-	// vez de desde el contenedor, y quedarse el foco de Android en la vista
-	// del fragmento.
+	// **Abre con el «1» marcado, y eso hay que dejarlo escrito porque costó
+	// tres intentos creer lo contrario.** El 01-ene, en la tele virtual, esta
+	// rejilla abría con las nueve teclas apagadas, y la pantalla de perfiles
+	// igual. No es de la app: era la prueba.
 	//
-	// Lo que sí se aprendió: **la pantalla de perfiles abre igual de apagada**,
-	// así que no es del teclado. Queda anotado sin arreglar en vez de dejar
-	// aquí un bucle que no hace nada.
+	// El emulador arranca en **modo táctil** —`mInTouchMode=true`, leído de
+	// `dumpsys window -a`— y navegarlo con `input tap` lo mantiene ahí. En
+	// modo táctil lo que es enfocable por `clickable` no recibe el foco y
+	// `requestFocus()` **no lanza ningún error**: por eso 25 peticiones
+	// seguidas salieron «bien» y ninguna tecla se encendió. Una flecha del
+	// mando saca al sistema de ese modo, y entonces esta línea funciona a la
+	// primera. Medido el 02-ene: con `mInTouchMode=false` y sin un solo
+	// toque, la pantalla de perfiles abre con el anillo en la primera ficha y
+	// esta rejilla con el «1».
+	//
+	// **Una caja de verdad no está en ese modo**: no tiene pantalla táctil.
+	// Lo que sí hay que recordar es que una prueba hecha a toques no puede
+	// juzgar el foco inicial de nada.
 	LaunchedEffect(bloqueado) { if (!bloqueado) runCatching { primera.requestFocus() } }
 
 	Box(
